@@ -27,9 +27,9 @@ public:
     bool setServerVisibility(const int &, const ServerVisibility &) noexcept;
     ServerVisibility getServerVisibility(const int &) const noexcept;
 
-    std::vector<unique_ptr<boost::process::child>> getServers() const noexcept;
-    std::vector<unique_ptr<boost::process::child>> getPublicServers() const noexcept;
-    std::vector<unique_ptr<boost::process::child>> getPrivateServers() const noexcept;
+    std::vector<boost::process::child*> getServers() const noexcept;
+    std::vector<boost::process::child*> getPublicServers() const noexcept;
+    std::vector<boost::process::child*> getPrivateServers() const noexcept;
 
 
     void setConfigFile(const std::string& path) noexcept;

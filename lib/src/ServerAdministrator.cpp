@@ -78,7 +78,7 @@ bool ServerAdministrator::startServer(const std::string &exePath,
 
 bool ServerAdministrator::closeServer(const int &serverID) {
     if (serverID < 0 || serverID >= servers.size()) {
-        std::cerr << "Server pid given does not exist\n";
+        std::cerr << "Server ID given does not exist\n";
         return false;
     }
 
@@ -119,7 +119,7 @@ ServerVisibility ServerAdministrator::getServerVisibility(const int &serverID) c
     return std::get<1>(servers[serverID]);
 }
 
-const std::vector<std::pair<unique_ptr<boost::process::child>, ServerVisibility>>& ServerAdministrator::getAllServers() const noexcept {
+std::vector<boost::process::child*> ServerAdministrator::getAllServers() const noexcept {
     return servers;
 }
 
@@ -132,6 +132,7 @@ std::vector<boost::process::child*> ServerAdministrator::getPublicServers() cons
             }
         }
     }
+    return result;
 }
 
 std::vector<boost::process::child*> ServerAdministrator::getPrivateServers() const noexcept {
@@ -143,4 +144,5 @@ std::vector<boost::process::child*> ServerAdministrator::getPrivateServers() con
             }
         }
     }
+    return result;
 }
