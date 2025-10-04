@@ -115,12 +115,17 @@ bool ServerAdministrator::setServerVisibility(const int &serverID, const ServerV
 ServerVisibility ServerAdministrator::getServerVisibility(const int &serverID) const noexcept {
     if (serverID < 0 || serverID >= servers.size()) {
         std::cerr << "serverID provided to setServerVisibility is invalid\n";
+        return ServerVisibility::UNKNOWN;
     }
     return std::get<1>(servers[serverID]);
 }
 
-std::vector<boost::process::child*> ServerAdministrator::getAllServers() const noexcept {
-    return servers;
+std::vector<boost::process::child*> ServerAdministrator::getServers() const noexcept {
+    std::vector<boost::process::child*> result;
+    for (const auto* server : servers) {
+        result.push_back(std::get<0>(server).get());
+    }
+    return result;
 }
 
 std::vector<boost::process::child*> ServerAdministrator::getPublicServers() const noexcept {

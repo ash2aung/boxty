@@ -30,6 +30,7 @@ TEST(ServerAdministratorTest, SetAndGetVisibilityTest) {
     bool changedVisibility = admin.setServerVisibility(0, ServerVisibility::PRIVATE);
     EXPECT_TRUE(changedVisibility);
     EXPECT_EQ(admin.getServerVisibility(0), ServerVisibility::PRIVATE);
+    EXPECT_EQ(admin.getServerVisibility(1), ServerVisibility::UNKNOWN);
 }
 
 TEST(ServerAdministratorTest, CloseServerTest) {

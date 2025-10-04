@@ -13,7 +13,8 @@
 
 enum class ServerVisibility {
     PUBLIC,
-    PRIVATE
+    PRIVATE,
+    UNKNOWN
 };
 
 class ServerAdministrator {
