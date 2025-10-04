@@ -10,6 +10,7 @@ include_directories(
     ${CMAKE_SOURCE_DIR}/lib/include
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/test
+)
 
 # Main library
 add_library(boxty_lib
