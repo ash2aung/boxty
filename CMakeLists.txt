@@ -28,7 +28,7 @@ else()
   set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g -fsanitize=address,undefined -fno-omit-frame-pointer")
 endif()
 
-# Include directories
+# Include directories 
 include_directories(
     ${CMAKE_SOURCE_DIR}/lib/include
     ${CMAKE_SOURCE_DIR}
@@ -37,19 +37,19 @@ include_directories(
 
 # Build options
 option(ENABLE_FLUTTER_CLIENT "Build the Flutter client" ON)
-option(ENABLE_FTXUI_CLIENT   "Build the FTXUI client" ON)
+option(ENABLE_FTXUI_CLIENT "Build the FTXUI client" ON)
 option(ENABLE_NCURSES_CLIENT "Build the NCurses client" ON)
 
-# Main library (your boxty library)
+# Main library 
 add_library(boxty_lib
     lib/src/SessionRegistry.cpp
 )
 
-# Demo executable
+# Demo executable 
 add_executable(session_registry_demo SessionRegistryDemo.cpp)
 target_link_libraries(session_registry_demo boxty_lib)
 
-# GoogleTest setup
+# GoogleTest setup 
 include(FetchContent)
 FetchContent_Declare(
     googletest
@@ -68,6 +68,6 @@ target_link_libraries(boxty_tests boxty_lib GTest::gtest_main)
 include(GoogleTest)
 gtest_discover_tests(boxty_tests)
 
-# Original subdirectories
+# Original subdirectories 
 add_subdirectory(lib)
 add_subdirectory(tools)
