@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(WebSocketNetworking)
 
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 set(PACKAGE_NAME WebSocketNetworking)
 set(PACKAGE_VERSION 0.3)
 set(PACKAGE_STRING "${PACKAGE_NAME} ${PACKAGE_VERSION}")
@@ -29,6 +32,18 @@ option(ENABLE_FLUTTER_CLIENT "Build the Flutter client" ON)
 option(ENABLE_FTXUI_CLIENT   "Build the FTXUI client" ON)
 option(ENABLE_NCURSES_CLIENT "Build the NCurses client" ON)
 
+
+# ---- Add GoogleTest ----
+include(FetchContent)
+FetchContent_Declare(
+  googletest
+  URL https://github.com/google/googletest/archive/03597a01ee50ed33e9dfd640b249b4be3799d395.zip
+)
+# For Windows: avoid overriding parent compiler/linker settings
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+
 add_subdirectory(lib)
 add_subdirectory(tools)
+add_subdirectory(tests)
 

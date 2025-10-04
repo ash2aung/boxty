@@ -14,6 +14,7 @@
 
 
 #include "Server.h"
+#include "IChannel.h"
 
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
@@ -24,6 +25,7 @@ using networking::Message;
 using networking::Server;
 using networking::ServerImpl;
 using networking::ServerImplDeleter;
+using networking::IChannel;
 
 
 
@@ -71,8 +73,7 @@ public:
 // Channels (connections private to the implementation)
 /////////////////////////////////////////////////////////////////////////////
 
-
-class Channel : public std::enable_shared_from_this<Channel> {
+class Channel : public IChannel, public std::enable_shared_from_this<Channel> {
 public:
   Channel(boost::asio::ip::tcp::socket socket, ServerImpl& serverImpl)
     : connection{reinterpret_cast<uintptr_t>(this)},
@@ -82,10 +83,10 @@ public:
       { }
 
   void start(boost::beast::http::request<boost::beast::http::string_body>& request);
-  void send(std::string outgoing);
-  void disconnect();
+  void send(std::string outgoing) override;
+  void disconnect() override;
 
-  [[nodiscard]] Connection getConnection() const noexcept { return connection; }
+  [[nodiscard]] Connection getConnection() const noexcept override { return connection; }
 
 private:
   void readMessage();
@@ -392,6 +393,16 @@ Server::send(const std::deque<Message>& messages) {
     auto found = impl->channels.find(message.connection);
     if (impl->channels.end() != found) {
       found->second->send(message.text);
+    }
+  }
+}
+
+void
+Server::broadcastToConnections(const std::vector<Connection>& connections, const std::string& message) {
+  for (auto connection : connections) {
+    auto found = impl->channels.find(connection);
+    if (impl->channels.end() != found) {
+      found->second->send(message);
     }
   }
 }
