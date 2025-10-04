@@ -45,9 +45,24 @@ add_library(boxty_lib
     lib/src/SessionRegistry.cpp
 )
 
+# GameSession static library
+add_library(GameSession STATIC
+    lib/src/GameSession.cpp
+)
+target_include_directories(GameSession PUBLIC lib/include)
+
+
 # Demo executable 
 add_executable(session_registry_demo SessionRegistryDemo.cpp)
 target_link_libraries(session_registry_demo boxty_lib)
+
+# GameSession demo executable
+add_executable(GameSessionDemo
+    lib/src/GameSession.cpp
+    GameSessionDemo.cpp
+)
+target_include_directories(GameSessionDemo PRIVATE lib/include)
+target_link_libraries(GameSessionDemo PRIVATE GameSession)
 
 # GoogleTest setup 
 include(FetchContent)
@@ -65,8 +80,18 @@ enable_testing()
 add_executable(boxty_tests test/SessionRegistryTest.cpp)
 target_link_libraries(boxty_tests boxty_lib GTest::gtest_main)
 
+
+# GameSession unit tests
+add_executable(GameSessionTest
+    test/GameSessionTest.cpp
+)
+target_include_directories(GameSessionTest PRIVATE lib/include)
+target_link_libraries(GameSessionTest PRIVATE GameSession GTest::gtest_main)
+
+
 include(GoogleTest)
 gtest_discover_tests(boxty_tests)
+gtest_discover_tests(GameSessionTest)
 
 # Original subdirectories 
 add_subdirectory(lib)
