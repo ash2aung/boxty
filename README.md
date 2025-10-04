@@ -1,17 +1,5 @@
 # 373-25-boxty
 
-Update 1 2025/10/3
-
-Edited Files:
-
-lib\networking\include\Lobby.h //Added implementation of main lobby
-
-lib\networking\src\Lobby.cpp   //Added implementation of main lobby
-
-lib\networking\CMakeLists.txt  //add_library Lobby.cpp
-
-tools\server\chatserver.cpp    //Apply lobby implementation on the server
-
 Implemented the main game lobby, including username setup upon entry, broadcasting user join/leave events, displaying online users, basic command presets, and chat functionality.
 
 Compile and run:
