@@ -93,7 +93,7 @@ include(GoogleTest)
 gtest_discover_tests(boxty_tests)
 gtest_discover_tests(GameSessionTest)
 
-add_subdirectory(tests)
+add_subdirectory(test)
 # Original subdirectories 
 add_subdirectory(lib)
 add_subdirectory(tools)
