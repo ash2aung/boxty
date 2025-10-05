@@ -8,6 +8,9 @@
 
 #include "Server.h"
 
+#include "Lobby.h" // Lobby.h
+
+
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -22,11 +25,14 @@ using networking::Connection;
 using networking::Message;
 
 
+Lobby lobby; // Lobby.cpp
+
 std::vector<Connection> clients;
 
 
 void
 onConnect(Connection c) {
+  lobby.onConnect(c); // Lobby.cpp
   std::cout << "New connection found: " << c.id << "\n";
   clients.push_back(c);
 }
@@ -37,6 +43,7 @@ onDisconnect(Connection c) {
   std::cout << "Connection lost: " << c.id << "\n";
   auto eraseBegin = std::remove(std::begin(clients), std::end(clients), c);
   clients.erase(eraseBegin, std::end(clients));
+  lobby.onDisconnect(c); // Lobby.cpp
 }
 
 
@@ -51,13 +58,18 @@ processMessages(Server& server, const std::deque<Message>& incoming) {
   std::ostringstream result;
   bool quit = false;
   for (const auto& message : incoming) {
+
+    if (lobby.onMessage(message.connection, message.text)) continue; // Lobby.cpp
+
     if (message.text == "quit") {
       server.disconnect(message.connection);
     } else if (message.text == "shutdown") {
       std::cout << "Shutting down.\n";
       quit = true;
     } else {
-      result << message.connection.id << "> " << message.text << "\n";
+
+      // result << message.connection.id << "> " << message.text << "\n";
+      lobby.chat(message.connection, message.text); // Lobby.cpp
     }
   }
   return MessageResult{result.str(), quit};
@@ -112,7 +124,11 @@ main(int argc, char* argv[]) {
 
     const auto incoming = server.receive();
     const auto [log, shouldQuit] = processMessages(server, incoming);
-    const auto outgoing = buildOutgoing(log);
+
+    //const auto outgoing = buildOutgoing(log);
+    auto outgoing = buildOutgoing(log); // Lobby.cpp
+    lobby.exportPendingMessages(outgoing); // Lobby.cpp
+
     server.send(outgoing);
 
     if (shouldQuit || errorWhileUpdating) {

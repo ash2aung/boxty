@@ -121,11 +121,6 @@ public:
   void send(const std::deque<Message>& messages);
 
   /**
-   *  Send a message to a set of connections.
-   */
-  void broadcastToConnections(const std::vector<Connection>& connections, const std::string& messages);
-
-  /**
    *  Receive Message instances from Client instances. This returns all Message
    *  instances collected by previous calls to Server::update() and not yet
    *  received.
