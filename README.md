@@ -1,5 +1,10 @@
-# 373-25-boxty Iteration-1
+# 373-25-boxty Iteration-1(SPR2)
 
+Update 2:
+Adopted a new file structure.
+Implemented GameSession creation, joining, leaving, and closing via commands. Separated the chat session. Setup placeholder for running games.
+
+Update 1:
 Implemented the main game lobby, including username setup upon entry, broadcasting user join/leave events, displaying online users, basic command presets, and chat functionality.
 
 Compile and run:
@@ -14,7 +19,7 @@ Compile and run:
 
 3. Run CMake in build directory.
 
-        cmake ../web-socket-networking/
+        cmake ../373-25-boxty/
 
 4. Run make inside the build directory:
 
@@ -22,7 +27,7 @@ Compile and run:
 
 5. Run server:
 
-        bin/chatserver 8080 ../web-socket-networking/webchat.html
+        bin/chatserver 8080 ../373-25-boxty/webchat.html
 
 6. Access server on browser:
 

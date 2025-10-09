@@ -1,4 +1,3 @@
-
 add_library(core
   src/Broadcaster.cpp
   src/GameEngine.cpp
