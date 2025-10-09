@@ -15,7 +15,7 @@ find_package(Curses REQUIRED)
 find_package(Threads REQUIRED)
 
 target_link_libraries(client-ncurses
-  networking
+  adapters
   ${CURSES_LIBRARIES}
   ${CMAKE_THREAD_LIBS_INIT}
 )

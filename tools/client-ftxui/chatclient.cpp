@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "Client.h"
+#include "../../lib/adapters/include/Client.h"
 #include "ftxui/component/component.hpp"
 #include "ftxui/component/loop.hpp"
 #include "ftxui/component/screen_interactive.hpp"

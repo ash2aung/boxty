@@ -1,11 +1,9 @@
-
-add_library(networking
+add_library(adapters
   src/Server.cpp
   src/Client.cpp
-  src/Lobby.cpp
 )
 
-target_include_directories(networking
+target_include_directories(adapters
   PUBLIC
     $<INSTALL_INTERFACE:include>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -14,25 +12,25 @@ target_include_directories(networking
 )
 
 if (NETWORKING_EMSCRIPTEN_BUILD)
-  target_link_libraries(networking
+  target_link_libraries(adapters
     PRIVATE
       websocket.js
   )
 else()
   find_package(Boost 1.72 CONFIG COMPONENTS)
-  target_link_libraries(networking
+  target_link_libraries(adapters
     PRIVATE
       Boost::boost
   )
 endif()
 
-set_target_properties(networking
+set_target_properties(adapters
                       PROPERTIES
                       LINKER_LANGUAGE CXX
                       CXX_STANDARD 17
 )
 
-install(TARGETS networking
+install(TARGETS adapters
   ARCHIVE DESTINATION lib
 )
 
