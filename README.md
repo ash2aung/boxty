@@ -2,7 +2,7 @@
 
 Update 2:
 Adopted a new file structure.
-Implemented GameSession creation, joining, leaving, and closing via commands. It also separated the chat session and served as a placeholder for running games.
+Implemented GameSession creation, joining, leaving, and closing via commands. Separated the chat session. Setup placeholder for running games.
 
 Update 1:
 Implemented the main game lobby, including username setup upon entry, broadcasting user join/leave events, displaying online users, basic command presets, and chat functionality.
