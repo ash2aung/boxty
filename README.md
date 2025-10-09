@@ -1,4 +1,4 @@
-# 373-25-boxty Lobby & GameSession 
+# 373-25-boxty Iteration-1(SPR2)
 
 Update 2:
 Adopted a new file structure.

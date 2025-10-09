@@ -1,5 +1,6 @@
-
 add_library(core
+  src/Broadcaster.cpp
+  src/GameEngine.cpp
   src/GameSessionManager.cpp
   src/GameSession.cpp
   src/Lobby.cpp
