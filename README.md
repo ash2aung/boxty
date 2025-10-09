@@ -1,6 +1,7 @@
 # 373-25-boxty Iteration-1
 
 Update 2:
+Adopted a new file structure.
 Implemented GameSession creation, joining, leaving, and closing via commands. It also separated the chat session and served as a placeholder for running games.
 
 Update 1:
