@@ -97,6 +97,23 @@ public:
     [[nodiscard]] bool isPublicVoting() const noexcept { return publicVoting_; }
     void setPublicVoting(bool enabled) noexcept { publicVoting_ = enabled; }
 
+    // Constants Management
+    void setConstant(std::string_view key, const ConstantValue& value);
+    void setConstant(std::string_view key, ConstantValue&& value);
+
+    [[nodiscard]] std::optional<ConstantValue> getConstant(std::string_view key) const;
+    [[nodiscard]] bool hasConstant(std::string_view key) const noexcept;
+    [[nodiscard]] const auto& constants() const noexcept { return constants_; }
+
+    // Variables Management
+    void setVariable(std::string_view key, const VariableValue& value);
+    void setVariable(std::string_view key, VariableValue&& value);
+
+    [[nodiscard]] std::optional<VariableValue> getVariable(std::string_view key) const;
+    [[nodiscard]] bool hasVariable(std::string_view key) const noexcept;
+    [[nodiscard]] const auto& variables() const noexcept { return variables_; }
+
+
 private:
     // Game metadata
     std::string name_;
@@ -104,6 +121,10 @@ private:
     std::pair<int, int> numRounds_{1, 10};
     bool audience_{false};
     bool publicVoting_{false};
+
+     // Game data
+    std::unordered_map<std::string, ConstantValue> constants_;
+    std::unordered_map<std::string, VariableValue> variables_;
 
     void initializeDefaultState() noexcept;
 };
