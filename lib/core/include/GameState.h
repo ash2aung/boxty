@@ -33,4 +33,39 @@ struct GameStateResponse {
     }
 };
 
+struct ConstantValue;
+struct VariableValue;
+
+using ConstantValueVariant = std::variant<
+    int,
+    double,
+    bool,
+    std::string,
+    std::vector<std::shared_ptr<ConstantValue>>,
+    std::unordered_map<std::string, std::shared_ptr<ConstantValue>>
+>;
+
+struct ConstantValue {
+    ConstantValueVariant data;
+
+    template<typename Self>
+    auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
+};
+
+using VariableValueVariant = std::variant<
+    int,
+    double,
+    bool,
+    std::string,
+    std::vector<std::shared_ptr<VariableValue>>,
+    std::unordered_map<std::string, std::shared_ptr<VariableValue>>
+>;
+
+struct VariableValue {
+    VariableValueVariant data;
+
+    template<typename Self>
+    auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
+};
+
 }
