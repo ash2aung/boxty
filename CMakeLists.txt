@@ -6,9 +6,7 @@
 # set(PACKAGE_STRING "${PACKAGE_NAME} ${PACKAGE_VERSION}")
 # set(PACKAGE_BUGREPORT "wsumner@sfu.ca")
 
-# # C++ Standard
-# set(CMAKE_CXX_STANDARD 23)
-# set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 
 # # Compiler settings
 # set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -86,12 +84,16 @@
 # add_subdirectory(tools)
 
 cmake_minimum_required(VERSION 3.24)
-project(WebSocketNetworking)
+project(boxty)
 
-set(PACKAGE_NAME WebSocketNetworking)
-set(PACKAGE_VERSION 0.3)
+set(PACKAGE_NAME boxty)
+set(PACKAGE_VERSION 0.1)
 set(PACKAGE_STRING "${PACKAGE_NAME} ${PACKAGE_VERSION}")
-set(PACKAGE_BUGREPORT "wsumner@sfu.ca")
+# set(PACKAGE_BUGREPORT "wsumner@sfu.ca")
+
+# C++ Standard
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -fno-rtti")
