@@ -20,8 +20,8 @@ bool Lobby::isValidName(const std::string& name) const {
 }
 
 bool Lobby::isNameTaken(const std::string& name) const {
-    for (const auto& [_, n] : namedUsers_) {
-        if (n == name) return true;
+    for (const auto& [_, user] : namedUsers_) {
+        if (user.getName() == name) return true;
     }
     return false;
 }
@@ -29,9 +29,9 @@ bool Lobby::isNameTaken(const std::string& name) const {
 std::string Lobby::getOnlineUsersList() const {
     std::string s = "[LOBBY] Online: ";
     bool first = true;
-    for (const auto& [_, name] : namedUsers_) {
+    for (const auto& [_, user] : namedUsers_) {
         if (!first) s += ", ";
-        s += name;
+        s += user.getName() + " [" + user.getRoomID() + "]";
         first = false;
     }
     if (first) s += "(none)";
@@ -64,7 +64,7 @@ void Lobby::onConnect(Connection c) {
     gsm_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
     gsm_.getUserName = [this](Connection cc) -> std::optional<std::string> {
     if (auto it = namedUsers_.find(cc); it != namedUsers_.end())
-        return std::optional<std::string>(it->second);
+        return std::optional<std::string>(it->second.getName());
     return std::nullopt;
     };
 
@@ -79,7 +79,7 @@ void Lobby::onDisconnect(Connection c) {
     gsm_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
     gsm_.getUserName = [this](Connection cc) -> std::optional<std::string> {
     if (auto it = namedUsers_.find(cc); it != namedUsers_.end())
-        return std::optional<std::string>(it->second);
+        return std::optional<std::string>(it->second.getName());
     return std::nullopt;
     };
 
@@ -95,7 +95,7 @@ void Lobby::onDisconnect(Connection c) {
     if (unnamedConnections_.erase(c) > 0) { return; }
     auto it = namedUsers_.find(c);
     if (it == namedUsers_.end()) return;
-    const std::string name = it->second;
+    const std::string name = it->second.getName();
     namedUsers_.erase(it);
 
     broadcastMessage("[LOBBY] " + name + " left the lobby.");
@@ -108,7 +108,7 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
     gsm_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
     gsm_.getUserName = [this](Connection cc) -> std::optional<std::string> {
     if (auto it = namedUsers_.find(cc); it != namedUsers_.end())
-        return std::optional<std::string>(it->second);
+        return std::optional<std::string>(it->second.getName());
     return std::nullopt;
     };
     
@@ -124,7 +124,7 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             return true;
         }
 
-        namedUsers_[c] = candidate;
+        namedUsers_.emplace(c, User(c, candidate));
         unnamedConnections_.erase(c);
 
         addPendingMessage(c, "[LOBBY] Your username is set to: " + candidate);
@@ -152,11 +152,14 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         // the broadcast message prefix will be either ROOM or LOBBY.
         auto itName = namedUsers_.find(c);
         if (itName != namedUsers_.end()) {
-            const bool inRoom = gsm_.isInSession(c);
-            const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
-            const std::string prefix = inRoom ? "[ROOM " + code + "] " : "[LOBBY] ";
-            const std::string line = prefix + itName->second + ": " + text;
-            if (inRoom) gsm_.sendToSession(code, line); else broadcastMessage(line);
+            User user = itName->second;
+            if (user.getRoomID() != "LOBBY") {
+                const std::string line = "[ROOM " + user.getRoomID() + "] " + user.getName() + ": " + text;
+                gsm_.sendToSession(user.getRoomID(), line);
+            } else {
+                const std::string line = "[LOBBY] " + user.getName() + ": " + text;
+                broadcastMessage(line);
+            }
             return true;
         }
     }
@@ -164,7 +167,7 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
 }
 
 std::optional<std::string> Lobby::getName(networking::Connection c) const {
-    if (auto it = namedUsers_.find(c); it != namedUsers_.end()) return it->second;
+    if (auto it = namedUsers_.find(c); it != namedUsers_.end()) return it->second.getName();
     return std::nullopt;
 }
 
@@ -172,8 +175,16 @@ std::optional<std::string> Lobby::getName(networking::Connection c) const {
 void Lobby::chat(networking::Connection c, const std::string& text) {
     auto it = namedUsers_.find(c);
     if (it == namedUsers_.end()) return;
-    const std::string line = it->second + ": " + text;
+    const std::string line = "[ROOM " + it->second.getRoomID() + "] " + it->second.getName() + ": " + text;
     broadcastMessage(line);
+}
+
+std::vector<std::string> Lobby::listActiveSessionCodes() const {
+    return gsm_.listActiveSessionsCodes();
+}
+
+std::vector<std::string> Lobby::listActivePublicSessionCodes() const {
+    return gsm_.listActivePublicSessionCodes();
 }
 
 // Pending messages to server.send in chatserver.cpp
