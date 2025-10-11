@@ -1,0 +1,29 @@
+#include <cstdlib>
+#include <cpp-tree-sitter.h>
+#include <string>
+#include <cassert>
+#include <cstdio>
+#include <memory>
+#include <fstream>
+#include <iostream>
+#include <ostream>
+#include <map>
+#include "GameSpecification.h"
+// #include "whereami.h"
+
+extern "C" {
+const TSLanguage* tree_sitter_socialgaming();
+}
+
+class TreeInterpreter{
+    public:
+        TreeInterpreter();
+        TreeInterpreter(std::string filename);
+        GameSpecification createSpecification();
+        void setVariables(GameSpecification& specs);
+        void setConstants(GameSpecification& specs);
+    private:
+        //abstract syntax tree
+        ts::Tree* ast;
+        ts::Node* astRoot;
+};

@@ -15,6 +15,7 @@ target_include_directories(core
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+
 target_link_libraries(core PRIVATE adapters)
 
 set_target_properties(core PROPERTIES

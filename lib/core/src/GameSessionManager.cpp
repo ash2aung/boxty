@@ -325,3 +325,4 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
 
     if (addPendingMessage) addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
 }
+
