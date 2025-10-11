@@ -20,3 +20,5 @@ set_target_properties(core PROPERTIES
     LINKER_LANGUAGE CXX
     CXX_STANDARD 17
 )
+
+add_subdirectory(test)
