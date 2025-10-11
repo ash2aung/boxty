@@ -39,6 +39,18 @@ std::vector<std::string> GameSessionManager::listActiveSessionsCodes() const {
     return out;
 }
 
+std::vector<std::string> GameSessionManager::listActivePublicSessionCodes() const {
+    std::vector<std::string> out;
+    out.reserve(sessions_.size());
+    for (auto& kv : sessions_) {
+        if (kv.second.getVisibility() == RoomVisibility::PUBLIC) {
+            out.push_back(kv.first);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 std::string GameSessionManager::generateSessionCode() const {
     static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     static thread_local std::mt19937 rng{std::random_device{}()};
