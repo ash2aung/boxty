@@ -4,7 +4,6 @@ add_library(core
   src/GameSessionManager.cpp
   src/GameSession.cpp
   src/Lobby.cpp
-  src/GameSpecification.cpp
 )
 
 target_include_directories(core

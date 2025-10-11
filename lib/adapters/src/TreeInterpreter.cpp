@@ -2,54 +2,35 @@
 
 TreeInterpreter::TreeInterpreter(std::string filename)
 {
-    char *path = NULL;
-    int length, dirname_length;
 
-    length = wai_getExecutablePath(NULL, 0, &dirname_length);
-    if (length > 0)
+    std::ifstream ifile{filename};
+
+    ts::Language language = tree_sitter_socialgaming();
+    ts::Parser parser{language};
+
+    if (ifile)
     {
-        path = (char *)malloc(length + 1);
-        if (!path)
-            abort();
-        wai_getExecutablePath(path, length, &dirname_length);
-        path[length] = '\0';
-
-        printf("executable path: %s\n", path);
-        path[dirname_length] = '\0';
-        printf("  dirname: %s\n", path);
-        printf("  basename: %s\n", path + dirname_length + 1);
-        std::string newpath = path;
-        newpath.append("/resources/specs/");
-        newpath.append(filename);
-        free(path);
-        std::ifstream ifile{newpath};
-
-        ts::Language language = tree_sitter_socialgaming();
-        ts::Parser parser{language};
-
-        if (ifile)
+        std::string sourcecode{""};
+        std::string text{""};
+        while (std::getline(ifile, text))
         {
-            std::string sourcecode{""};
-            std::string text{""};
-            while (std::getline(ifile, text))
-            {
-                std::cout << sourcecode << std::endl;
-                sourcecode = sourcecode + text + "\n";
-            }
-            ts::Tree tree = parser.parseString(sourcecode);
-            ts::Node node = tree.getRootNode();
+            std::cout << sourcecode << std::endl;
+            sourcecode = sourcecode + text + "\n";
+        }
+        ts::Tree tree = parser.parseString(sourcecode);
+        ts::Node node = tree.getRootNode();
 
-            // astRoot = &node;
-            // ast = &tree;
-            auto treestring = node.getSExpr();
-            printf("Syntax tree: %s\n", treestring.get());
-        }
-        else
-        {
-            std::cout << "Doesn't exist" << std::endl;
-        }
-        ifile.close();
+        // astRoot = &node;
+        // ast = &tree;
+        auto treestring = node.getSExpr();
+        printf("Syntax tree: %s\n", treestring.get());
     }
+    else
+    {
+        std::cout << "Doesn't exist" << std::endl;
+    }
+    ifile.close();
+  
 }
 
 GameSpecification TreeInterpreter::createSpecification(){

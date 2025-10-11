@@ -8,7 +8,7 @@
 #include <iostream>
 #include <ostream>
 #include <map>
-#include "whereami.h"
+// #include "whereami.h"
 #include "GameSpecification.h"
 
 

@@ -8,29 +8,29 @@ add_grammar_from_repo(tree-sitter-socialgaming
     0.0.2                                                    
 )
 
-add_library(externallibs STATIC
-  src/whereami.c
-)
+# add_library(externallibs STATIC
+#   src/whereami.c
+# )
 add_library(adapters
   src/TreeInterpreter.cpp
   src/Server.cpp
   src/Client.cpp
+  src/GameSpecification.cpp
 )
 
 
-target_include_directories(externallibs
-  PUBLIC
-    $<INSTALL_INTERFACE:include>
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+# target_include_directories(externallibs
+#   PUBLIC
+#     $<INSTALL_INTERFACE:include>
+#     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+#   PRIVATE
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src
+# )
 
 target_include_directories(adapters
   PUBLIC
     $<INSTALL_INTERFACE:include>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    ${CMAKE_CURRENT_SOURCE_DIR}/../core/include
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
@@ -63,9 +63,9 @@ set_target_properties(adapters
 
 
 
-install(TARGETS externallibs
-  ARCHIVE DESTINATION lib
-)
+# install(TARGETS externallibs
+#   ARCHIVE DESTINATION lib
+# )
 
 install(TARGETS adapters
   ARCHIVE DESTINATION lib
