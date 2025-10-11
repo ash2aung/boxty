@@ -5,6 +5,7 @@
 // Unit tests for GameSession
 //////////////////////////
 
+
 TEST(GameSessionTest, AssignHost) {
     GameSpec spec;
     GameSession session("s1", spec);

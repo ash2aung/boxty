@@ -10,6 +10,10 @@
 #include <vector>
 #include <optional>
 #include <functional>
+#include <cstdlib>
+
+
+
 
 namespace networking { struct Message; }
 
@@ -61,6 +65,10 @@ public:
     // Lobby mute control: determines whether a connection(user) in a session receives lobby broadcasts (/mute on|off)
     bool isLobbyMuted(networking::Connection c) const;
     void setLobbyMute(networking::Connection c, bool m);
+
+    //parsing of the SocialGaming files into abstract syntax tree
+    void parseSocialGamingFile(std::string filename);
+
 
 private:
     // Generates a unique 6-character invite code (A–Z, 0–9)
