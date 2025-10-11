@@ -12,6 +12,7 @@
 
 class ListOperations {
 public:
+    // What Value can be is subject to change. The list of types may be inaccurate
     using Value = std::variant<int, double, std::string,
                                std::map<std::string, std::string>>;
     using List = std::vector<Value>;
@@ -24,7 +25,7 @@ public:
     void reverse(const std::string& listName);
     void shuffle(const std::string& listName);
     void sort(const std::string& listName, std::optional<std::string> key = std::nullopt);
-    void deal(int count, const std::vector<std::string>& playerLists, const List& fromExpr);
+    void deal(int count, const std::vector<std::string>& players, const List& expression);
     void discard(int count, const std::string& listName);
 
     // For debugging

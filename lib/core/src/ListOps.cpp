@@ -31,19 +31,20 @@ void ListOperations::sort(const std::string& listName, std::optional<std::string
     }
 }
 
-void ListOperations::deal(int count, const std::vector<std::string>& playerLists, const List& fromExpr) {
-    if (playerLists.empty() || fromExpr.empty() || count <= 0)
+void ListOperations::deal(int count, const std::vector<std::string>& players, const List& expression) {
+    if (players.empty() || expression.empty() || count <= 0)
         return;
 
-    // TODO: Replace this with something easier to read
-    auto limited = fromExpr | std::views::take(count);
+    // TODO: Replace this with something easier to read. Was trying to avoid a raw loop but this may be worse
+    auto limited = expression | std::views::take(count);
     int index = 0;
     for (auto&& card : limited) {
-        const auto& player = playerLists[index++ % playerLists.size()];
+        const auto& player = players[index++ % players.size()];
         lists[player].push_back(card);
     }
 }
 
+// Discards from the beginning/top of the list
 void ListOperations::discard(int count, const std::string& listName) {
     auto& list = lists[listName];
     if (count >= static_cast<int>(list.size())) {
@@ -65,9 +66,10 @@ void ListOperations::printList(const std::string& listName) const {
     std::cout << "]\n";
 }
 
+// Return v as a string depending on what its original type is.
 std::string ListOperations::toString(const Value& v) {
     return std::visit([](auto&& arg) -> std::string {
-        using T = std::decay_t<decltype(arg)>;
+        using T = std::decay_t<decltype(arg)>; // check what data type v is
         if constexpr (std::same_as<T, std::string>)
             return arg;
         else if constexpr (std::same_as<T, std::map<std::string, std::string>>) {
@@ -81,6 +83,7 @@ std::string ListOperations::toString(const Value& v) {
     }, v);
 }
 
+// Get the value of a key
 std::string ListOperations::getKey(const Value& v, const std::string& key) {
     if (auto p = std::get_if<std::map<std::string, std::string>>(&v)) {
         if (p->contains(key)) return p->at(key);
