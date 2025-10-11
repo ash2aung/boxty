@@ -42,13 +42,6 @@ struct ConstantValue {
     std::unordered_map<std::string, ConstantValueType> value;
 };
 
-struct GameStateResponse{
-    std::string state_res;
-};
-
-struct GameState{
-    std::string state;
-};
 
 struct GameSpecification{
     GameSpecification();
@@ -59,7 +52,7 @@ struct GameSpecification{
     bool public_voting;
     VariableValue variables;
     ConstantValue constants;
-    std::unordered_map<std::string, std::function<GameStateResponse(GameState)>> enforceRules; 
+    // std::unordered_map<std::string, std::function<GameStateResponse(GameState)>> enforceRules; 
 };
 
 
