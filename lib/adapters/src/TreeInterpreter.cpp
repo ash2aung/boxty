@@ -45,13 +45,13 @@ GameSpecification TreeInterpreter::createSpecification(){
     return specs;
 }
 
-void setVariables(GameSpecification& specs){
+void TreeInterpreter::setVariables(GameSpecification& specs){
     VariableValue var;
     var.value["winners"] = std::vector<std::string>();
     specs.variables = var;
 }
 
-void setConstants(GameSpecification& specs){
+void TreeInterpreter::setConstants(GameSpecification& specs){
     
     ConstantValue weapon_beats;
     weapon_beats.value["beats"] = std::unordered_map<std::string, std::string>();
