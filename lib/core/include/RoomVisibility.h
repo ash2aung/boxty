@@ -1,6 +1,6 @@
 #pragma once
 
 enum class RoomVisibility {
-    PUBCLIC,
+    PUBLIC,
     PRIVATE
 };

@@ -3,6 +3,7 @@ add_library(core
   src/GameEngine.cpp
   src/GameSessionManager.cpp
   src/GameSession.cpp
+  src/User.cpp
   src/Lobby.cpp
   src/GameState.cpp
 )

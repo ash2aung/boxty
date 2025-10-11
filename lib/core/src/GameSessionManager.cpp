@@ -43,7 +43,7 @@ std::vector<std::string> GameSessionManager::listActivePublicSessionCodes() cons
     std::vector<std::string> out;
     out.reserve(sessions_.size());
     for (auto& kv : sessions_) {
-        if (kv.second.getVisibility() == RoomVisibility::PUBLIC) {
+        if (kv.second.visibility() == RoomVisibility::PUBLIC) {
             out.push_back(kv.first);
         }
     }
