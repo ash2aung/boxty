@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../adapters/include/Server.h"
+#include "RoomVisibility.h"
 
 #include <unordered_set>
 #include <unordered_map>
@@ -40,6 +41,8 @@ public:
         players_.insert(owner_);
     }
 
+    GameSession(std::string code, Connection owner, RoomVisibility visibility);
+
     const std::string& code() const { return code_; } // Retrieves the session's invite code / ID (Currently are same).
     Connection owner() const { return owner_; } // Retrieves the session owner's connection.
 
@@ -62,9 +65,15 @@ public:
     std::size_t playersCount()   const { return players_.size(); } // Gets the number of players.
     std::size_t audiencesCount() const { return audiences_.size(); } // Gets the number of audiences.
 
+    void setVisibility(RoomVisibility v); // Sets the session's visibility (public/private)
+    RoomVisibility visibility() const; // Gets the session's visibility (public/private)
+    // TODO: The above two methods are temporary and should be moved to their GameEngine couterpart
+
 private:
     std::string code_; // The session's invite code / ID (Currently are same)
     Connection owner_{}; // The connection of the session owner.
     std::unordered_set<Connection, networking::ConnectionHash> players_; // set of players
     std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
+    RoomVisibility visibility_;
+    // TODO: Same here, move to GameEngine
 };
