@@ -2,6 +2,10 @@
 #include <unordered_map>
 #include <vector>
 #include <functional>
+#include <string>
+#include <vector>
+#include <memory> 
+#include <functional>
 
 
 struct VariableValue;
