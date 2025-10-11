@@ -3,6 +3,7 @@
 #include "../../adapters/include/Server.h"
 #include "GameSession.h"
 #include "GameSessionManager.h"
+#include "User.h"
 
 #include <unordered_map>
 #include <unordered_set>
@@ -34,15 +35,16 @@ public:
     // Connection c represents an established client connection (user), which consists of a digital ID (an identifier)
     // During onConnect, namedUsers_[c] will bind the user to a username entered by the user.
     void chat(networking::Connection c, const std::string& text); 
+    std::vector<std::string> listActiveSessionCodes() const; // Returns a list of all active GameSession invite codes
+    std::vector<std::string> listActivePublicSessionCodes() const; // Returns a list of usernames currently in the process of creating a game session
 
-    std::vector<std::string> listActiveSessionsCodes() const { return gsm_.listActiveSessionsCodes(); } // Returns a list of all active GameSession invite codes
 private:
     std::string getOnlineUsersList() const; // Get online users list
     void addPendingMessage(networking::Connection c, const std::string& text); // Adds a pending message to a specific connection (adds to the pending_ queue)
     void broadcastMessage(const std::string& text); // Broadcasts a message to all online users (filters out users who are in a game and have muted lobby chat)
 
     std::unordered_set<networking::Connection, networking::ConnectionHash> unnamedConnections_; // Set of unnamed users (just connected, username not yet set)
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> namedUsers_; // Mapping of named users: Connection → Username
+    std::unordered_map<networking::Connection, User, networking::ConnectionHash> namedUsers_; // Mapping of named users: Connection → User
     std::deque<networking::Message> pending_; // Queue of pending messages (internal buffer within the Lobby)
 
     // Utility function: removes leading and trailing whitespace from a string, so if user input [bob  ], their name will be set as [bob], while not [bob  ]

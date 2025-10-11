@@ -1,8 +1,11 @@
 #pragma once
+#include "RoomVisibility.h"
 
 class GameEngine{
-    public:
+public:
+    RoomVisibility getRoomVisibility() const;
+    void setRoomVisibility(const RoomVisibility &visibility);
     
-    private:
-
+private:
+    RoomVisibility visibility_;
 };

@@ -4,6 +4,7 @@ add_library(core
   src/GameSessionManager.cpp
   src/GameSession.cpp
   src/Lobby.cpp
+  src/GameState.cpp
 )
 
 target_include_directories(core
@@ -21,3 +22,5 @@ set_target_properties(core PROPERTIES
     LINKER_LANGUAGE CXX
     CXX_STANDARD 17
 )
+
+add_subdirectory(test)

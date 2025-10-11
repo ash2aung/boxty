@@ -58,6 +58,7 @@ public:
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
     std::string sessionOf(networking::Connection c) const; // retrieves the invite code / ID of the session that connection(user) is currently in
     std::vector<std::string> listActiveSessionsCodes() const; // returns a sorted list of invite codes for all active sessions
+    std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions 
 
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
     void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
