@@ -25,7 +25,7 @@ set_target_properties(client-ftxui PROPERTIES
 )
 
 target_link_libraries(client-ftxui
-  PRIVATE networking
+  PRIVATE adapters
   PRIVATE ftxui::screen
   PRIVATE ftxui::dom
   PRIVATE ftxui::component
