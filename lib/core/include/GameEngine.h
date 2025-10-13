@@ -1,0 +1,144 @@
+#pragma once
+#include <string>
+#include <vector>
+#include <unordered_map>
+#include <variant>
+#include <optional>
+#include <functional>
+#include <memory>
+#include <chrono>
+#include "RoomVisibility.h"
+#include <mutex>
+
+/* *********** Session (IO) adapter *********** */
+
+struct InputRequest {
+  std::string prompt;
+  std::vector<std::string> choices; // empty => free text
+  std::string target;               // player id/name
+  int timeoutSeconds = 10;
+};
+
+class ISessionAdapter {
+public:
+  virtual ~ISessionAdapter() = default;
+
+  virtual bool start() = 0;
+  virtual void stop()  = 0;
+
+  virtual std::vector<std::string> players() const = 0;
+
+  virtual void messageAll(const std::string&) = 0;
+  virtual void messageTo(const std::string&, const std::string&) = 0;
+
+  virtual void requestInput(const InputRequest& req) = 0;
+  virtual std::optional<std::string> readLatestInput(const std::string&) = 0;
+};
+
+/* *********** Domain Specific Language data model *********** */
+
+// Simple JSON-like value 
+struct J;
+using JMap  = std::unordered_map<std::string, J>;
+using JList = std::vector<J>;
+using JVal  = std::variant<std::nullptr_t, bool, int, double, std::string, JList, JMap>;
+struct J { JVal v{}; };
+
+// configuration.setup.rounds
+struct RoundsConfig {
+  std::string kind = "integer";
+  std::string prompt = "The number of rounds to play";
+  int rangeMin = 1;
+  int rangeMax = 1;
+};
+
+// top-level configuration
+struct Configuration {
+  std::string name = "";
+  std::pair<int,int> playerRange{2,2};
+  bool audience = false;
+  RoundsConfig rounds;
+};
+
+// { name: "...", beats: "..." }
+struct Weapon {
+std::string name; std::string beats;
+};
+
+// constants
+struct Constants {
+  std::vector<Weapon> weapons;
+  JMap extras; 
+};
+
+// per-player state
+struct PlayerState {
+  int wins = 0;
+  JMap extras;
+};
+
+// global variables
+struct Variables {
+  std::vector<std::string> winners; // stores player names
+  JMap extras;
+};
+
+// Complete specification (must be produced by the parser, "Eashan")
+struct GameSpec {
+  Configuration configuration;
+  Constants     constants;
+  Variables     variablesTemplate;
+  PlayerState   perPlayerTemplate;
+};
+
+/* *********** Engine state & events *********** */
+
+struct EngineEvent {
+  std::string type; // "round_start","round_end","final_scores","message"
+  std::unordered_map<std::string,std::string> meta;
+};
+
+struct EngineStateSnapshot {
+  int roundIndex = 0;                    // 0-based
+  int roundCount = 1;                    // total rounds
+  std::vector<std::string> players;      // player names/ids
+  Variables variables;                   // global vars (winners, etc.)
+  std::unordered_map<std::string, PlayerState> perPlayer; // per-player
+};
+
+struct StepResult {
+  EngineStateSnapshot state;
+  std::vector<EngineEvent> events;
+};
+
+/* *********** GameEngine *********** */
+
+class GameEngine {
+public:
+  explicit GameEngine(std::shared_ptr<ISessionAdapter>);
+
+  void loadSpec(const GameSpec& );
+  void instantiate();              
+  const EngineStateSnapshot& state() const;
+  StepResult runOneRound();         // executes one iteration of the Domain Specific Language rules
+  void runToCompletion(std::function<void(const StepResult&)>);
+
+  RoomVisibility getRoomVisibility() const;
+  void setRoomVisibility(const RoomVisibility &visibility);
+private:
+  // Domain Specific Language helper functions
+  void discardWinners();
+  void messageAll(const std::string&);
+  void promptAllForChoice(const std::vector<std::string>& , int);
+  void computeWinnersFromWeapons();
+  void tallyOrTie();
+  static std::string join(const std::vector<std::string>&, const char* sep = ", ");
+  static std::string fmt(const std::string&, const std::unordered_map<std::string,std::string>&);
+  std::unordered_map<std::string,std::string> collectLastMoves() const;
+  std::shared_ptr<ISessionAdapter> session_;
+  GameSpec spec_;
+  EngineStateSnapshot state_;
+  mutable std::mutex mtx_;
+  RoomVisibility visibility_;
+  bool instantiated_ = false;
+};

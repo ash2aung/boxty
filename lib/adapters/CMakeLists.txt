@@ -1,0 +1,73 @@
+CPMAddPackage(
+  NAME cpp-tree-sitter
+  GIT_REPOSITORY https://github.com/nsumner/cpp-tree-sitter.git
+  GIT_TAG v0.0.1
+)
+add_grammar_from_repo(tree-sitter-socialgaming                 
+    https://github.com/nsumner/tree-sitter-socialgaming.git
+    0.0.2                                                    
+)
+
+# add_library(externallibs STATIC
+#   src/whereami.c
+# )
+add_library(adapters
+  src/TreeInterpreter.cpp
+  src/Server.cpp
+  src/Client.cpp
+  src/GameSpecification.cpp
+)
+
+
+# target_include_directories(externallibs
+#   PUBLIC
+#     $<INSTALL_INTERFACE:include>
+#     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+#   PRIVATE
+#     ${CMAKE_CURRENT_SOURCE_DIR}/src
+# )
+
+target_include_directories(adapters
+  PUBLIC
+    $<INSTALL_INTERFACE:include>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+if (NETWORKING_EMSCRIPTEN_BUILD)
+  target_link_libraries(adapters
+    PRIVATE
+      tree-sitter-socialgaming
+      cpp-tree-sitter
+      websocket.js
+  )
+
+else()
+  find_package(Boost 1.72 CONFIG COMPONENTS)
+  target_link_libraries(adapters
+    PRIVATE
+      tree-sitter-socialgaming
+      cpp-tree-sitter
+      Boost::boost
+  )
+endif()
+
+set_target_properties(adapters
+                      PROPERTIES
+                      LINKER_LANGUAGE CXX
+                      CXX_STANDARD 17
+)
+
+
+
+
+
+# install(TARGETS externallibs
+#   ARCHIVE DESTINATION lib
+# )
+
+install(TARGETS adapters
+  ARCHIVE DESTINATION lib
+)
+

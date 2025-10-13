@@ -1,0 +1,328 @@
+#include "GameSessionManager.h"
+#include <random>
+#include <sstream>
+#include <algorithm>
+#include <cctype>
+// Updates:
+// Restrict use of the /create command within a game session room.
+// The room will be destroyed if the owner disconnects.
+// The room will be destroyed if the owner use /leave command.
+// Lobby chats are not displayed by default after user entering a room. Add a new command to toggle it on and off. /mute on|off
+// When a user uses /join in one room to join another, they will exit the current room and then rejoin the corresponding room.
+// The user's name will be displayed when they join a session (and also when they leave).
+
+static std::string trimWhitespace(std::string s) {
+    auto not_space = [](unsigned char ch){ return !std::isspace(ch); };
+    s.erase(s.begin(), std::find_if(s.begin(), s.end(), not_space));
+    s.erase(std::find_if(s.rbegin(), s.rend(), not_space).base(), s.end());
+    return s;
+}
+
+bool GameSessionManager::isInSession(networking::Connection c) const {
+    return inSessionOf_.count(c) > 0;
+}
+
+bool GameSessionManager::isCreating(networking::Connection c) const {
+    return creating_.count(c) > 0;
+}
+
+std::string GameSessionManager::sessionOf(networking::Connection c) const {
+    if (auto it = inSessionOf_.find(c); it != inSessionOf_.end()) return it->second;
+    return {};
+}
+
+std::vector<std::string> GameSessionManager::listActiveSessionsCodes() const {
+    std::vector<std::string> out;
+    out.reserve(sessions_.size());
+    for (auto& kv : sessions_) out.push_back(kv.first);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+std::vector<std::string> GameSessionManager::listActivePublicSessionCodes() const {
+    std::vector<std::string> out;
+    out.reserve(sessions_.size());
+    for (auto& kv : sessions_) {
+        if (kv.second.visibility() == RoomVisibility::PUBLIC) {
+            out.push_back(kv.first);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+std::string GameSessionManager::generateSessionCode() const {
+    static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    static thread_local std::mt19937 rng{std::random_device{}()};
+    std::uniform_int_distribution<int> dist(0, 35);
+    std::string code;
+    do {
+        code.clear();
+        for (int i = 0; i < 6; ++i) code.push_back(alphabet[dist(rng)]);
+    } while (sessions_.count(code));
+    return code;
+}
+
+void GameSessionManager::sendToSession(const std::string& code, const std::string& text) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end() || !addPendingMessage) return;
+    sendToSession(it->second, text);
+}
+
+void GameSessionManager::sendToSession(const GameSession& gs, const std::string& text) {
+    if (!addPendingMessage) return;
+    for (const auto& kv : inSessionOf_) {
+        if (kv.second == gs.code()) {
+            addPendingMessage(kv.first, text);
+        }
+    }
+}
+
+void GameSessionManager::beginCreateFlow(networking::Connection c) {
+    creating_[c] = PendingCreation{};
+    if (addPendingMessage)
+        addPendingMessage(c, "[CREATE] Please select the game type: enter 1 = game1 or 2 = game2"); // Again game1 and game2 are placeholder
+    // A condition for canceling the creation process can be added here.
+}
+
+void GameSessionManager::continueCreateFlow(networking::Connection c, const std::string& input) {
+    auto it = creating_.find(c);
+    if (it == creating_.end()) return;
+    auto& pc = it->second;
+
+    if (pc.step == PendingCreation::Step::ChooseType) {
+        std::string t = trimWhitespace(input);
+        if (t == "1" || t == "2") {
+            pc.gameType = t;
+            pc.step = PendingCreation::Step::ChooseMaxPlayers;
+            if (addPendingMessage)
+                addPendingMessage(c, "[CREATE] Please enter the maximum number of players (any number will do, no verification is required NOW): ");
+            // Max players ...
+            // ...
+            // ...
+
+        } else {
+            if (addPendingMessage)
+                addPendingMessage(c, "[CREATE] Invalid selection, please enter 1 or 2: ");
+        }
+        return;
+    }
+
+    if (pc.step == PendingCreation::Step::ChooseMaxPlayers) {
+        pc.maxPlayers = 0; // Placeholder
+        pc.step = PendingCreation::Step::ChooseRounds;
+        if (addPendingMessage)
+            addPendingMessage(c, "[CREATE] Please enter the number of rounds (any number will do, no verification is required NOW): ");
+        // Max rounds ...
+        // ...
+        // ...
+
+        return;
+    }
+
+    if (pc.step == PendingCreation::Step::ChooseRounds) {
+        pc.rounds = 0; // Placeholder
+        std::string code = generateSessionCode();
+        GameSession gs{code, c}; // Owner will automatically joins the player set
+        sessions_.emplace(code, gs);
+        inSessionOf_[c] = code;
+        lobbyMuted_.insert(c); // The default mute lobby is set when entering the room
+        creating_.erase(it);
+
+        if (addPendingMessage)
+            addPendingMessage(c, "[CREATE] Session created, your role: Owner. Session code: " + code +
+                                   "\n[Tip] Other players can join in the room with /join " + code);
+        if (broadcastToLobby)
+            broadcastToLobby("[LOBBY] New game session created, code: " + code);
+        return;
+    }
+}
+
+// Join a session, if user uses /join in one room to join another room, they will exit the current room and then rejoin the corresponding room.
+void GameSessionManager::joinSession(networking::Connection c, const std::string& code) {
+    if (sessions_.count(code) == 0) {
+        if (addPendingMessage) addPendingMessage(c, "[JOIN] Session not found: " + code);
+        return;
+    }
+    if (isInSession(c)) leaveSession(c);
+    inSessionOf_[c] = code;
+    sessions_[code].addPlayer(c);
+    if (addPendingMessage)
+        addPendingMessage(c, "[JOIN] Joined the session " + code + ". Please select your role (1=player/2=audience) (not implemented here yet).");
+    // Choose roles
+    std::string name = "A user";
+    if (getUserName) {
+        if (auto n = getUserName(c)) name = *n;
+    }
+    // Broadcast the user's name to all members in the session and notify them that the user has joined.
+    sendToSession(code, "[ROOM " + code + "] " + name + " has joined the room."); 
+    lobbyMuted_.insert(c);
+}
+
+// leave the session by /leave
+void GameSessionManager::leaveSession(networking::Connection c) {
+    if (!isInSession(c)) return;
+    auto code = inSessionOf_[c];
+    auto it = sessions_.find(code);
+    if (it != sessions_.end()) {
+        std::string name = "A user";
+        if (getUserName) {
+            if (auto n = getUserName(c)) name = *n;
+        }
+        it->second.remove(c);
+        // Broadcast the user's name to all members in the session and notify them that the user has left.
+        sendToSession(it->second, "[ROOM " + code + "] " + name + " has left the room.");
+
+        if (it->second.empty()) {
+            sessions_.erase(it);
+            if (broadcastToLobby) broadcastToLobby("[LOBBY] Session " + code + " has been closed");
+        }
+    }
+    inSessionOf_.erase(c);
+    lobbyMuted_.erase(c); // When user leave session, automatically unmute
+}
+
+// If the user is the owner, close the session and return all members to the lobby.
+void GameSessionManager::closeSessionIfOwner(networking::Connection c) {
+    if (!isInSession(c)) return;
+    auto code = inSessionOf_[c];
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) return;
+
+    if (it->second.owner() == c) {
+        sendToSession(it->second, "[ROOM " + code + "] Session closed by Owner, return to LOBBY");
+        std::vector<networking::Connection> toMove;
+        toMove.reserve(inSessionOf_.size());
+        for (const auto& kv : inSessionOf_) {
+            if (kv.second == code) toMove.push_back(kv.first);
+        }
+        for (auto cc : toMove) {
+            inSessionOf_.erase(cc);
+            lobbyMuted_.erase(cc); // When user leave session, automatically unmute
+        }
+        sessions_.erase(it);
+        if (broadcastToLobby) broadcastToLobby("[LOBBY] Session " + code + " has closed");
+    } else {
+        if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can close the current session");
+    }
+}
+
+// /list
+std::string GameSessionManager::listSessionsText() const {
+    std::ostringstream oss;
+    oss << "[LIST] Active sessions：" << (sessions_.empty() ? " (none)" : "") << "\n";
+    for (const auto& kv : sessions_) {
+        oss << "  - " << kv.first << " (Players = " << kv.second.playersCount()
+            << ", Audiences = " << kv.second.audiencesCount() << ")\n";
+    }
+    return oss.str();
+}
+
+// Lobby mute query and setting
+bool GameSessionManager::isLobbyMuted(networking::Connection c) const {
+    return lobbyMuted_.count(c) > 0;
+}
+void GameSessionManager::setLobbyMute(networking::Connection c, bool m) {
+    if (m) lobbyMuted_.insert(c);
+    else   lobbyMuted_.erase(c);
+}
+
+void GameSessionManager::handleCommand(networking::Connection c, const std::string& cmdline) {
+    std::istringstream iss(cmdline);
+    std::string text; iss >> text;
+
+    if (text == "/help") {
+        if (addPendingMessage)
+            addPendingMessage(c,
+                "[LOBBY] Commands:\n"
+                "  /help    - Show help message\n"
+                "  /create  - (Create a game session room,         TESTING)\n"
+                "  /list    - (List all active game session rooms, TESTING)\n"
+                "  /join    - (Join in a game session room,        TESTING)\n"
+                "  /leave   - (Leave current game session room,    TESTING)\n"
+                "  /close   - (As owner, close current session,    TESTING)\n"
+                "  /mute    - (As user, mute looby message,        TESTING)\n"
+                "  /start   - (As owner, start the session,        PLACEHOLDER)");
+        return;
+    }
+
+    if (text == "/create") {
+        if (isInSession(c)) {
+            if (addPendingMessage) addPendingMessage(c, "[ERROR] You are already in a session. Please return to LOBBY before creating a new one.");
+            return;
+        }
+        beginCreateFlow(c);
+        return;
+    }
+
+    if (text == "/list")   { if (addPendingMessage) addPendingMessage(c, listSessionsText()); return; }
+
+    if (text == "/join") {
+        std::string code; iss >> code;
+        if (code.empty()) {
+            if (addPendingMessage) addPendingMessage(c, "[JOIN] Usage：/join <Session Code>");
+        } else {
+            joinSession(c, code);
+        }
+        return;
+    }
+
+    if (text == "/leave") {
+        if (isInSession(c)) {
+            const std::string code = inSessionOf_[c];
+            auto it = sessions_.find(code);
+            if (it != sessions_.end() && it->second.owner() == c) {
+                closeSessionIfOwner(c); // If the user issuing the /leave command is the owner, the session will be destroyed as well
+                return;
+            }
+            leaveSession(c);
+            if (addPendingMessage) addPendingMessage(c, "[LEAVE] Returned to LOBBY.");
+        }
+        return;
+    }
+
+    if (text == "/close") { closeSessionIfOwner(c); return; }
+
+    if (text == "/start") {
+        if (!isInSession(c)) {
+            if (addPendingMessage) addPendingMessage(c, "[ERROR] You are not in a session.");
+            return;
+        }
+        const std::string code = inSessionOf_[c];
+        auto it = sessions_.find(code);
+        if (it == sessions_.end()) {
+            if (addPendingMessage) addPendingMessage(c, "[ERROR] Session not found.");
+            return;
+        }
+        if (it->second.owner() == c) {
+            sendToSession(it->second, "[ROOM " + code + "] (placeholder) Game session start requested by Owner.");
+            // start game engine here
+            // ...
+            // ...
+            
+        } else {
+            if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can start the session.");
+            return;
+        }
+        return;
+    }
+
+    // Under the defined conditions, only users who are inside a room and have mute enabled will not receive any messages from the Lobby.
+    // Currently, our project only has two "locations": the main lobby and the rooms.
+    if (text == "/mute") { 
+        std::string arg; iss >> arg;
+        if (arg == "on") {
+            setLobbyMute(c, true);
+            if (addPendingMessage) addPendingMessage(c, "[MUTE] Lobby messages will be hidden while you are in a room.");
+        } else if (arg == "off") {
+            setLobbyMute(c, false);
+            if (addPendingMessage) addPendingMessage(c, "[MUTE] Lobby messages will be visible while you are in a room.");
+        } else {
+            if (addPendingMessage) addPendingMessage(c, "[MUTE] Usage: /mute on|off");
+        }
+        return;
+    }
+
+    if (addPendingMessage) addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
+}
+

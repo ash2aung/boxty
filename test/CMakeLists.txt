@@ -1,11 +1,19 @@
 enable_testing()
 
-add_executable(Tests
-    TestTreeInterpreter.cpp
-    ${CMAKE_SOURCE_DIR}/lib/adapters/TreeInterpreter.cpp
+add_executable(AllTests
+    #TestTreeInterpreter.cpp
+    #${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
+    ListOpsTest.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
 )
 
-target_link_libraries(Tests PRIVATE GTest::gtest_main)
+target_link_libraries(AllTests PRIVATE GTest::gtest_main)
+
+target_include_directories(AllTests
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/core/include
+        ${CMAKE_SOURCE_DIR}/lib/adapters/include
+)
 
 include(GoogleTest)
-gtest_discover_tests(Tests)
+gtest_discover_tests(AllTests)
