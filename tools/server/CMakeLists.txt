@@ -1,4 +1,3 @@
-
 add_executable(chatserver
   chatserver.cpp
 )
@@ -21,4 +20,3 @@ target_link_libraries(chatserver
 install(TARGETS chatserver
   RUNTIME DESTINATION bin
 )
-
