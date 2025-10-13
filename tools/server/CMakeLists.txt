@@ -1,4 +1,3 @@
-
 add_executable(chatserver
   chatserver.cpp
 )
@@ -13,11 +12,11 @@ set_target_properties(chatserver
 find_package(Threads REQUIRED)
 
 target_link_libraries(chatserver
-  networking
+  core
+  adapters
   ${CMAKE_THREAD_LIBS_INIT}
 )
 
 install(TARGETS chatserver
   RUNTIME DESTINATION bin
 )
-
