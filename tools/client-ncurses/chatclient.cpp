@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 #include "ChatWindow.h"
-#include "Client.h"
+#include "../../lib/adapters/include/Client.h"
 
 
 int
@@ -51,4 +51,3 @@ main(int argc, char* argv[]) {
 
   return 0;
 }
-
