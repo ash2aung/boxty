@@ -6,10 +6,10 @@
 /////////////////////////////////////////////////////////////////////////////
 
 
-#include "Server.h"
-
-#include "Lobby.h" // Lobby.h
-
+#include "../../lib/adapters/include/Server.h"
+#include "../../lib/core/include/Lobby.h" // Lobby.h
+#include "../../lib/core/include/GameSession.h" // GameSession.h
+#include "../../lib/core/include/GameSessionManager.h" // GameSessionManager.h
 
 #include <algorithm>
 #include <fstream>
@@ -24,9 +24,7 @@ using networking::Server;
 using networking::Connection;
 using networking::Message;
 
-
 Lobby lobby; // Lobby.cpp
-
 std::vector<Connection> clients;
 
 
@@ -58,16 +56,13 @@ processMessages(Server& server, const std::deque<Message>& incoming) {
   std::ostringstream result;
   bool quit = false;
   for (const auto& message : incoming) {
-
     if (lobby.onMessage(message.connection, message.text)) continue; // Lobby.cpp
-
     if (message.text == "quit") {
       server.disconnect(message.connection);
     } else if (message.text == "shutdown") {
       std::cout << "Shutting down.\n";
       quit = true;
     } else {
-
       // result << message.connection.id << "> " << message.text << "\n";
       lobby.chat(message.connection, message.text); // Lobby.cpp
     }
@@ -124,11 +119,9 @@ main(int argc, char* argv[]) {
 
     const auto incoming = server.receive();
     const auto [log, shouldQuit] = processMessages(server, incoming);
-
     //const auto outgoing = buildOutgoing(log);
     auto outgoing = buildOutgoing(log); // Lobby.cpp
     lobby.exportPendingMessages(outgoing); // Lobby.cpp
-
     server.send(outgoing);
 
     if (shouldQuit || errorWhileUpdating) {
@@ -140,4 +133,3 @@ main(int argc, char* argv[]) {
 
   return 0;
 }
-
