@@ -1,15 +1,19 @@
-# 373-25-boxty Iteration-1(SPR2)
+# 373-25-boxty
 
-Update 2:
-Adopted a new file structure.
-Implemented GameSession creation, joining, leaving, and closing via commands. Separated the chat session. Setup placeholder for running games.
+## Members
+- Ash (hwa)
+- Brandon (bnc)
+- Drishty (dda)
+- Eshean (aea)
+- Fiona (fca)
+- Madhi (mba)
+- Tasha (tga)
+- Yang (yla)
 
-Update 1:
-Implemented the main game lobby, including username setup upon entry, broadcasting user join/leave events, displaying online users, basic command presets, and chat functionality.
-
-Compile and run:
-
-1. Create a new directory for building.
+## To Use
+1. Download GitHub repository
+2. Add your Game Configuration files to `/resources/specs/`
+3. Create a new directory for building.
 
         mkdir build
 
@@ -33,3 +37,6 @@ Compile and run:
 
         localhost:8080
 
+
+*Note*:
+- This is designed to be run within the provided docker environment provided by the Professor of CMPT373
