@@ -2,87 +2,168 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Web Chat</title>
+  <title>Social Gaming Platform</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <style>
-    body, input, select, textarea {
-      background: #031e11;
-      color: #10fd60;
+    :root{
+      --bg:#031e11; 
+      --fg:#10fd60; 
+      --border:#10fd60; 
+      --gap:8px; 
+      --max-content:920px;
+      --field:#062c19;
     }
 
-    #messages {
-      width: 80em;
-      height: 40em;
-      border: solid 1px #cccccc;
-      margin-bottom: 5px;
-      overflow-y: hidden;
+    *{ box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--fg);
+      display:flex;
+      justify-content:center;
+    }
+
+    .container{
+      width:100%;
+      max-width:var(--max-content);
+      min-height:100svh;
+      padding-left:max(12px, env(safe-area-inset-left));
+      padding-right:max(12px, env(safe-area-inset-right));
+      padding-bottom:max(12px, env(safe-area-inset-bottom));
+      padding-top:max(12px, env(safe-area-inset-top));
+      display:grid;
+      grid-template-rows:auto auto 1fr auto;
+      gap:var(--gap);
+    }
+    .container > * { min-width:0; }
+
+    h1{ margin:0 0 4px; font-size:1.25rem; }
+
+    .connect-row{
+      display:grid;
+      grid-template-columns:1fr auto auto;
+      gap:var(--gap);
+      align-items:center;
+    }
+
+    input, button, select, textarea{
+      appearance:none; -webkit-appearance:none; -moz-appearance:none;
+      background-color:var(--field);
+      color:var(--fg);
+      border:1px solid var(--border);
+      border-radius:8px;
+      padding:10px 12px;
+      font-size:16px;
+    }
+    input::placeholder{ color:#0aff70; opacity:.7; }
+    button{ cursor:pointer; }
+    button:hover{ background-color:#094e2d; }
+    button:active{ background-color:#0c7a45; }
+
+    #messages{
+      height:auto;
+      min-height:0;               
+      border:1px solid var(--border);
+      margin:0;
+      padding:12px;
+      overflow-y:auto;
+      background-color:var(--bg);
+      color:var(--fg);
+      white-space:pre-wrap;
+      word-wrap:break-word;
+    }
+
+    .send-row{
+      display:grid;
+      grid-template-columns:1fr auto;
+      gap:var(--gap);
+      align-items:center;
+    }
+
+    @media (max-width:600px){
+      .connect-row{
+        grid-template-columns: 1fr 1fr; 
+        gap: var(--gap);
+      }
+      #uri {grid-column: 1 / -1;}
+      .send-row{grid-template-columns: 1fr auto;}
+      .send-row button{ width:auto; }
     }
   </style>
 
   <script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
   <script>
-    $(document).ready(function() {
+    $(function() {
+      const $messages = $('#messages');
+
+      function atBottom() {
+        return $messages[0].scrollHeight - $messages.scrollTop() - $messages.outerHeight() < 40;
+      }
+      function scrollToBottom() {
+        $messages.scrollTop($messages[0].scrollHeight);
+      }
       function appendText(text) {
-        $('#messages').append(text);
-        $('#messages').scrollTop($('#messages')[0].scrollHeight);
+        const stick = atBottom();
+        $messages.append(text);
+        if (stick) scrollToBottom();
       }
 
-      var ws = null;
-      var uriPieces = window.location.href.split('/');
-      var wsLocation = 'ws://' + uriPieces[2];
-      $('#uri:text').val(wsLocation);
-      
-      $('#connect').click(function() {
-        ws = new WebSocket(uri.value);
-        ws.onopen = function(ev) {
-          appendText("Connected!\n");
-        };
-        ws.onclose = function(ev) {
-          appendText("Disconnected!\n");
-        };
-        ws.onmessage = function(ev) {
-          appendText(ev.data + "\n");
-        };
-        ws.onerror = function(ev) {
-          appendText("[error]\n");
-          console.log(ev);
-        };
+      const uriPieces = window.location.href.split('/');
+      const wsLocation = (location.protocol === 'https:' ? 'wss://' : 'ws://') + uriPieces[2];
+      $('#uri').val(wsLocation);
+
+      let ws = null;
+      $('#connect').on('click', function () {
+        const uri = document.getElementById('uri').value;
+        if (ws && ws.readyState < 2) ws.close();
+        ws = new WebSocket(uri);
+        ws.onopen = () => appendText("Connected!\n");
+        ws.onclose = () => appendText("Disconnected!\n");
+        ws.onmessage = (ev) => appendText(ev.data + "\n");
+        ws.onerror = (ev) => { appendText("[error]\n"); console.log(ev); };
+      });
+      $('#disconnect').on('click', function () {if (ws) ws.close();});
+
+      $('#send').on('click', function () {
+        if (!ws || ws.readyState !== 1) return;
+        const input = document.getElementById('sendMessage');
+        const val = input.value.trim();
+        if (!val) return;
+        ws.send(val);
+        input.value = "";
+        input.focus();
       });
 
-      $('#disconnect').click(function () {
-        ws.close();
+      $('#sendMessage').on('keyup', function (e) {
+        if (e.key === 'Enter') $('#send').click();
       });
 
-      $('#send').click(function () {
-        ws.send(sendMessage.value);
-        sendMessage.value = "";
-      });
+      const ro = new ResizeObserver(() => { if (atBottom()) scrollToBottom(); });
+      ro.observe(document.body);
 
-      $('#sendMessage').keyup(function(e) {
-        e.preventDefault();
-        if (e.keyCode === 13) {
-          $('#send').click();
-        }
-      });
+      scrollToBottom();
     });
   </script>
 </head>
-
 <body>
+  <div class="container">
+    <h1>Social Gaming Platform</h1>
 
-  <h1>Web Chat</h1>
+    <div class="connect-row">
+      <input id="uri" placeholder="ws://host:port" aria-label="Chat Server URL">
+      <button id="connect">Connect</button>
+      <button id="disconnect">Disconnect</button>
+    </div>
 
-  Chat Server: <input id="uri" size="40">
-  <button id="connect">Connect</button>
-  <button id="disconnect">Disconnect</button><br />
+    <pre id="messages" role="log" aria-live="polite"></pre>
 
-  <pre id="messages"></pre>
-
-  <div style="margin-bottom: 5px;">
-    Enter Message:<br />
-    <input id="sendMessage" size="80" value="" />
-    <button id="send">Send</button>
+    <div class="send-row">
+      <input id="sendMessage" placeholder="Enter Message…" aria-label="Message">
+      <button id="send">Send</button>
+    </div>
   </div>
-
 </body>
 </html>
