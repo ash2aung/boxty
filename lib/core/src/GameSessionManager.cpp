@@ -268,7 +268,62 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
                 "  /leave   - (Leave current game session room,    TESTING)\n"
                 "  /close   - (As owner, close current session,    TESTING)\n"
                 "  /mute    - (As user, mute looby message,        TESTING)\n"
+                "  /move    - (Make a move in the game,            TESTING)\n"
                 "  /start   - (As owner, start the session,        PLACEHOLDER)");
+        return;
+    }
+
+    if (text == "/move") {
+        if (!isInSession(c)) {
+            if (addPendingMessage) addPendingMessage(c, "[ERROR] You are not in a session.");
+            return;
+        }
+        std::string move; iss >> move;
+        if (move.empty()) {
+            if (addPendingMessage) addPendingMessage(c, "[MOVE] Usage: /move <rock|paper|scissors>");
+            return;
+        }
+
+        int move_id = -1;
+        if (move == "rock") move_id = 0;
+        else if (move == "paper") move_id = 1;
+        else if (move == "scissors") move_id = 2;
+
+        if (move_id == -1) {
+            if (addPendingMessage) addPendingMessage(c, "[MOVE] Invalid move. Use rock, paper, or scissors.");
+            return;
+        }
+
+        const std::string code = inSessionOf_.at(c);
+        auto& session = sessions_.at(code);
+        auto& state = session.gameState();
+        std::string playerName = "A User";
+        if (getUserName) { if(auto name = getUserName(c)) playerName = *name; }
+
+        state.setPlayerState(playerName, "choice", move_id);
+        if (addPendingMessage) addPendingMessage(c, "[MOVE] You chose " + move);
+
+        // Check if all players have made a move
+        bool all_moved = true;
+        for (const auto& p_name : state.players()) {
+            if (!state.getPlayerState(p_name, "choice")) {
+                all_moved = false;
+                break;
+            }
+        }
+
+        if (all_moved) {
+            sendToSession(session, "--- Round " + std::to_string(state.currentRound() + 1) + " ---");
+            state.enforceRule("tallyScores");
+            state.enforceRule("checkWinner");
+            state.incrementRound();
+            sendToSession(session, state.toString());
+            state.clearPlayerVariable("choice");
+
+            if (state.isGameOver()) {
+                sendToSession(session, "--- GAME OVER ---");
+            }
+        }
         return;
     }
 

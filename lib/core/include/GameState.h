@@ -111,7 +111,12 @@ public:
 
     [[nodiscard]] std::optional<VariableValue> getVariable(std::string_view key) const;
     [[nodiscard]] bool hasVariable(std::string_view key) const noexcept;
-    [[nodiscard]] const auto& variables() const noexcept { return variables_; }
+    [[nodiscard]] std::optional<std::reference_wrapper<const std::unordered_map<std::string, int>>> 
+        getPlayerMap(std::string_view playerName) const;
+
+    void clearPlayerVariable(std::string_view key);
+
+    // Rule Enforcement
 
 
 private:
