@@ -124,7 +124,22 @@ void GameSessionManager::continueCreateFlow(networking::Connection c, const std:
         pc.rounds = 0; // Placeholder
         std::string code = generateSessionCode();
         GameSession gs{code, c}; // Owner will automatically joins the player set
-        sessions_.emplace(code, gs);
+        
+        // --- BEGIN MODIFICATION ---
+        // Initialize the GameState for a new RPS game
+        auto& state = gs.gameState();
+        state = game::rps::createRPSGameState(5); // 5 rounds for now
+        game::rps::registerRPSRules(state);
+        
+        // Add the owner to the GameState
+        if (getUserName) {
+            if (auto name = getUserName(c)) {
+                state.initializePlayer(*name);
+            }
+        }
+        // --- END MODIFICATION ---
+
+        sessions_.emplace(code, std::move(gs));
         inSessionOf_[c] = code;
         lobbyMuted_.insert(c); // The default mute lobby is set when entering the room
         creating_.erase(it);
@@ -140,20 +155,31 @@ void GameSessionManager::continueCreateFlow(networking::Connection c, const std:
 
 // Join a session, if user uses /join in one room to join another room, they will exit the current room and then rejoin the corresponding room.
 void GameSessionManager::joinSession(networking::Connection c, const std::string& code) {
-    if (sessions_.count(code) == 0) {
+    auto session_it = sessions_.find(code);
+    if (session_it == sessions_.end()) {
         if (addPendingMessage) addPendingMessage(c, "[JOIN] Session not found: " + code);
         return;
     }
     if (isInSession(c)) leaveSession(c);
     inSessionOf_[c] = code;
-    sessions_[code].addPlayer(c);
+    session_it->second.addPlayer(c);
+
+    // --- BEGIN MODIFICATION ---
+    // Add the new player to the GameState
+    auto& state = session_it->second.gameState();
+    std::string name = "A user";
+    if (getUserName) {
+        if (auto n = getUserName(c)) {
+            name = *n;
+            state.initializePlayer(name);
+        }
+    }
+    // --- END MODIFICATION ---
+
     if (addPendingMessage)
         addPendingMessage(c, "[JOIN] Joined the session " + code + ". Please select your role (1=player/2=audience) (not implemented here yet).");
     // Choose roles
-    std::string name = "A user";
-    if (getUserName) {
-        if (auto n = getUserName(c)) name = *n;
-    }
+    
     // Broadcast the user's name to all members in the session and notify them that the user has joined.
     sendToSession(code, "[ROOM " + code + "] " + name + " has joined the room."); 
     lobbyMuted_.insert(c);
