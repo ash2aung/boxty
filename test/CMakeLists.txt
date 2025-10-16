@@ -3,8 +3,10 @@ enable_testing()
 add_executable(AllTests
     #TestTreeInterpreter.cpp
     #${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
-    ListOpsTest.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
+    #ListOpsTest.cpp
+    #${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
+        TestUser.cpp
+        ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
 )
 
 target_link_libraries(AllTests PRIVATE GTest::gtest_main)
