@@ -48,8 +48,14 @@ using ConstantValueVariant = std::variant<
 struct ConstantValue {
     ConstantValueVariant data;
 
+// Edited for C++23
+/*
     template<typename Self>
     auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
+*/
+    auto&& get() & noexcept { return data; }
+    auto&& get() const& noexcept { return data; }
+    auto&& get() && noexcept { return std::move(data); }
 };
 
 using VariableValueVariant = std::variant<
@@ -64,8 +70,14 @@ using VariableValueVariant = std::variant<
 struct VariableValue {
     VariableValueVariant data;
 
+// Edited for C++23
+/*
     template<typename Self>
     auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
+*/
+    auto&& get() & noexcept { return data; }
+    auto&& get() const& noexcept { return data; }
+    auto&& get() && noexcept { return std::move(data); }
 };
 
 
