@@ -2,21 +2,23 @@
 
 #include "Server.h"
 #include "RoomVisibility.h"
-
 #include <string>
 #include <string_view>
 #include <optional>
 
+// TODO: Separate into UserRole later
 // Roles a User can have within a session
 // Allows a single User class with future implementation of Player vs Spectator later
 enum class UserRole { Player, Spectator };
 
+// TODO: Separate into UserRole later
 // Default role for now
 struct PlayerState {
     int score = 0;
     bool ready = false;
 };
 
+// TODO: Separate into UserRole later
 // Future implementation
 struct SpectatorState {
     bool muted = false;
@@ -24,35 +26,52 @@ struct SpectatorState {
 
 class User {
 public:
-    explicit User(networking::Connection c);
-    User(networking::Connection c, std::string_view name);
-    User(networking::Connection c, std::string_view name, std::string_view roomID);
-    User(networking::Connection c, std::string_view name, std::string_view roomID, const RoomVisibility &visibility);
-  
-    // TODO: See if the following should be left in
-    // explicit User(std::string id, std::string name): id_(std::move(id)), name_(std::move(name)) {}
-    // std::optional<PlayerState> player;
-    // std::optional<SpectatorState> spectator;
-    // UserRole getRole() const noexcept;
-  
-    ~User() = default;
+// These are offline constructors (for testing purposes)
+    explicit User(std::string_view name, UserRole role = UserRole::Player);
+    User(std::string_view name, std::string_view roomID, RoomVisibility visibility = RoomVisibility::PUBLIC, UserRole role = UserRole::Player);
 
+// There are online constructors (for real use)
+    explicit User(networking::Connection c, UserRole role = UserRole::Player);
+    User(networking::Connection c, std::string_view name, UserRole role = UserRole::Player);
+    User(networking::Connection c, std::string_view name, std::string_view roomID, UserRole role = UserRole::Player);
+    User(networking::Connection c, std::string_view name, std::string_view roomID, const RoomVisibility& visibility, UserRole role = UserRole::Player);
+
+//    Altered to allow for Stub/Testing 10-15-25 by tga
+//    explicit User(networking::Connection c);
+//    User(networking::Connection c, std::string_view name);
+//    User(networking::Connection c, std::string_view name, std::string_view roomID);
+//    User(networking::Connection c, std::string_view name, std::string_view roomID, const RoomVisibility &visibility);
+
+
+    // Getters
     std::string getName() const noexcept;
     std::string getRoomID() const noexcept;
-    networking::Connection getConnection() const noexcept;
+
     RoomVisibility getVisibility() const noexcept;
- 
+    UserRole getRole() const noexcept;
+    // TODO: Is this still active?
+    std::string getRealRoomID() const noexcept;
+    // Connection
+    bool isConnected() const noexcept;
+    std::optional<networking::Connection> getConnection() const noexcept;
+
+    // Setters
     void setName(std::string_view name);
     void setRoomID(std::string_view roomID);
-    void setVisibility(const RoomVisibility &visibility);
+    void setVisibility(const RoomVisibility& visibility);
+    void setRole(UserRole role) noexcept;
 
+//    TODO: When UserRole::Spectator is active (??)
+//    std::optional<PlayerState> player;
+//    std::optional<SpectatorState> spectator;
 
 private:
-    std::string getRealRoomID() const noexcept;
-  
-    networking::Connection connection_;
+    std::optional<networking::Connection> connection_;
     std::string name_;
     std::string roomID_;
     RoomVisibility visibility_;
-    // UserRole role_; 
+    UserRole role_;
+
+//    Not needed
+//    ~User() = default;
 };
