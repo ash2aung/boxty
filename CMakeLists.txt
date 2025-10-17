@@ -16,6 +16,17 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -fno-rtti")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/bin")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib")
+set(RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+# file(GLOB_RECURSE GAMESPEC_FILES "${RESOURCE_DIR}/*.txt")
+
+# foreach(gamespec_file ${GAMESPEC_FILES})
+#   configure_file(
+#   ${gamespec_file} 
+#   ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/resources/specs/${gamespec_file}
+#   COPYONLY
+# )
+# endforeach()
+# include(cmake/CPM.cmake)
 
 
 if (CMAKE_SYSTEM_NAME STREQUAL Emscripten)
@@ -42,6 +53,23 @@ FetchContent_Declare(
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
+
+# install(
+#   FILES 
+#   ${GAMESPEC_FILES}
+#   DESTINATION ${CMAKE_INSTALL_DATADIR}/resource
+# )
+file(
+  COPY 
+  ${RESOURCE_DIR}
+  DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/bin
+)
+
+install(
+  DIRECTORY 
+  ${RESOURCE_DIR}
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/${PROJECT_NAME}
+)
 
 include(cmake/CPM.cmake)
 include(CTest)
