@@ -1,5 +1,10 @@
 #include "User.h"
 
+// 10-15-25 - tga
+// Decoupling Networking::Connection from User
+
+//    Altered to allow for Stub/Testing 10-15-25 by tga
+/*
 User::User(networking::Connection c)
     : connection_(c), name_(""), roomID_("LOBBY"), visibility_(RoomVisibility::PUBLIC) {}
 
@@ -11,13 +16,66 @@ User::User(networking::Connection c, std::string_view name, std::string_view roo
 
 User::User(networking::Connection c, std::string_view name, std::string_view roomID, const RoomVisibility &visibility)
     : connection_(c), name_(name), roomID_(roomID), visibility_(visibility) {}
+*/
 
-std::string 
+// These are offline constructors (for testing purposes)
+User::User(std::string_view name, UserRole role)
+    : connection_(std::nullopt),
+      name_(name),
+      roomID_("LOBBY"),
+      visibility_(RoomVisibility::PUBLIC),
+      role_(role) {}
+
+User::User(std::string_view name,
+           std::string_view roomID,
+           RoomVisibility visibility,
+           UserRole role)
+    : connection_(std::nullopt),
+      name_(name),
+      roomID_(roomID),
+      visibility_(visibility),
+      role_(role) {}
+
+// There are online constructors (for real use)
+User::User(networking::Connection c, UserRole role)
+    : connection_(c),
+      name_(""),
+      roomID_("LOBBY"),
+      visibility_(RoomVisibility::PUBLIC),
+      role_(role) {}
+
+User::User(networking::Connection c, std::string_view name, UserRole role)
+    : connection_(c),
+      name_(name),
+      roomID_("LOBBY"),
+      visibility_(RoomVisibility::PUBLIC),
+      role_(role) {}
+
+User::User(networking::Connection c, std::string_view name, std::string_view roomID, UserRole role)
+    : connection_(c),
+      name_(name),
+      roomID_(roomID),
+      visibility_(RoomVisibility::PUBLIC),
+      role_(role) {}
+
+User::User(networking::Connection c,
+           std::string_view name,
+           std::string_view roomID,
+           const RoomVisibility& visibility,
+           UserRole role)
+    : connection_(c),
+      name_(name),
+      roomID_(roomID),
+      visibility_(visibility),
+      role_(role) {}
+
+// Getters
+std::string
 User::getName() const noexcept {
     return name_;
 }
 
-std::string 
+std::string
 User::getRoomID() const noexcept {
     if (visibility_ == RoomVisibility::PRIVATE) {
         return "Private";
@@ -25,26 +83,34 @@ User::getRoomID() const noexcept {
     return roomID_;
 }
 
-networking::Connection 
-User::getConnection() const noexcept {
-    return connection_;
-}
-
+// ALtered to allow std::optional for Stubs/Testing
 RoomVisibility
 User::getVisibility() const noexcept {
     return visibility_;
 }
 
+// TODO: Is this still active?
 std::string
 User::getRealRoomID() const noexcept {
     return roomID_;
 }
 
-// UserRole 
-// User::getRole() const noexcept() {
-//     return role_;
-// }
+UserRole
+User::getRole() const noexcept {
+     return role_;
+}
 
+bool
+User::isConnected() const noexcept {
+    return connection_.has_value();
+}
+
+std::optional<networking::Connection>
+User::getConnection() const noexcept {
+    return connection_;
+}
+
+// Setters
 void 
 User::setName(std::string_view name) {
     name_ = name;
@@ -60,5 +126,7 @@ User::setVisibility(const RoomVisibility &visibility) {
     visibility_ = visibility;
 }
 
-// User::SetRole()
-// This will need to be implemented if we add Spectator later
+void
+User::setRole(UserRole role) noexcept {
+    role_ = role;
+}

@@ -1,35 +1,42 @@
-# 373-25-boxty Iteration-1(SPR2)
+# 373-25-boxty
 
-Update 2:
-Adopted a new file structure.
-Implemented GameSession creation, joining, leaving, and closing via commands. Separated the chat session. Setup placeholder for running games.
+## Members
 
-Update 1:
-Implemented the main game lobby, including username setup upon entry, broadcasting user join/leave events, displaying online users, basic command presets, and chat functionality.
+- Ash (hwa)
+- Brandon (bnc)
+- Drishty (dda)
+- Eshean (aea)
+- Fiona (fca)
+- Mahdi (mba)
+- Tasha (tga)
+- Yang (yla)
 
-Compile and run:
+## To Use
 
-1. Create a new directory for building.
+1. Download GitHub repository
+
+2. Add your Game Configuration files to `/resources/specs/`
+
+3. Create a new directory for building.
 
         mkdir build
 
-2. Change into the new directory.
+4. Change into the new directory.
 
         cd build
 
-3. Run CMake in build directory.
+5. Run CMake in build directory.
 
         cmake ../373-25-boxty/
 
-4. Run make inside the build directory:
+6. Run make inside the build directory:
 
         make
 
-5. Run server:
 
-        bin/chatserver 8080 ../373-25-boxty/webchat.html
+**TO COMPLETE**
 
-6. Access server on browser:
 
-        localhost:8080
 
+*Note*:
+- This is designed to be run within the provided docker environment provided by the Professor of CMPT373
