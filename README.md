@@ -7,7 +7,7 @@
 - Drishty (dda)
 - Eshean (aea)
 - Fiona (fca)
-- Madhi (mba)
+- Mahdi (mba)
 - Tasha (tga)
 - Yang (yla)
 
