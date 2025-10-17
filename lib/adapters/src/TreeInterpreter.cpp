@@ -8,6 +8,7 @@ void printByteRange(ts::Node node){
     std::cout<<"-------------------------"<<std::endl;
 }
 
+
 void TreeInterpreter::interactWithTree(ts::Node node, std::string& source){
     ts::Extent<uint32_t> range1 = node.getByteRange();
     ts::Extent<uint32_t> range2 = node.getByteRange();
@@ -22,10 +23,78 @@ void TreeInterpreter::interactWithTree(ts::Node node, std::string& source){
 }
 
 
-ts::Node retrieveConstants(ts::Node node, std::string& source){
-    if(node.getNumNamedChildren() == 0){
-        return node;
+
+
+
+std::string lexicalLeafRetrieval(ts::Node node, std::string& source){
+    ts::Extent<uint32_t> thing = node.getByteRange();
+    uint32_t start = thing.start;
+    uint32_t end = thing.end;
+    std::string ret = source.substr(start, end-start);
+    return ret;
+}
+
+
+
+
+ConstantValueType handleAstTypes(std::string_view parent_x, std::vector<ConstantValueType>& children){
+    if(parent_x == "expression"){
+        return children[0];
     }
+    //leaf node types--
+     if(parent_x == "string_text"){
+        ConstantValueType c = std::get<std::string>(children[0]);
+        return c;
+    }
+    if(parent_x == "identifier"){
+        ConstantValueType c = std::get<std::string>(children[0]);
+        return c;
+    }
+    //----
+    if(parent_x == "quoted_string"){
+        ConstantValueType c = std::get<std::string>(children[0]);
+        return c;
+    }
+    if(parent_x == "map_entry"){
+        std::string key = std::get<std::string>(children[0]);
+        ConstantValue p;
+        p.value[key] = children[1];
+        return std::make_shared<ConstantValue>(std::move(p));
+    }
+    if(parent_x == "value_map"){
+       ConstantValueType main_c = children[0];
+       std::shared_ptr<ConstantValue>& main_child = std::get<std::shared_ptr<ConstantValue>>(main_c);
+
+       for(int i = 1; i<children.size(); i++){
+            ConstantValueType other_c = children[i];
+            std::shared_ptr<ConstantValue>& other_child = std::get<std::shared_ptr<ConstantValue>>(other_c);
+            main_child->value.merge(other_child->value);
+       }
+       return main_c;
+    }
+    if(parent_x == "list_literal"){
+        ConstantValueType list = std::vector<std::shared_ptr<ConstantValue>>();
+        auto& l = std::get<std::vector<std::shared_ptr<ConstantValue>>>(list);
+        for(int i = 0; i < children.size(); i++){
+            std::shared_ptr<ConstantValue> c = std::get<std::shared_ptr<ConstantValue>>(children[i]);
+            l.push_back(c);
+        }
+        return list;
+    }
+}
+ConstantValueType retrieveConstants(ts::Node node, std::string& source){
+    if(node.getNumNamedChildren() == 0){
+        return lexicalLeafRetrieval(node, source);
+    }
+    int num_of_children = node.getNumNamedChildren();
+    std::vector<ConstantValueType> list;
+    for(int i = 0; i < num_of_children; i++){
+        ts::Node curr_node = node.getNamedChild(i);
+        ConstantValueType type = retrieveConstants(curr_node, source);
+        list.push_back(type);
+    }
+    ConstantValueType parent = handleAstTypes(node.getType(), list);
+    return parent;
 }
 
 TreeInterpreter::TreeInterpreter(std::string filename)
@@ -64,7 +133,8 @@ TreeInterpreter::TreeInterpreter(std::string filename)
             ts::Node node = tree.getRootNode();
             auto treestring = node.getSExpr();
             // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-            interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0), sourcecode);
+            interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
+            // ConstantValueType c = retrieveConstants(node, sourcecode);
 
         }
         else
