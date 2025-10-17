@@ -59,6 +59,10 @@ void GameState::initializePlayer(std::string_view playerName) {
     perPlayer_[std::string(playerName)] = {};
 }
 
+void GameState::removePlayer(std::string_view playerName) {
+    perPlayer_.erase(std::string(playerName));
+}
+
 void GameState::setPlayerState(std::string_view playerName, std::string_view key, int value) {
     if (auto it = perPlayer_.find(std::string(playerName)); it != perPlayer_.end()) {
         it->second[std::string(key)] = value;

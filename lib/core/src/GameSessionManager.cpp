@@ -165,7 +165,7 @@ void GameSessionManager::joinSession(networking::Connection c, const std::string
     session_it->second.addPlayer(c);
 
     // --- BEGIN MODIFICATION ---
-    // Add the new player to the GameState
+    // Add the new player to the GameState and sync them
     auto& state = session_it->second.gameState();
     std::string name = "A user";
     if (getUserName) {
@@ -173,6 +173,9 @@ void GameSessionManager::joinSession(networking::Connection c, const std::string
             name = *n;
             state.initializePlayer(name);
         }
+    }
+    if (addPendingMessage) {
+        addPendingMessage(c, "[SYNC] Current game state:\n" + state.toString());
     }
     // --- END MODIFICATION ---
 
@@ -193,8 +196,16 @@ void GameSessionManager::leaveSession(networking::Connection c) {
     if (it != sessions_.end()) {
         std::string name = "A user";
         if (getUserName) {
-            if (auto n = getUserName(c)) name = *n;
+            if (auto n = getUserName(c)) {
+                name = *n;
+            }
         }
+        
+        // --- BEGIN MODIFICATION ---
+        // Remove player from GameState
+        it->second.gameState().removePlayer(name);
+        // --- END MODIFICATION ---
+
         it->second.remove(c);
         // Broadcast the user's name to all members in the session and notify them that the user has left.
         sendToSession(it->second, "[ROOM " + code + "] " + name + " has left the room.");

@@ -111,6 +111,20 @@ public:
 
     [[nodiscard]] std::optional<VariableValue> getVariable(std::string_view key) const;
     [[nodiscard]] bool hasVariable(std::string_view key) const noexcept;
+    [[nodiscard]] const auto& variables() const noexcept { return variables_; }
+    
+    // Per-Player State 
+    void initializePlayer(std::string_view playerName);
+    void removePlayer(std::string_view playerName);
+    void setPlayerState(std::string_view playerName, std::string_view key, int value);
+    
+    [[nodiscard]] std::optional<int> getPlayerState(
+        std::string_view playerName, 
+        std::string_view key) const;
+    
+    [[nodiscard]] std::vector<std::string> players() const;
+    [[nodiscard]] size_t playerCount() const noexcept { return perPlayer_.size(); }
+    
     [[nodiscard]] std::optional<std::reference_wrapper<const std::unordered_map<std::string, int>>> 
         getPlayerMap(std::string_view playerName) const;
 
@@ -130,6 +144,10 @@ private:
      // Game data
     std::unordered_map<std::string, ConstantValue> constants_;
     std::unordered_map<std::string, VariableValue> variables_;
+    std::unordered_map<std::string, std::unordered_map<std::string, int>> perPlayer_;
+
+    // Rule enforcement
+    std::unordered_map<std::string, std::move_only_function<GameStateResponse(GameState&)>> enforceRules_;
 
     void initializeDefaultState() noexcept;
 };
