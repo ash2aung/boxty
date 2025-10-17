@@ -325,8 +325,17 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
 
         if (all_moved) {
             sendToSession(session, "--- Round " + std::to_string(state.currentRound() + 1) + " ---");
-            state.enforceRule("tallyScores");
-            state.enforceRule("checkWinner");
+            auto tallyResult = state.enforceRule("tallyScores");
+            if (!tallyResult.success) {
+                sendToSession(session, "Error tallying scores: " + tallyResult.message);
+                return;
+            }
+
+            auto winnerResult = state.enforceRule("checkWinner");
+            if (!winnerResult.success) {
+                sendToSession(session, "Error checking winner: " + winnerResult.message);
+                return;
+            }
             state.incrementRound();
             sendToSession(session, state.toString());
             state.clearPlayerVariable("choice");

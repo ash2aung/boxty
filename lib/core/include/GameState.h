@@ -47,9 +47,6 @@ using ConstantValueVariant = std::variant<
 
 struct ConstantValue {
     ConstantValueVariant data;
-
-    template<typename Self>
-    auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
 };
 
 using VariableValueVariant = std::variant<
@@ -63,9 +60,6 @@ using VariableValueVariant = std::variant<
 
 struct VariableValue {
     VariableValueVariant data;
-
-    template<typename Self>
-    auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
 };
 
 
@@ -131,7 +125,27 @@ public:
     void clearPlayerVariable(std::string_view key);
 
     // Rule Enforcement
+    void registerRule(std::string_view ruleName,
+                     std::function<GameStateResponse(GameState&)> ruleFunc);
 
+    [[nodiscard]] GameStateResponse enforceRule(std::string_view ruleName);
+
+    [[nodiscard]] bool hasRule(std::string_view ruleName) const noexcept;
+    [[nodiscard]] std::vector<std::string> ruleNames() const;
+
+    // Round Management 
+    [[nodiscard]] int currentRound() const noexcept { return currentRound_; }
+    void setCurrentRound(int round) noexcept { currentRound_ = round; }
+    void incrementRound() noexcept { ++currentRound_; }
+    
+    [[nodiscard]] int totalRounds() const noexcept { return totalRounds_; }
+    void setTotalRounds(int rounds) noexcept { totalRounds_ = rounds; }
+    
+    [[nodiscard]] bool isGameOver() const noexcept { return currentRound_ >= totalRounds_; }
+    
+    // Utility Methods 
+    void reset() noexcept;
+    [[nodiscard]] std::string toString() const; 
 
 private:
     // Game metadata
@@ -147,9 +161,31 @@ private:
     std::unordered_map<std::string, std::unordered_map<std::string, int>> perPlayer_;
 
     // Rule enforcement
-    std::unordered_map<std::string, std::move_only_function<GameStateResponse(GameState&)>> enforceRules_;
+    std::unordered_map<std::string, std::function<GameStateResponse(GameState&)>> enforceRules_;
 
     void initializeDefaultState() noexcept;
+
+    // to track rounds
+    int currentRound_{0};
+    int totalRounds_{1};
 };
+
+// Helper Functions for Rock Paper Scissors 
+namespace rps {
+    struct Weapon {
+        std::string name;
+        std::string beats;
+    };
+    
+    [[nodiscard]] GameState createRPSGameState(int numRounds = 3);
+
+    void registerRPSRules(GameState& state);
+
+    GameStateResponse checkWinner(GameState& state);
+    GameStateResponse tallyScores(GameState& state);
+    GameStateResponse displayScores(GameState& state);
+
+    [[nodiscard]] std::vector<Weapon> getWeapons();
+}
 
 }
