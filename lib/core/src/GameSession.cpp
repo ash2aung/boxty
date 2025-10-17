@@ -5,7 +5,7 @@
 #include <cctype>
 
 GameSession::GameSession(std::string code, Connection owner, RoomVisibility visibility)
-  : code_(std::move(code)), owner_(owner), visibility_(visibility), gameState_(code) {
+  : code_(std::move(code)), owner_(owner), gameState_(code), visibility_(visibility) {
     players_.insert(owner_);
 }
 
