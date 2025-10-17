@@ -57,8 +57,7 @@ void GameEngine::instantiate() {
     instantiated_ = true;
 }
 
-// *********** Domain Specific Language helpers ***********
-void GameEngine::discardWinners() {
+ void GameEngine::discardWinners() {
     state_.variables.winners.clear();
 }
 
@@ -86,7 +85,7 @@ std::unordered_map<std::string, std::string> GameEngine::collectLastMoves() cons
     std::unordered_map<std::string, std::string> moves;
     for (const auto &p : state_.players) {
         if (auto m = session_->readLatestInput(p)) {
-             moves[p] = *m;
+            moves[p] = *m;
         }
     }
     return moves;
