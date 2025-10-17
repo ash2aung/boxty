@@ -6,6 +6,12 @@
 #include <string_view>
 #include <optional>
 
+// TODO: Iteration 2: Sprint 2
+// Unique UserID's
+// Each user should have a unique identifier (UUID) for tracking and management purposes
+// This can be generated when a user is created and should remain constant throughout their session
+// Ensuring all unordered maps that hold Users via ID are updated to hold Users objects instead of strings
+
 // TODO: Separate into UserRole later
 // Roles a User can have within a session
 // Allows a single User class with future implementation of Player vs Spectator later
