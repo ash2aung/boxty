@@ -65,12 +65,6 @@ set_target_properties(adapters
 
 
 
-
-
-# install(TARGETS externallibs
-#   ARCHIVE DESTINATION lib
-# )
-
 install(TARGETS adapters
   ARCHIVE DESTINATION lib
 )
