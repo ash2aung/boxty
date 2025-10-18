@@ -4,23 +4,25 @@ enable_testing()
 add_executable(AllTests
     TestTreeInterpreter.cpp
     ListOpsTest.cpp
+    TestUser.cpp
+    GameSessionStateTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
 )
 
 
-target_link_libraries(
-        AllTests 
-    PRIVATE 
-        adapters
-        GTest::gtest_main
+target_link_libraries(AllTests PRIVATE 
+    GTest::gtest_main
+    core
+    adapters
 )
-
 
 target_include_directories(AllTests
     PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/core/include
         ${CMAKE_SOURCE_DIR}/lib/adapters/include
+        ${CMAKE_SOURCE_DIR}/lib/networking/include
 )
 
 include(GoogleTest)

@@ -124,7 +124,22 @@ void GameSessionManager::continueCreateFlow(networking::Connection c, const std:
         pc.rounds = 0; // Placeholder
         std::string code = generateSessionCode();
         GameSession gs{code, c}; // Owner will automatically joins the player set
-        sessions_.emplace(code, gs);
+        
+        // --- BEGIN MODIFICATION ---
+        // Initialize the GameState for a new RPS game
+        auto& state = gs.gameState();
+        state = game::rps::createRPSGameState(5); // 5 rounds for now
+        game::rps::registerRPSRules(state);
+        
+        // Add the owner to the GameState
+        if (getUserName) {
+            if (auto name = getUserName(c)) {
+                state.initializePlayer(*name);
+            }
+        }
+        // --- END MODIFICATION ---
+
+        sessions_.emplace(code, std::move(gs));
         inSessionOf_[c] = code;
         lobbyMuted_.insert(c); // The default mute lobby is set when entering the room
         creating_.erase(it);
@@ -140,20 +155,34 @@ void GameSessionManager::continueCreateFlow(networking::Connection c, const std:
 
 // Join a session, if user uses /join in one room to join another room, they will exit the current room and then rejoin the corresponding room.
 void GameSessionManager::joinSession(networking::Connection c, const std::string& code) {
-    if (sessions_.count(code) == 0) {
+    auto session_it = sessions_.find(code);
+    if (session_it == sessions_.end()) {
         if (addPendingMessage) addPendingMessage(c, "[JOIN] Session not found: " + code);
         return;
     }
     if (isInSession(c)) leaveSession(c);
     inSessionOf_[c] = code;
-    sessions_[code].addPlayer(c);
+    session_it->second.addPlayer(c);
+
+    // --- BEGIN MODIFICATION ---
+    // Add the new player to the GameState and sync them
+    auto& state = session_it->second.gameState();
+    std::string name = "A user";
+    if (getUserName) {
+        if (auto n = getUserName(c)) {
+            name = *n;
+            state.initializePlayer(name);
+        }
+    }
+    if (addPendingMessage) {
+        addPendingMessage(c, "[SYNC] Current game state:\n" + state.toString());
+    }
+    // --- END MODIFICATION ---
+
     if (addPendingMessage)
         addPendingMessage(c, "[JOIN] Joined the session " + code + ". Please select your role (1=player/2=audience) (not implemented here yet).");
     // Choose roles
-    std::string name = "A user";
-    if (getUserName) {
-        if (auto n = getUserName(c)) name = *n;
-    }
+    
     // Broadcast the user's name to all members in the session and notify them that the user has joined.
     sendToSession(code, "[ROOM " + code + "] " + name + " has joined the room."); 
     lobbyMuted_.insert(c);
@@ -167,8 +196,16 @@ void GameSessionManager::leaveSession(networking::Connection c) {
     if (it != sessions_.end()) {
         std::string name = "A user";
         if (getUserName) {
-            if (auto n = getUserName(c)) name = *n;
+            if (auto n = getUserName(c)) {
+                name = *n;
+            }
         }
+        
+        // --- BEGIN MODIFICATION ---
+        // Remove player from GameState
+        it->second.gameState().removePlayer(name);
+        // --- END MODIFICATION ---
+
         it->second.remove(c);
         // Broadcast the user's name to all members in the session and notify them that the user has left.
         sendToSession(it->second, "[ROOM " + code + "] " + name + " has left the room.");
@@ -242,7 +279,71 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
                 "  /leave   - (Leave current game session room,    TESTING)\n"
                 "  /close   - (As owner, close current session,    TESTING)\n"
                 "  /mute    - (As user, mute looby message,        TESTING)\n"
+                "  /move    - (Make a move in the game,            TESTING)\n"
                 "  /start   - (As owner, start the session,        PLACEHOLDER)");
+        return;
+    }
+
+    if (text == "/move") {
+        if (!isInSession(c)) {
+            if (addPendingMessage) addPendingMessage(c, "[ERROR] You are not in a session.");
+            return;
+        }
+        std::string move; iss >> move;
+        if (move.empty()) {
+            if (addPendingMessage) addPendingMessage(c, "[MOVE] Usage: /move <rock|paper|scissors>");
+            return;
+        }
+
+        int move_id = -1;
+        if (move == "rock") move_id = 0;
+        else if (move == "paper") move_id = 1;
+        else if (move == "scissors") move_id = 2;
+
+        if (move_id == -1) {
+            if (addPendingMessage) addPendingMessage(c, "[MOVE] Invalid move. Use rock, paper, or scissors.");
+            return;
+        }
+
+        const std::string code = inSessionOf_.at(c);
+        auto& session = sessions_.at(code);
+        auto& state = session.gameState();
+        std::string playerName = "A User";
+        if (getUserName) { if(auto name = getUserName(c)) playerName = *name; }
+
+        state.setPlayerState(playerName, "choice", move_id);
+        if (addPendingMessage) addPendingMessage(c, "[MOVE] You chose " + move);
+
+        // Check if all players have made a move
+        bool all_moved = true;
+        for (const auto& p_name : state.players()) {
+            if (!state.getPlayerState(p_name, "choice")) {
+                all_moved = false;
+                break;
+            }
+        }
+
+        if (all_moved) {
+            sendToSession(session, "--- Round " + std::to_string(state.currentRound() + 1) + " ---");
+            auto tallyResult = state.enforceRule("tallyScores");
+            if (!tallyResult.success) {
+                sendToSession(session, "Error tallying scores: " + tallyResult.message);
+                return;
+            }
+
+            auto winnerResult = state.enforceRule("checkWinner");
+            if (!winnerResult.success) {
+                sendToSession(session, "Error checking winner: " + winnerResult.message);
+                return;
+            }
+            state.incrementRound();
+            sendToSession(session, state.toString());
+            state.clearPlayerVariable("choice");
+
+            if (state.isGameOver()) {
+                sendToSession(session, "--- GAME OVER ---");
+            }
+        }
         return;
     }
 
