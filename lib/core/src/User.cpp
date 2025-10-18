@@ -109,6 +109,10 @@ std::optional<networking::Connection>
 User::getConnection() const noexcept {
     return connection_;
 }
+std::string
+User::getUserGroup() const noexcept {
+    return UserGroup_;
+}
 
 // Setters
 void 
@@ -124,6 +128,11 @@ User::setRoomID(std::string_view roomID) {
 void
 User::setVisibility(const RoomVisibility &visibility) {
     visibility_ = visibility;
+}
+
+void 
+User::setUserGroup(std::string_view group) {
+    UserGroup_ = group;
 }
 
 void

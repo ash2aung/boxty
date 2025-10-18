@@ -9,6 +9,9 @@
 #include <chrono>
 #include "RoomVisibility.h"
 #include <mutex>
+#include "../../adapters/include/Server.h"
+
+namespace networking { struct Message; }
 
 /* *********** Session (IO) adapter *********** */
 
@@ -79,6 +82,13 @@ struct PlayerState1 {
   JMap extras;
 };
 
+struct Player {
+  // Keeping this field as a string because we don't know the possible groups of all possible games
+  std::string groupName;
+  std::string displayName;
+  PlayerState state;
+};
+
 // global variables
 struct Variables {
   std::vector<std::string> winners; // stores player names
@@ -105,8 +115,8 @@ struct EngineStateSnapshot {
   int roundCount = 1;                    // total rounds
   std::vector<std::string> players;      // player names/ids
   Variables variables;                   // global vars (winners, etc.)
-  std::unordered_map<std::string, PlayerState1> perPlayer; // per-player
-};
+  std::unordered_map<std::string, PlayerState> perPlayer; // per-player
+  std::unordered_map<networking::Connection, Player, networking::ConnectionHash> playersGroup; // player -> group mapping
 
 struct StepResult {
   EngineStateSnapshot state;
@@ -121,9 +131,16 @@ public:
 
   void loadSpec(const GameSpec& );
   void instantiate();              
-  const EngineStateSnapshot& state() const;
+  EngineStateSnapshot& state();
   StepResult runOneRound();         // executes one iteration of the Domain Specific Language rules
   void runToCompletion(std::function<void(const StepResult&)>);
+  void updateState(const EngineStateSnapshot& );
+  void concatenateState(const EngineStateSnapshot& );
+
+  /* for testing multicast messaging*/
+  void messageAllTest(const std::string&);
+  void messageTest(const std::string&, const std::string&);
+  void messageGroupTest(const std::string&, const std::string&);
 
   RoomVisibility getRoomVisibility() const;
   void setRoomVisibility(const RoomVisibility &visibility);
@@ -131,6 +148,8 @@ private:
   // Domain Specific Language helper functions
   void discardWinners();
   void messageAll(const std::string&);
+  void message(const std::string&, const std::string&);
+  void messageGroup(const std::string&, const std::string&);
   void promptAllForChoice(const std::vector<std::string>& , int);
   void computeWinnersFromWeapons();
   void tallyOrTie();
