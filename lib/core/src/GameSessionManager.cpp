@@ -300,23 +300,21 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
             sendToSession(it->second, "[ROOM " + code + "] (placeholder) Game session start requested by Owner.");
             // start game engine here
             // network adapter
-           auto adapter = std::make_shared<NetworkSessionAdapter>(
-               addPendingMessage,
-               broadcastToLobby,
-               getUserName,
-               namedUsers_
-           );
+            auto adapter = std::make_shared<NetworkSessionAdapter>(
+                addPendingMessage,
+                broadcastToLobby,
+                getUserName,
+                namedUsers_
+            );
            sessionAdapters_[code] = adapter;    
-            // Create the game engine
-            auto engine = std::make_shared<GameEngine>(adapter);
-            // loads the specifications from gamepsecification 
-            //  if (parsedSpec_) engine->loadSpec(parsedSpec_);
-            // for now, waiting for eshean
-            
-            // instantiates the game engine
-                engine->runOneRound();
-
-            
+           // Create the game engine
+           auto engine = std::make_shared<GameEngine>(adapter);
+           // loads the specifications from gamepsecification 
+           //  if (parsedSpec_) engine->loadSpec(parsedSpec_);
+           // for now, waiting for eshean
+           // TEMP: run a single round for now (mock execution)
+           // instantiates the game engine
+           engine->runOneRound();  
         } else {
             if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can start the session.");
             return;

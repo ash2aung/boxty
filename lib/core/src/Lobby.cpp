@@ -158,10 +158,9 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             if (user.getRoomID() != "LOBBY") {
                 if (auto adapter = gsm_.getAdapterForSession(user.getRoomID())) {
                     adapter->recordInput(user.getName(), text);
-            }
-            const std::string line = "[ROOM " + user.getRoomID() + "] " + user.getName() + ": " + text;
-            gsm_.sendToSession(user.getRoomID(), line);
-
+                }
+                const std::string line = "[ROOM " + user.getRoomID() + "] " + user.getName() + ": " + text;
+                gsm_.sendToSession(user.getRoomID(), line);
             } else {
                 const std::string line = "[LOBBY] " + user.getName() + ": " + text;
                 broadcastMessage(line);

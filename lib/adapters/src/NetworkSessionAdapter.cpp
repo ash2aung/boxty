@@ -5,7 +5,8 @@
 // The NetworkSessionAdapter acts as a bridge between GameEngine and the Lobby/GameSessionManager.
 // It doesn’t directly talk to sockets — instead, it uses the same function callbacks (from Lobby)
 // that GameSessionManager already depends on (addPendingMessage, broadcastToLobby, getUserName).
-
+// // TODO: Refactor to use composition instead of inheritance
+// I did this because ISessionAdapter is a pure interface only virtual methods
 NetworkSessionAdapter::NetworkSessionAdapter(
     std::function<void(networking::Connection, const std::string&)> addMessageFn,
     std::function<void(const std::string&)> broadcastFn,
@@ -19,11 +20,24 @@ NetworkSessionAdapter::NetworkSessionAdapter(
 {}
 
 bool NetworkSessionAdapter::start() {
+    // TODO: Extend start() to initialize game session networking and player state
+    if (!namedUsers_) {
+        std::cerr << "[ERROR] NetworkSessionAdapter::start() failed — namedUsers_ not set.\n";
+        return false;
+    }
     std::cout << "[Adapter] Game session started.\n";
     return true;
 }
 
 void NetworkSessionAdapter::stop() {
+    // TODO: Expand stop() to fully terminate active game sessions.
+    if (broadcastToLobby_) {
+        broadcastToLobby_("[SYSTEM] Session stopped.");
+    }
+    if (namedUsers_) {
+        namedUsers_->clear();
+    }
+    std::cout << "[DEBUG] NetworkSessionAdapter stopped.\n";
     std::cout << "[Adapter] Game session stopped.\n";
 }
 

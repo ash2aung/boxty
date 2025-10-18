@@ -72,6 +72,8 @@ struct Constants {
 };
 
 // per-player state
+// Temporary mock structure for session player states.
+// TODO: Replace with or integrate into User::PlayerState
 struct PlayerState1 {
   int wins = 0;
   JMap extras;

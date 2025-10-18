@@ -13,7 +13,8 @@ namespace networking {
     struct Connection;
     struct ConnectionHash;
 }
-
+// TODO: Refactor to use composition instead of inheritance
+// I did this because ISessionAdapter is a pure interface only virtual methods
 class NetworkSessionAdapter : public ISessionAdapter {
 public:
     NetworkSessionAdapter(
