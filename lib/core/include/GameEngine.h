@@ -75,7 +75,9 @@ struct Constants {
 };
 
 // per-player state
-struct PlayerState {
+// Temporary mock structure for session player states.
+// TODO: Replace with or integrate into User::PlayerState
+struct PlayerState1 {
   int wins = 0;
   JMap extras;
 };
@@ -98,7 +100,7 @@ struct GameSpec {
   Configuration configuration;
   Constants     constants;
   Variables     variablesTemplate;
-  PlayerState   perPlayerTemplate;
+  PlayerState1  perPlayerTemplate;
 };
 
 /* *********** Engine state & events *********** */
@@ -115,7 +117,6 @@ struct EngineStateSnapshot {
   Variables variables;                   // global vars (winners, etc.)
   std::unordered_map<std::string, PlayerState> perPlayer; // per-player
   std::unordered_map<networking::Connection, Player, networking::ConnectionHash> playersGroup; // player -> group mapping
-};
 
 struct StepResult {
   EngineStateSnapshot state;
