@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <expected>
 #include <format>
 
@@ -45,19 +46,6 @@ using ConstantValueVariant = std::variant<
     std::unordered_map<std::string, std::shared_ptr<ConstantValue>>
 >;
 
-struct ConstantValue {
-    ConstantValueVariant data;
-
-
-    template<typename Self>
-    auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
-
-    /*
-    auto&& get() & noexcept { return data; }
-    auto&& get() const& noexcept { return data; }
-    auto&& get() && noexcept { return std::move(data); }
-    */
-};
 
 using VariableValueVariant = std::variant<
     int,
@@ -68,19 +56,25 @@ using VariableValueVariant = std::variant<
     std::unordered_map<std::string, std::shared_ptr<VariableValue>>
 >;
 
-struct VariableValue {
-    VariableValueVariant data;
+struct ConstantValue
+{
+    ConstantValueVariant data;
 
-    template<typename Self>
-    auto&& get(this Self&& self) { return std::forward<Self>(self).data; }
-    
-    /* 
-    auto&& get() & noexcept { return data; }
-    auto&& get() const& noexcept { return data; }
-    auto&& get() && noexcept { return std::move(data); } 
-    */
+    constexpr decltype(auto) get() & noexcept        { return (data); }
+    constexpr decltype(auto) get() const & noexcept  { return (data); }
+    constexpr decltype(auto) get() && noexcept       { return std::move(data); }
+    constexpr decltype(auto) get() const && noexcept { return std::move(data); }
 };
 
+struct VariableValue
+{
+    VariableValueVariant data;
+
+    constexpr decltype(auto) get() & noexcept        { return (data); }
+    constexpr decltype(auto) get() const & noexcept  { return (data); }
+    constexpr decltype(auto) get() && noexcept       { return std::move(data); }
+    constexpr decltype(auto) get() const && noexcept { return std::move(data); }
+};
 
 class GameState {
 public:
