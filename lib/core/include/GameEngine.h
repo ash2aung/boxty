@@ -86,7 +86,7 @@ struct Player {
   // Keeping this field as a string because we don't know the possible groups of all possible games
   std::string groupName;
   std::string displayName;
-  PlayerState state;
+  PlayerState1 state;
 };
 
 // global variables
@@ -115,8 +115,9 @@ struct EngineStateSnapshot {
   int roundCount = 1;                    // total rounds
   std::vector<std::string> players;      // player names/ids
   Variables variables;                   // global vars (winners, etc.)
-  std::unordered_map<std::string, PlayerState> perPlayer; // per-player
+  std::unordered_map<std::string, PlayerState1> perPlayer; // per-player
   std::unordered_map<networking::Connection, Player, networking::ConnectionHash> playersGroup; // player -> group mapping
+};
 
 struct StepResult {
   EngineStateSnapshot state;

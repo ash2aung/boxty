@@ -8,10 +8,10 @@ protected:
     void SetUp() override {
         EngineStateSnapshot state = {};
         state.players = {"Alice", "Bob", "Charlie", "Diana"};
-        state.playersGroup.emplace(networking::Connection{1}, Player{"", "Alice", PlayerState{}});
-        state.playersGroup.emplace(networking::Connection{2}, Player{"", "Bob", PlayerState{}});
-        state.playersGroup.emplace(networking::Connection{3}, Player{"", "Charlie", PlayerState{}});
-        state.playersGroup.emplace(networking::Connection{4}, Player{"", "Diana", PlayerState{}});
+        state.playersGroup.emplace(networking::Connection{1}, Player{"", "Alice", PlayerState1{}});
+        state.playersGroup.emplace(networking::Connection{2}, Player{"", "Bob", PlayerState1{}});
+        state.playersGroup.emplace(networking::Connection{3}, Player{"", "Charlie", PlayerState1{}});
+        state.playersGroup.emplace(networking::Connection{4}, Player{"", "Diana", PlayerState1{}});
         engine.updateState(state);
 
     }
@@ -27,8 +27,8 @@ TEST_F(MessageToGroupTest, UpdatePlayerList) {
     EXPECT_EQ(engine.state().playersGroup.size(), 4);
     EngineStateSnapshot newState = {};
     newState.players = {"Eve", "Frank"};
-    newState.playersGroup.emplace(networking::Connection{5}, Player{"group1", "Eve", PlayerState{}});
-    newState.playersGroup.emplace(networking::Connection{6}, Player{"group2", "Frank", PlayerState{}});
+    newState.playersGroup.emplace(networking::Connection{5}, Player{"group1", "Eve", PlayerState1{}});
+    newState.playersGroup.emplace(networking::Connection{6}, Player{"group2", "Frank", PlayerState1{}});
     engine.updateState(newState);
 
     EXPECT_EQ(engine.state().playersGroup.size(), 2);
@@ -40,8 +40,8 @@ TEST_F(MessageToGroupTest, UpdatePlayerList) {
 TEST_F(MessageToGroupTest, MessageAll) {
     engine.messageAllTest("Hello, players!");
     EngineStateSnapshot newState = {};
-    newState.playersGroup.emplace(networking::Connection{1}, Player{"group1", "Eve", PlayerState{}});
-    newState.playersGroup.emplace(networking::Connection{2}, Player{"group2", "Frank", PlayerState{}});
+    newState.playersGroup.emplace(networking::Connection{1}, Player{"group1", "Eve", PlayerState1{}});
+    newState.playersGroup.emplace(networking::Connection{2}, Player{"group2", "Frank", PlayerState1{}});
     newState.players = {"Eve", "Frank"};
     engine.updateState(newState);
     engine.messageAllTest("Welcome, new players!");
@@ -51,10 +51,10 @@ TEST_F(MessageToGroupTest, MessageAll) {
 TEST_F(MessageToGroupTest, MessageGroups) {
     EngineStateSnapshot newState = {};
     newState.players = {"Eve", "Frank", "Grace", "Heidi"};
-    newState.playersGroup.emplace(networking::Connection{5}, Player{"admins", "Eve", PlayerState{}});
-    newState.playersGroup.emplace(networking::Connection{6}, Player{"admins", "Frank", PlayerState{}});
-    newState.playersGroup.emplace(networking::Connection{7}, Player{"moderators", "Grace", PlayerState{}});
-    newState.playersGroup.emplace(networking::Connection{8}, Player{"moderators", "Heidi", PlayerState{}});
+    newState.playersGroup.emplace(networking::Connection{5}, Player{"admins", "Eve", PlayerState1{}});
+    newState.playersGroup.emplace(networking::Connection{6}, Player{"admins", "Frank", PlayerState1{}});
+    newState.playersGroup.emplace(networking::Connection{7}, Player{"moderators", "Grace", PlayerState1{}});
+    newState.playersGroup.emplace(networking::Connection{8}, Player{"moderators", "Heidi", PlayerState1{}});
     engine.concatenateState(newState);
     EXPECT_EQ(engine.state().players.size(), 8);
     EXPECT_EQ(engine.state().playersGroup.size(), 8);
@@ -71,8 +71,8 @@ TEST_F(MessageToGroupTest, MessageIndividuals) {
     engine.messageTest("Alice", "Hello, Alice!");
     engine.messageTest("Bob", "Hello, Bob!");
     EngineStateSnapshot newState = {};
-    newState.playersGroup.emplace(networking::Connection{5}, Player{"admins", "Eve", PlayerState{}});
-    newState.playersGroup.emplace(networking::Connection{6}, Player{"admins", "Frank", PlayerState{}});
+    newState.playersGroup.emplace(networking::Connection{5}, Player{"admins", "Eve", PlayerState1{}});
+    newState.playersGroup.emplace(networking::Connection{6}, Player{"admins", "Frank", PlayerState1{}});
     newState.players = {"Eve", "Frank"};
     engine.state().playersGroup.at(networking::Connection{1}).groupName = "admins";
     engine.concatenateState(newState);
