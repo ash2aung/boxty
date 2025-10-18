@@ -15,7 +15,6 @@ add_library(adapters
   src/TreeInterpreter.cpp
   src/Server.cpp
   src/Client.cpp
-  src/NetworkSessionAdapter.cpp
   src/GameSpecification.cpp
 )
 
