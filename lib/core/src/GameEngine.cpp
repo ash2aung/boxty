@@ -3,7 +3,7 @@
 #include <sstream>
 #include <thread>
 
-const EngineStateSnapshot& GameEngine::state() const { 
+EngineStateSnapshot& GameEngine::state() { 
     return state_; 
 }
 std::string GameEngine::join(const std::vector<std::string> &v, const char *sep) {
@@ -64,6 +64,30 @@ void GameEngine::discardWinners() {
 
 void GameEngine::messageAll(const std::string &text) {
     session_->messageAll(text);
+}
+
+void GameEngine::message(const std::string &player, const std::string &text) {
+    session_->messageTo(player, text);
+}
+
+void GameEngine::messageGroup(const std::string &group, const std::string &text) {
+    for (const auto &p : state_.playersGroup) {
+        if (p.second.displayName == group) {
+            session_->messageTo(p.second.displayName, text);
+        }
+    }
+}
+
+void GameEngine::messageAllTest(const std::string &text) {
+    messageAll(text);
+}
+
+void GameEngine::messageTest(const std::string &player, const std::string &text) {
+    message(player, text);
+}
+
+void GameEngine::messageGroupTest(const std::string &group, const std::string &text) {
+    messageGroup(group, text);
 }
 
 void GameEngine::promptAllForChoice(const std::vector<std::string> &choices, int timeoutSeconds) {
@@ -209,4 +233,31 @@ void GameEngine::runToCompletion(std::function<void(const StepResult &)> onTick)
         }
     }
     session_->stop();
+}
+
+void GameEngine::updateState(const EngineStateSnapshot& newState) {
+    state_ = newState;
+}
+
+void GameEngine::concatenateState(const EngineStateSnapshot& newState) {
+    // Merge players
+    for (const auto& player : newState.players) {
+        if (std::find(state_.players.begin(), state_.players.end(), player) == state_.players.end()) {
+            state_.players.push_back(player);
+        }
+    }
+
+    // Merge perPlayer states
+    for (const auto& [playerName, playerState] : newState.perPlayer) {
+        state_.perPlayer[playerName] = playerState;
+    }
+
+    // Merge playersGroup
+    for (const auto& [connection, player] : newState.playersGroup) {
+        state_.playersGroup[connection] = player;
+    }
+
+    // Update round information
+    state_.roundIndex = newState.roundIndex;
+    state_.roundCount = newState.roundCount;
 }

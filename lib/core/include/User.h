@@ -54,6 +54,7 @@ public:
     std::string getRoomID() const noexcept;
 
     RoomVisibility getVisibility() const noexcept;
+    std::string getUserGroup() const noexcept;
     UserRole getRole() const noexcept;
     // TODO: Is this still active?
     std::string getRealRoomID() const noexcept;
@@ -66,6 +67,7 @@ public:
     void setRoomID(std::string_view roomID);
     void setVisibility(const RoomVisibility& visibility);
     void setRole(UserRole role) noexcept;
+    void setUserGroup(std::string_view group);
 
 //    TODO: When UserRole::Spectator is active (??)
 //    std::optional<PlayerState> player;
@@ -80,4 +82,7 @@ private:
 
 //    Not needed
 //    ~User() = default;
+
+    // For multicasting to specific groups
+    std::string UserGroup_;
 };

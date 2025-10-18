@@ -4,6 +4,8 @@ add_executable(AllTests
     ListOpsTest.cpp
     GameSessionStateTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
+    MessageToGroup.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
     TestUser.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
 )
