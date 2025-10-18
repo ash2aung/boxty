@@ -1,10 +1,7 @@
 #include "NetworkSessionAdapter.h"
 #include <iostream>
 
-
-// The NetworkSessionAdapter acts as a bridge between GameEngine and the Lobby/GameSessionManager.
-// It doesn’t directly talk to sockets — instead, it uses the same function callbacks (from Lobby)
-// that GameSessionManager already depends on (addPendingMessage, broadcastToLobby, getUserName).
+using game::InputRequest;
 
 NetworkSessionAdapter::NetworkSessionAdapter(
     std::function<void(networking::Connection, const std::string&)> addMessageFn,
@@ -12,68 +9,65 @@ NetworkSessionAdapter::NetworkSessionAdapter(
     std::function<std::optional<std::string>(networking::Connection)> getNameFn,
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers
 )
-    : addPendingMessage_(std::move(addMessageFn)),
-      broadcastToLobby_(std::move(broadcastFn)),
-      getUserName_(std::move(getNameFn)),
-      namedUsers_(namedUsers)
-{}
+  : addPendingMessage_(std::move(addMessageFn)),
+    broadcastToLobby_(std::move(broadcastFn)),
+    getUserName_(std::move(getNameFn)),
+    namedUsers_(namedUsers) {}
 
 bool NetworkSessionAdapter::start() {
-    std::cout << "[Adapter] Game session started.\n";
-    return true;
+  std::cout << "[Adapter] Game session started.\n";
+  return true;
 }
 
 void NetworkSessionAdapter::stop() {
-    std::cout << "[Adapter] Game session stopped.\n";
+  std::cout << "[Adapter] Game session stopped.\n";
 }
 
 std::vector<std::string> NetworkSessionAdapter::players() const {
-    std::vector<std::string> result;
-    for (const auto& [_, user] : *namedUsers_) {
-        result.push_back(user.getName()); 
-    }
-    return result;
+  std::vector<std::string> result;
+  if (!namedUsers_) return result;
+  for (const auto& [_, user] : *namedUsers_) {
+    result.push_back(user.getName());
+  }
+  return result;
 }
 
-
 void NetworkSessionAdapter::messageAll(const std::string& text) {
-    if (!namedUsers_ || !addPendingMessage_) return;
-    for (const auto& [conn, _] : *namedUsers_)
-        addPendingMessage_(conn, text);
+  if (!namedUsers_ || !addPendingMessage_) return;
+  for (const auto& [conn, _] : *namedUsers_) {
+    addPendingMessage_(conn, text);
+  }
 }
 
 void NetworkSessionAdapter::messageTo(const std::string& target, const std::string& text) {
-    for (const auto& [conn, user] : *namedUsers_) {
-        if (user.getName() == target) { 
-            addPendingMessage_(conn, text);
-        }
+  if (!namedUsers_ || !addPendingMessage_) return;
+  for (const auto& [conn, user] : *namedUsers_) {
+    if (user.getName() == target) {
+      addPendingMessage_(conn, text);
+      break;
     }
+  }
 }
 
 void NetworkSessionAdapter::requestInput(const InputRequest& req) {
-    if (!namedUsers_ || !addPendingMessage_) return;
+  if (!namedUsers_ || !addPendingMessage_) return;
 
-    std::string prompt = "[REQUEST] " + req.prompt;
-    if (!req.choices.empty()) {
-        prompt += " (Choices: ";
-        for (auto& c : req.choices) prompt += c + " ";
-        prompt += ")";
+  std::string prompt = "[REQUEST] " + req.prompt;
+  if (req.audience.empty()) {
+    // broadcast prompt
+    messageAll(prompt);
+  } else {
+    for (const auto& name : req.audience) {
+      messageTo(name, prompt);
     }
-
-     for (const auto& [conn, user] : *namedUsers_) {
-        if (user.getName() == req.target) { 
-            addPendingMessage_(conn, prompt);
-            break;
-        }
-    }
+  }
 }
 
-std::optional<std::string> NetworkSessionAdapter::readLatestInput(const std::string& player) {
-    auto it = latestInputs_.find(player);
-    if (it != latestInputs_.end()) return it->second;
-    return std::nullopt;
+void NetworkSessionAdapter::onInput(std::function<void(const std::string&, const std::string&)> cb) {
+  onInputCb_ = std::move(cb);
 }
 
 void NetworkSessionAdapter::recordInput(const std::string& player, const std::string& text) {
-    latestInputs_[player] = text;
+  latestInputs_[player] = text;
+  if (onInputCb_) onInputCb_(player, text);
 }

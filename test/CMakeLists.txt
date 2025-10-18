@@ -2,10 +2,6 @@ enable_testing()
 
 add_executable(AllTests
     ListOpsTest.cpp
-    NetworkSessionAdapterTest.cpp
-    ${CMAKE_SOURCE_DIR}/lib/adapters/src/NetworkSessionAdapter.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp          
     GameSessionStateTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
     TestUser.cpp

@@ -6,34 +6,45 @@
 #include <random>
 #include <ranges>
 #include <string>
-#include <unordered_map>
 #include <variant>
 #include <vector>
 
 class ListOperations {
 public:
+
+    using NonMapValue = std::variant<
+        int, 
+        double,
+        bool, 
+        std::string
+    >;
+    using MapType = std::map<std::string, NonMapValue>;
+
     // What Value can be is subject to change. The list of types may be inaccurate
-    using Value = std::variant<int, double, std::string,
-                               std::map<std::string, std::string>>;
+    using Value = std::variant<
+        int, 
+        double, 
+        bool,
+        std::string,
+        MapType
+    >;
     using List = std::vector<Value>;
 
-    // Might make this a reference depending on how it interacts with GameEngine. Or change implementation to not require storing lists.
-    std::unordered_map<std::string, List> lists;
-
     // Main operations
-    void extend(const std::string& listName, const List& expression);
-    void reverse(const std::string& listName);
-    void shuffle(const std::string& listName);
-    void sort(const std::string& listName, std::optional<std::string> key = std::nullopt);
-    void deal(int count, const std::vector<std::string>& players, const List& expression);
-    void discard(int count, const std::string& listName);
+    static void extend(List& list, const List& expression);
+    static void reverse(List& list);
+    static void shuffle(List& list, std::optional<unsigned> seed = std::nullopt);
+    static void sort(List& list, std::optional<std::string> key = std::nullopt);
+    // TODO: Still not sure if I want deal to be void or return something.
+    static void deal(std::map<std::string, List>& lists, int count, const std::vector<std::string>& players, const List& expression);
+    static void discard(int count, List& list);
 
     // For debugging
-    void printList(const std::string& listName) const;
+    static void printList(const List& list);
 
 private:
-    std::mt19937 rng{std::random_device{}()};
-
+    static bool compareValues(const Value& a, const Value& b);
+    static bool compareByKey(const Value& a, const Value& b, const std::string& key);
     static std::string toString(const Value& v);
     static std::string getKey(const Value& v, const std::string& key);
 };
