@@ -1,7 +1,29 @@
+#include <gtest/gtest.h>
 #include "TreeInterpreter.h"
 #include <iostream>
+#include <string>
 
-int main(){
-    TreeInterpreter interp("RockPaperScissors.txt");
-    return 0;
+class TreeInterpreterTests : public::testing::Test {
+
+    protected:
+        TreeInterpreterTests(){
+            tree1 = new TreeInterpreter();
+            tree2 = new TreeInterpreter();
+        }
+    
+    TreeInterpreter* tree1;
+    TreeInterpreter* tree2;
+};
+TEST_F(TreeInterpreterTests, retrieveSpecificationPath){
+    std::string newpath =  tree1->getGameSpecPath("RockPaperScissors.txt");
+    EXPECT_EQ("/opt/work/project/SocialGamingPlatform/build/bin/resources/specs/RockPaperScissors.txt", newpath);
+}
+TEST_F(TreeInterpreterTests, parseGameSpecs){
+    std::string newpath =  tree2->getGameSpecPath("RockPaperScissors.txt");
+    EXPECT_EQ("/opt/work/project/SocialGamingPlatform/build/bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree2->parseGameSpec(newpath);
+    ts::Node node = tree.getRootNode();
+    ts::Extent<uint32_t> range = node.getByteRange();
+    uint32_t end = range.end;
+    EXPECT_EQ(end, 1294);
 }

@@ -7,6 +7,9 @@
 #include <fstream>
 #include <iostream>
 #include <ostream>
+#include <string>
+#include <vector>
+#include <unordered_map>
 #include <map>
 #include "whereami.h"
 #include "GameSpecification.h"
@@ -19,8 +22,11 @@ const TSLanguage* tree_sitter_socialgaming();
 class TreeInterpreter{
     public:
         void interactWithTree(ts::Node node, std::string& source);
-        TreeInterpreter(std::string filename);
-        GameSpecification createSpecification();
+        TreeInterpreter();
+        GameSpecification createSpecification(std::string filename);
+        ts::Tree parseGameSpec(std::string& path);
+        void setSpecificationProperties(GameSpecification& specs, ts::Node node, std::string& source);
+        std::string getGameSpecPath(std::string filename);
         void setVariables(GameSpecification& specs);
         void setConstants(GameSpecification& specs);
     private:

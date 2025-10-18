@@ -1,5 +1,8 @@
 #include "TreeInterpreter.h"
 
+/*Methods used for my own debugging of the AST/Methods
+ related to getting values from AST
+-------------------------------------------------------*/
 void printByteRange(ts::Node node){
     ts::Extent<uint32_t> thing = node.getByteRange();
     uint32_t start = thing.start;
@@ -20,8 +23,6 @@ void TreeInterpreter::interactWithTree(ts::Node node, std::string& source){
     std::cout<<"-------------------------"<<std::endl;
     std::cout<<node.getType()<<std::endl;
 }
-
-
 
 
 
@@ -72,6 +73,7 @@ ConstantValueType handleAstTypes(std::string_view parent_x, std::vector<Constant
     // }
 
 }
+
 ConstantValueType retrieveConstants(ts::Node node, std::string& source){
     if(node.getNumNamedChildren() == 0){
         return lexicalLeafRetrieval(node, source);
@@ -86,9 +88,12 @@ ConstantValueType retrieveConstants(ts::Node node, std::string& source){
     ConstantValueType parent = handleAstTypes(node.getType(), list);
     return parent;
 }
+/*
+-------------------------------------------------------*/
 
-TreeInterpreter::TreeInterpreter(std::string filename)
-{
+
+
+std::string TreeInterpreter::getGameSpecPath(std::string filename){
     char *path = NULL;
     int length, dirname_length;
     length = wai_getExecutablePath(NULL, 0, &dirname_length);
@@ -105,42 +110,59 @@ TreeInterpreter::TreeInterpreter(std::string filename)
         free(path);
         newpath.append("/resources/specs/");
         newpath.append(filename);
-        std::cout << "dirname: " << newpath << std::endl;
-        std::ifstream ifile{newpath};
-        ts::Language language = tree_sitter_socialgaming();
-        ts::Parser parser{language};
-
-        if (ifile)
-        {
-            std::string sourcecode{""};
-            std::string text{""};
-            while (std::getline(ifile, text))
-            {
-                // sourcecode = sourcecode + text + "\n";
-                sourcecode = sourcecode + text;
-            }
-            ts::Tree tree = parser.parseString(sourcecode);
-            ts::Node node = tree.getRootNode();
-            auto treestring = node.getSExpr();
-            // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-            interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-            ConstantValueType c = retrieveConstants(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-            ConstantValue& x = *std::get<std::shared_ptr<ConstantValue>>(c);
-            std::string str = std::get<std::string>(x.value["name"]);
-            std::cout<<str<<std::endl;
-
-        }
-        else
-        {
-            std::cout << "Doesn't exist" << std::endl;
-        }
-        ifile.close();
+        return newpath;
+    }else{
+        return "";
     }
 }
 
-GameSpecification TreeInterpreter::createSpecification()
+TreeInterpreter::TreeInterpreter(){};
+
+ts::Tree TreeInterpreter::parseGameSpec(std::string& path){
+    std::ifstream ifile{path};
+    ts::Language language = tree_sitter_socialgaming();
+    ts::Parser parser{language};
+    if (ifile)
+    {
+        std::string sourcecode{""};
+        std::string text{""};
+        while (std::getline(ifile, text))
+        {
+            // sourcecode = sourcecode + text + "\n";
+            sourcecode = sourcecode + text;
+        }
+        ts::Tree tree = parser.parseString(sourcecode);
+        ifile.close();
+        return tree;
+    }else{
+        std::string sourcecode{""};
+        ts::Tree tree = parser.parseString(sourcecode);
+        ifile.close();
+        return tree;
+    }
+}
+
+GameSpecification TreeInterpreter::createSpecification(std::string filename)
 {
-    auto specs = GameSpecification();
+    std::string newpath = getGameSpecPath(filename);
+    ts::Tree tree = parseGameSpec(newpath);
+    ts::Node node = tree.getRootNode();
+    auto treestring = node.getSExpr();
+    std::string sourcecode = "";
+    // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
+    // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
+    // ConstantValueType c = retrieveConstants(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
+    // ConstantValue& x = *std::get<std::shared_ptr<ConstantValue>>(c);
+    // std::string str = std::get<std::string>(x.value["name"]);
+    // std::cout<<str<<std::endl;
+    GameSpecification specs = GameSpecification();
+    setSpecificationProperties(specs, node, sourcecode);
+    return specs;
+}
+
+void 
+TreeInterpreter::setSpecificationProperties(GameSpecification& specs, ts::Node node, std::string& source)
+{
     specs.name = "Rock_Paper_Scissors";
     specs.num_rounds = std::pair(0, 5);
     specs.player_range = std::pair(2, 4);
@@ -148,7 +170,6 @@ GameSpecification TreeInterpreter::createSpecification()
     specs.public_voting = false;
     setConstants(specs);
     setVariables(specs);
-    return specs;
 }
 
 void TreeInterpreter::setVariables(GameSpecification &specs)
