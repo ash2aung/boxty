@@ -33,18 +33,17 @@ void ListOperations::sort(List& list, std::optional<std::string> key) {
     }
 }
 
-void ListOperations::deal(std::map<std::string, List>& lists,
-                          int count,
-                          const std::vector<std::string>& players,
-                          const List& expression) {
-    if (players.empty() || expression.empty()) return;
-    if (count < 0) throw std::invalid_argument("Cannot deal a negative amount of elements");
+void ListOperations::deal(std::map<std::string, List>& lists, int count, const std::vector<std::string>& players, const List& expression) {
+    if (players.empty() || expression.empty())
+        return;
 
-    const std::size_t totalToDeal =
-        std::min<std::size_t>(static_cast<std::size_t>(count) * players.size(), expression.size());
+    if (count < 0) {
+        throw std::invalid_argument("Cannot deal a negative amount of elements");
+    }
 
-    for (std::size_t i = 0; i < totalToDeal; ++i) {
-        const auto& item   = expression[i];
+    size_t totalToDeal = std::min(count * players.size(), expression.size());
+    
+    for (auto [i, item] : expression | std::views::take(totalToDeal) | std::views::enumerate) {
         const auto& player = players[i % players.size()];
         lists[player].push_back(item);
     }

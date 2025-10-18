@@ -1,109 +1,144 @@
 #pragma once
-
-#include <memory>
 #include <string>
-#include <unordered_map>
 #include <vector>
+#include <unordered_map>
+#include <variant>
 #include <optional>
-
-#include <algorithm>
-#include <cctype>
+#include <functional>
+#include <memory>
+#include <chrono>
+#include "RoomVisibility.h"
 #include <mutex>
-#include <sstream>
-#include <utility>
 
-#include "GameState.h"
-#include "GameSpecification.h"  // spec model (used via IRulebook adapter)
+/* *********** Session (IO) adapter *********** */
 
-// NOTE: PLEASE Do NOT include NetworkSessionAdapter.h from this header.
-// Keep core decoupled; GameEngine.cpp will include the adapter interface.
+struct InputRequest {
+  std::string prompt;
+  std::vector<std::string> choices; // empty => free text
+  std::string target;               // player id/name
+  int timeoutSeconds = 10;
+};
 
-namespace game {
+class ISessionAdapter {
+public:
+  virtual ~ISessionAdapter() = default;
 
-  class ISessionAdapter; // provided by adapters (by NetworkSessionAdapter.h)
+  virtual bool start() = 0;
+  virtual void stop()  = 0;
 
-  // Minimal input request contract used by adapters
-  struct InputRequest {
-    std::string prompt;
-    std::vector<std::string> audience; // empty => broadcast
-  };
+  virtual std::vector<std::string> players() const = 0;
 
-  struct Resolution {
-    std::unordered_map<std::string, int> scoreDelta;
-    std::string summary;
-  };
+  virtual void messageAll(const std::string&) = 0;
+  virtual void messageTo(const std::string&, const std::string&) = 0;
 
-  class IRulebook {
-  public:
-    virtual ~IRulebook() = default;
-    virtual std::string name() const = 0;
-    virtual std::pair<int,int> playerRange() const = 0;
-    virtual std::pair<int,int> roundsRange() const = 0;
-    virtual std::vector<std::string> legalChoices() const = 0;
-    virtual Resolution resolve(const std::unordered_map<std::string,std::string>& choices,
-                               GameState& state) = 0;
-  };
+  virtual void requestInput(const InputRequest& req) = 0;
+  virtual std::optional<std::string> readLatestInput(const std::string&) = 0;
+};
 
-  class SpecRulebook final : public IRulebook {
-  public:
-    explicit SpecRulebook(const GameSpecification& spec) : spec_(spec) {}
-    std::string name() const override;
-    std::pair<int,int> playerRange() const override;
-    std::pair<int,int> roundsRange() const override;
-    std::vector<std::string> legalChoices() const override;
-    Resolution resolve(const std::unordered_map<std::string,std::string>& choices,
-                       GameState& state) override;
-  private:
-    const GameSpecification& spec_;
-  };
+/* *********** Domain Specific Language data model *********** */
 
-  class GameEngine {
-  public:
-    enum class Phase { Lobby, RoundSetup, Collecting, Resolving, PostRound, Finished };
+// Simple JSON-like value 
+struct J;
+using JMap  = std::unordered_map<std::string, J>;
+using JList = std::vector<J>;
+using JVal  = std::variant<std::nullptr_t, bool, int, double, std::string, JList, JMap>;
+struct J { JVal v{}; };
 
-    GameEngine(std::shared_ptr<ISessionAdapter> session,
-               std::unique_ptr<IRulebook> rules);
+// configuration.setup.rounds
+struct RoundsConfig {
+  std::string kind = "integer";
+  std::string prompt = "The number of rounds to play";
+  int rangeMin = 1;
+  int rangeMax = 1;
+};
 
-    bool start();
-    void stop();
+// top-level configuration
+struct Configuration {
+  std::string name = "";
+  std::pair<int,int> playerRange{2,2};
+  bool audience = false;
+  RoundsConfig rounds;
+};
 
-    void onPlayerInput(const std::string& from, const std::string& text);
+// { name: "...", beats: "..." }
+struct Weapon {
+std::string name; std::string beats;
+};
 
-    GameState& state() noexcept { return state_; }
-    const GameState& state() const noexcept { return state_; }
-    Phase phase() const noexcept { return phase_; }
+// constants
+struct Constants {
+  std::vector<Weapon> weapons;
+  JMap extras; 
+};
 
-    int  currentRound() const;
-    int  maxRounds() const;
-    void setMaxRounds(int n);
+// per-player state
+struct PlayerState {
+  int wins = 0;
+  JMap extras;
+};
 
-  private:
-    void setPhase(Phase p);
-    void enterRoundSetup();
-    void enterCollecting();
-    void enterResolving();
-    void enterPostRound();
-    void enterFinished();
+// global variables
+struct Variables {
+  std::vector<std::string> winners; // stores player names
+  JMap extras;
+};
 
-    bool handleSlash(const std::string& from, const std::string& raw);
-    void recordChoice(const std::string& from, const std::string& choice);
-    void maybeResolve();
-    void announce(const std::string& text);
-    void whisper(const std::string& to, const std::string& text);
-    void promptAll(const std::string& prompt);
+// Complete specification (must be produced by the parser, "Eashan")
+struct GameSpec {
+  Configuration configuration;
+  Constants     constants;
+  Variables     variablesTemplate;
+  PlayerState   perPlayerTemplate;
+};
 
-    int  getScore(const std::string& player) const;
-    void setScore(const std::string& player, int v);
-    void incScore(const std::string& player, int by = 1);
+/* *********** Engine state & events *********** */
 
-  private:
-    std::shared_ptr<ISessionAdapter> session_;
-    std::unique_ptr<IRulebook> rules_;
-    GameState state_;
-    Phase phase_{Phase::Lobby};
-    bool running_{false};
-    std::unordered_map<std::string, std::string> choiceOf_;
-    mutable std::mutex mtx_;
-  };
+struct EngineEvent {
+  std::string type; // "round_start","round_end","final_scores","message"
+  std::unordered_map<std::string,std::string> meta;
+};
 
-}
+struct EngineStateSnapshot {
+  int roundIndex = 0;                    // 0-based
+  int roundCount = 1;                    // total rounds
+  std::vector<std::string> players;      // player names/ids
+  Variables variables;                   // global vars (winners, etc.)
+  std::unordered_map<std::string, PlayerState> perPlayer; // per-player
+};
+
+struct StepResult {
+  EngineStateSnapshot state;
+  std::vector<EngineEvent> events;
+};
+
+/* *********** GameEngine *********** */
+
+class GameEngine {
+public:
+  explicit GameEngine(std::shared_ptr<ISessionAdapter>);
+
+  void loadSpec(const GameSpec& );
+  void instantiate();              
+  const EngineStateSnapshot& state() const;
+  StepResult runOneRound();         // executes one iteration of the Domain Specific Language rules
+  void runToCompletion(std::function<void(const StepResult&)>);
+
+  RoomVisibility getRoomVisibility() const;
+  void setRoomVisibility(const RoomVisibility &visibility);
+private:
+  // Domain Specific Language helper functions
+  void discardWinners();
+  void messageAll(const std::string&);
+  void promptAllForChoice(const std::vector<std::string>& , int);
+  void computeWinnersFromWeapons();
+  void tallyOrTie();
+  static std::string join(const std::vector<std::string>&, const char* sep = ", ");
+  static std::string fmt(const std::string&, const std::unordered_map<std::string,std::string>&);
+  std::unordered_map<std::string,std::string> collectLastMoves() const;
+  std::shared_ptr<ISessionAdapter> session_;
+  GameSpec spec_;
+  EngineStateSnapshot state_;
+  mutable std::mutex mtx_;
+  RoomVisibility visibility_;
+  bool instantiated_ = false;
+};
