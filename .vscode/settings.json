@@ -39,6 +39,10 @@
         "cstdarg": "cpp",
         "execution": "cpp",
         "queue": "cpp",
-        "stack": "cpp"
+        "stack": "cpp",
+        "memory": "cpp",
+        "algorithm": "cpp",
+        "deque": "cpp",
+        "list": "cpp"
     }
 }
