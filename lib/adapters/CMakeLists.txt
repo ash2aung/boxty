@@ -8,9 +8,9 @@ add_grammar_from_repo(tree-sitter-socialgaming
     0.0.2                                                    
 )
 
-# add_library(externallibs STATIC
-#   src/whereami.c
-# )
+add_library(externallibs STATIC
+  src/whereami.c
+)
 add_library(adapters
   src/TreeInterpreter.cpp
   src/Server.cpp
@@ -19,13 +19,13 @@ add_library(adapters
 )
 
 
-# target_include_directories(externallibs
-#   PUBLIC
-#     $<INSTALL_INTERFACE:include>
-#     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-#   PRIVATE
-#     ${CMAKE_CURRENT_SOURCE_DIR}/src
-# )
+target_include_directories(externallibs
+  PUBLIC
+    $<INSTALL_INTERFACE:include>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
 target_include_directories(adapters
   PUBLIC
@@ -37,18 +37,22 @@ target_include_directories(adapters
 
 if (NETWORKING_EMSCRIPTEN_BUILD)
   target_link_libraries(adapters
+    PUBLIC
+    tree-sitter-socialgaming
+    cpp-tree-sitter
+    externallibs
     PRIVATE
-      tree-sitter-socialgaming
-      cpp-tree-sitter
       websocket.js
   )
 
 else()
   find_package(Boost 1.72 CONFIG COMPONENTS)
   target_link_libraries(adapters
-    PRIVATE
+    PUBLIC
       tree-sitter-socialgaming
       cpp-tree-sitter
+      externallibs
+    PRIVATE
       Boost::boost
   )
 endif()
@@ -60,12 +64,6 @@ set_target_properties(adapters
 )
 
 
-
-
-
-# install(TARGETS externallibs
-#   ARCHIVE DESTINATION lib
-# )
 
 install(TARGETS adapters
   ARCHIVE DESTINATION lib
