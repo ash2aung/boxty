@@ -34,6 +34,23 @@ std::string lexicalLeafRetrieval(ts::Node node, std::string& source){
     return ret;
 }
 
+std::string TreeInterpreter::retrieveFileContent(std::string& path){
+    std::ifstream ifile{path};
+    if (ifile)
+    {
+        std::string sourcecode{""};
+        std::string text{""};
+        while (std::getline(ifile, text))
+        {
+            sourcecode = sourcecode + text;
+        }
+       return sourcecode;
+    }else{
+        std::string sourcecode{""};
+        ifile.close();
+        return sourcecode;
+    }
+}   
 
 
 
@@ -48,33 +65,36 @@ ConstantValueType handleAstTypes(std::string_view parent_x, std::vector<Constant
         p.value[key] = children[1];
         return std::make_shared<ConstantValue>(std::move(p));
     }
+    else if(parent_x == "value_map"){
+       ConstantValueType main_c = children[0];
+       std::shared_ptr<ConstantValue>& main_child = std::get<std::shared_ptr<ConstantValue>>(main_c);
+
+       for(int i = 1; i<children.size(); i++){
+            ConstantValueType other_c = children[i];
+            std::shared_ptr<ConstantValue> other_child = std::get<std::shared_ptr<ConstantValue>>(other_c);
+            main_child->value.merge(other_child->value);
+       }
+       return main_child;
+    }
+    else if(parent_x == "expression_list"){
+        ConstantValueType list = std::vector<std::shared_ptr<ConstantValue>>();
+        auto& l = std::get<std::vector<std::shared_ptr<ConstantValue>>>(list);
+        for(int i = 0; i < children.size(); i++){
+            std::shared_ptr<ConstantValue> c = std::get<std::shared_ptr<ConstantValue>>(children[i]);
+            l.push_back(c);
+        }
+        return list;
+    }
     else{
         return children[0];
     }
-    // else if(parent_x == "value_map"){
-    //    ConstantValueType main_c = children[0];
-    //    std::shared_ptr<ConstantValue>& main_child = std::get<std::shared_ptr<ConstantValue>>(main_c);
-
-    //    for(int i = 1; i<children.size(); i++){
-    //         ConstantValueType other_c = children[i];
-    //         std::shared_ptr<ConstantValue>& other_child = std::get<std::shared_ptr<ConstantValue>>(other_c);
-    //         main_child->value.merge(other_child->value);
-    //    }
+    
     //    return main_c;
-    // // }else{
-
-    // //     ConstantValueType list = std::vector<std::shared_ptr<ConstantValue>>();
-    // //     auto& l = std::get<std::vector<std::shared_ptr<ConstantValue>>>(list);
-    // //     for(int i = 0; i < children.size(); i++){
-    // //         std::shared_ptr<ConstantValue> c = std::get<std::shared_ptr<ConstantValue>>(children[i]);
-    // //         l.push_back(c);
-    // //     }
-    // //     return list;
-    // }
+ 
 
 }
 
-ConstantValueType retrieveConstants(ts::Node node, std::string& source){
+ConstantValueType TreeInterpreter::retrieveConstants(ts::Node node, std::string& source){
     if(node.getNumNamedChildren() == 0){
         return lexicalLeafRetrieval(node, source);
     }
