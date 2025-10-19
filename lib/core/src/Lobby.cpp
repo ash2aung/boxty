@@ -154,15 +154,19 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         // the broadcast message prefix will be either ROOM or LOBBY.
         auto itName = namedUsers_.find(c);
         if (itName != namedUsers_.end()) {
-            User user = itName->second;
-            if (user.getRoomID() != "LOBBY") {
-                if (auto adapter = gsm_.getAdapterForSession(user.getRoomID())) {
-                    adapter->recordInput(user.getName(), text);
+            const std::string name = itName->second.getName();
+
+            const bool inRoom = gsm_.isInSession(c);
+            const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
+
+            if (inRoom) {
+                if (auto adapter = gsm_.getAdapterForSession(code)) {
+                    adapter->recordInput(name, text);
                 }
-                const std::string line = "[ROOM " + user.getRoomID() + "] " + user.getName() + ": " + text;
-                gsm_.sendToSession(user.getRoomID(), line);
+                const std::string line = "[ROOM " + code + "] " + name + ": " + text;
+                gsm_.sendToSession(code, line);
             } else {
-                const std::string line = "[LOBBY] " + user.getName() + ": " + text;
+                const std::string line = "[LOBBY] " + name + ": " + text;
                 broadcastMessage(line);
             }
             return true;
