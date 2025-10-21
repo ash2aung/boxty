@@ -9,10 +9,12 @@ class TreeInterpreterTests : public::testing::Test {
         TreeInterpreterTests(){
             tree1 = new TreeInterpreter();
             tree2 = new TreeInterpreter();
+            tree3 = new TreeInterpreter();
         }
     
     TreeInterpreter* tree1;
     TreeInterpreter* tree2;
+    TreeInterpreter* tree3;
 };
 
 TEST_F(TreeInterpreterTests, retrieveSpecificationPath){
@@ -45,4 +47,24 @@ TEST_F(TreeInterpreterTests, parseGameSpecs){
     ts::Extent<uint32_t> range = node.getByteRange();
     uint32_t end = range.end;
     EXPECT_EQ(end, 1294);
+}
+TEST_F(TreeInterpreterTests, retrievalOfConstants){
+    std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos) {
+        newpath = newpath.substr(pos);
+    }
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree3->parseGameSpec(newpath);
+    ts::Node node = tree.getRootNode();
+    std::string source = tree3->retrieveFileContent(newpath);
+    ValueTypeWrapper constants = tree3->retrieveConstants(node.getNamedChild(1), source);
+    std::vector<std::string> validationListName = {"Rock", "Paper", "Scissors"};
+    std::vector<std::string> validationListBeats = {"Scissors", "Rock", "Paper"};
+    for(int i = 0; i< 3; i++){
+        std::string name = constants["weapons"][i]["name"];
+        EXPECT_EQ(name, validationListName[i]);
+        std::string beats = constants["weapons"][i]["beats"];
+        EXPECT_EQ(beats, validationListBeats[i]);
+    }
 }
