@@ -33,7 +33,14 @@
 
         make
 
+7. Run server:
 
+        bin/chatserver 8080 ../373-25-boxty/webchat.html
+
+8. Access server on browser:
+
+        localhost:8080
+        
 **TO COMPLETE**
 
 
