@@ -1,4 +1,5 @@
 #include "TreeInterpreter.h"
+#include <boost/variant2/variant.hpp>
 
 /*Methods used for my own debugging of the AST/Methods
  related to getting values from AST
@@ -26,13 +27,6 @@ void TreeInterpreter::interactWithTree(ts::Node node, std::string& source){
 
 
 
-std::string lexicalLeafRetrieval(ts::Node node, std::string& source){
-    ts::Extent<uint32_t> thing = node.getByteRange();
-    uint32_t start = thing.start;
-    uint32_t end = thing.end;
-    std::string ret = source.substr(start, end-start);
-    return ret;
-}
 
 std::string TreeInterpreter::retrieveFileContent(std::string& path){
     std::ifstream ifile{path};
@@ -52,60 +46,109 @@ std::string TreeInterpreter::retrieveFileContent(std::string& path){
     }
 }   
 
+ValueTypeWrapper& ValueTypeWrapper::operator[](int index){
+    if (auto values = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&value)){
+            return (*values).at(index).get();
+    }else{
+        std::cout << "failed to get value from unordered map" << '\n';
+        throw std::bad_variant_access();
+    }
+}
+
+ValueTypeWrapper& ValueTypeWrapper::operator[](std::string key){
+    if (auto values = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+              return (*values)[key].get();
+        else{
+            std::cout << "failed to get value from unordered map" << '\n';
+            throw std::bad_variant_access();
+        }
+}
+ValueTypeWrapper::operator std::string(){
+    if (const std::string* val = boost::variant2::get_if<std::string>(&value)){
+        return *val;
+    }else{
+        throw std::bad_variant_access{};
+    }
+}
+
+ValueTypeWrapper& ValueTypeWrapper::operator=(ValueType other_value) {
+    value = other_value;   
+    return *this;                
+}
+
+ValueTypeWrapper::ValueTypeWrapper(ValueType value_type){
+    value = value_type;
+}
 
 
-ConstantValueType handleAstTypes(std::string_view parent_x, std::vector<ConstantValueType>& children){
+std::string lexicalLeafRetrieval(ts::Node node, std::string& source){
+    ts::Extent<uint32_t> thing = node.getByteRange();
+    uint32_t start = thing.start;
+    uint32_t end = thing.end;
+    std::string ret = source.substr(start, end-start);
+    return ret;
+}
+
+ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueTypeWrapper>& children){
     if(parent_x == "identifier"  || parent_x == "string_text" || parent_x == "quoted_string"){
-        ConstantValueType c = std::get<std::string>(children[0]);
-        return c;
+        ValueType v = boost::variant2::get<std::string>(children[0].value);
+        ValueTypeWrapper vtr = v;
+        return vtr;
     }
     else if(parent_x == "map_entry"){
-        std::string key = std::get<std::string>(children[0]);
-        ConstantValue p;
-        p.value[key] = children[1];
-        return std::make_shared<ConstantValue>(std::move(p));
+        std::string key = boost::variant2::get<std::string>(children[0].value);
+        ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
+        ValueTypeWrapper vtr = vt;
+
+        ValueType v = children[1].value;
+        ValueTypeWrapper val = v;
+
+        vtr[key] = val;
+        return vtr;
     }
     else if(parent_x == "value_map"){
-       ConstantValueType main_c = children[0];
-       std::shared_ptr<ConstantValue>& main_child = std::get<std::shared_ptr<ConstantValue>>(main_c);
+       ValueType main_child = children[0].value;
+       auto& map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(main_child);
 
        for(int i = 1; i<children.size(); i++){
-            ConstantValueType other_c = children[i];
-            std::shared_ptr<ConstantValue> other_child = std::get<std::shared_ptr<ConstantValue>>(other_c);
-            main_child->value.merge(other_child->value);
+            ValueType other_child = children[i].value;
+            auto& other_child_map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(other_child);
+            map.merge(other_child_map);
        }
-       return main_child;
+       ValueTypeWrapper vtr = main_child;
+       return vtr;
     }
     else if(parent_x == "expression_list"){
-        ConstantValueType list = std::vector<std::shared_ptr<ConstantValue>>();
-        auto& l = std::get<std::vector<std::shared_ptr<ConstantValue>>>(list);
+        std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
         for(int i = 0; i < children.size(); i++){
-            std::shared_ptr<ConstantValue> c = std::get<std::shared_ptr<ConstantValue>>(children[i]);
-            l.push_back(c);
+            boost::recursive_wrapper<ValueTypeWrapper> child = children[i];
+            list.push_back(child);
         }
-        return list;
+        ValueType vt = list;
+        ValueTypeWrapper vtr = vt;
+        return vtr;
     }
     else{
         return children[0];
     }
-    
-    //    return main_c;
- 
 
 }
 
-ConstantValueType TreeInterpreter::retrieveConstants(ts::Node node, std::string& source){
+ValueTypeWrapper TreeInterpreter::retrieveConstants(ts::Node node, std::string& source){
     if(node.getNumNamedChildren() == 0){
-        return lexicalLeafRetrieval(node, source);
+        std::string s = lexicalLeafRetrieval(node, source);
+        ValueType vt = s;
+        ValueTypeWrapper vtr = vt;
+        return vtr;
     }
     int num_of_children = node.getNumNamedChildren();
-    std::vector<ConstantValueType> list;
+    std::vector<ValueTypeWrapper> list;
     for(int i = 0; i < num_of_children; i++){
         ts::Node curr_node = node.getNamedChild(i);
-        ConstantValueType type = retrieveConstants(curr_node, source);
+        ValueTypeWrapper type = retrieveConstants(curr_node, source);
         list.push_back(type);
     }
-    ConstantValueType parent = handleAstTypes(node.getType(), list);
+    ValueTypeWrapper parent = handleAstTypes(node.getType(), list);
     return parent;
 }
 /*
@@ -169,12 +212,6 @@ GameSpecification TreeInterpreter::createSpecification(std::string filename)
     ts::Node node = tree.getRootNode();
     auto treestring = node.getSExpr();
     std::string sourcecode = "";
-    // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-    // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-    // ConstantValueType c = retrieveConstants(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-    // ConstantValue& x = *std::get<std::shared_ptr<ConstantValue>>(c);
-    // std::string str = std::get<std::string>(x.value["name"]);
-    // std::cout<<str<<std::endl;
     GameSpecification specs = GameSpecification();
     setSpecificationProperties(specs, node, sourcecode);
     return specs;
@@ -188,28 +225,6 @@ TreeInterpreter::setSpecificationProperties(GameSpecification& specs, ts::Node n
     specs.player_range = std::pair(2, 4);
     specs.audience = false;
     specs.public_voting = false;
-    setConstants(specs);
-    setVariables(specs);
+    specs.constants = retrieveConstants(node.getNamedChild(1), source);
 }
 
-void TreeInterpreter::setVariables(GameSpecification &specs)
-{
-    VariableValue var;
-    var.value["winners"] = std::vector<std::string>();
-    specs.variables = var;
-}
-
-void TreeInterpreter::setConstants(GameSpecification &specs)
-{
-
-    ConstantValue weapon_beats;
-    weapon_beats.value["beats"] = std::unordered_map<std::string, std::string>();
-    auto &beats = std::get<std::unordered_map<std::string, std::string>>(weapon_beats.value["beats"]);
-    beats["Rock"] = "Scissors";
-    beats["Scissors"] = "Paper";
-    beats["Paper"] = "Rock";
-
-    ConstantValue constant;
-    constant.value["weapons"] = std::make_shared<ConstantValue>(std::move(weapon_beats));
-    specs.constants = std::move(constant);
-}

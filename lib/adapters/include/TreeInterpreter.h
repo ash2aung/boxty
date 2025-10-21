@@ -24,7 +24,7 @@ class TreeInterpreter{
         void interactWithTree(ts::Node node, std::string& source);
         TreeInterpreter();
         GameSpecification createSpecification(std::string filename);
-        ConstantValueType retrieveConstants(ts::Node node, std::string& source);
+        ValueTypeWrapper retrieveConstants(ts::Node node, std::string& source);
         ts::Tree parseGameSpec(std::string& path);
         void setSpecificationProperties(GameSpecification& specs, ts::Node node, std::string& source);
         std::string getGameSpecPath(std::string filename);
