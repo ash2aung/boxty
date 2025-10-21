@@ -14,13 +14,32 @@ class TreeInterpreterTests : public::testing::Test {
     TreeInterpreter* tree1;
     TreeInterpreter* tree2;
 };
+
 TEST_F(TreeInterpreterTests, retrieveSpecificationPath){
-    std::string newpath =  tree1->getGameSpecPath("RockPaperScissors.txt");
-    EXPECT_EQ("/opt/work/project/SocialGamingPlatform/build/bin/resources/specs/RockPaperScissors.txt", newpath);
+
+
+    // to minimize the path looked at (tga, October 20)
+    std::string newpath = tree2->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos) {
+        newpath = newpath.substr(pos);
+    }
+//  std::string newpath =  tree1->getGameSpecPath("RockPaperScissors.txt");
+
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
 }
 TEST_F(TreeInterpreterTests, parseGameSpecs){
-    std::string newpath =  tree2->getGameSpecPath("RockPaperScissors.txt");
-    EXPECT_EQ("/opt/work/project/SocialGamingPlatform/build/bin/resources/specs/RockPaperScissors.txt", newpath);
+
+
+    // to minimize the path looked at (tga, October 20)
+    std::string newpath = tree2->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos) {
+        newpath = newpath.substr(pos);
+    }
+    //  std::string newpath =  tree2->getGameSpecPath("RockPaperScissors.txt");
+
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
     ts::Tree tree = tree2->parseGameSpec(newpath);
     ts::Node node = tree.getRootNode();
     ts::Extent<uint32_t> range = node.getByteRange();

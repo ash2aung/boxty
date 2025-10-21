@@ -108,6 +108,15 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
         path[dirname_length] = '\0';
         std::string newpath(path);
         free(path);
+
+        // Added this due to file location mismatch on others computers
+        // tga, October 20th
+        size_t pos = newpath.find("bin/");
+        if (pos != std::string::npos) {
+            newpath = newpath.substr(pos);
+        }
+        // end of edit
+
         newpath.append("/resources/specs/");
         newpath.append(filename);
         return newpath;

@@ -1,9 +1,24 @@
 #include <gtest/gtest.h>
 #include "GameEngine.h"
 
+
+// Created to allow for testing
+// tga, October 20th
+class StubSession : public ISessionAdapter {
+public:
+    bool start() override { return true; }
+    void stop() override {}
+    std::vector<std::string> players() const override { return {}; }
+    void messageAll(const std::string&) override {} // do nothing
+    void messageTo(const std::string&, const std::string&) override {}
+    void requestInput(const InputRequest&) override {}
+    std::optional<std::string> readLatestInput(const std::string&) override { return std::nullopt; }
+};
+
 class MessageToGroupTest : public ::testing::Test {
 protected:
-    GameEngine engine{nullptr}; 
+    std::shared_ptr<StubSession> stubSession = std::make_shared<StubSession>();
+    GameEngine engine{stubSession};
 
     void SetUp() override {
         EngineStateSnapshot state = {};
