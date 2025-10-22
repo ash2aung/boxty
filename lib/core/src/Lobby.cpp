@@ -126,7 +126,13 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             return true;
         }
 
-        namedUsers_.emplace(c, User(c, candidate));
+        User u(candidate);
+        u.setConnection(c);
+        namedUsers_.emplace(c, std::move(u));
+
+        // User Integration (tga)
+        //namedUsers_.emplace(c, User(c, candidate));
+
         unnamedConnections_.erase(c);
 
         addPendingMessage(c, "[LOBBY] Your username is set to: " + candidate);
@@ -144,10 +150,21 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             return true;
         }
 
-        if (!text.empty() && text[0] == '/') { // If the input starts with '/', it is treated as a command
+        if (!text.empty() && text[0] == '/') {
+            // Try to handle lobby-specific commands first
+            if (handleLocalCommand(c, text)) {
+                return true;
+            }
+            // Otherwise, forward to GameSessionManager
             gsm_.handleCommand(c, text);
             return true;
         }
+
+        // modified above to include handleLocalCommand helper
+        //if (!text.empty() && text[0] == '/') { // If the input starts with '/', it is treated as a command
+        //    gsm_.handleCommand(c, text);
+        //    return true;
+        //}
 
         // Otherwise, the user's input is treated as a normal chat message.
         // Depending on whether the user is currently in a room (isInSession),
@@ -203,3 +220,59 @@ void Lobby::exportPendingMessages(std::deque<Message>& outbox) {
         pending_.pop_front();
     }
 }
+
+
+bool Lobby::handleLocalCommand(Connection c, const std::string& text) {
+    std::istringstream iss(text);
+    std::string cmd;
+    iss >> cmd;
+
+    std::string arg;
+    std::getline(iss, arg);
+    arg = trimWhitespace(arg);
+
+    if (cmd == "/help") {
+        addPendingMessage(c,
+ "───────────────[ HELP ]───────────────\n"
+ "/name <username>  - Set or change your display name\n"
+ "/list             - List active sessions\n"
+ "/create [public|private] - Create a new game session\n"
+ "/join <code>      - Join an existing session\n"
+ "/leave            - Leave your current session\n"
+ "/help             - Show this help menu\n"
+ "──────────────────────────────────────");
+        return true;
+    }
+
+    else if (cmd == "/name") {
+        if (arg.empty()) {
+            addPendingMessage(c, "[LOBBY] Usage: /name <username>");
+            return true;
+        }
+        if (isNameTaken(arg)) {
+            addPendingMessage(c, "[LOBBY] Sorry, that name is taken. Please choose another:");
+            return true;
+        }
+
+        auto it = namedUsers_.find(c);
+        if (it != namedUsers_.end()) {
+            std::string old = it->second.getName();
+            it->second.setName(arg);
+            // allows for name changes; refreshes list for all Users
+            broadcastMessage(getOnlineUsersList());
+        } else {
+            User u(arg);                 // ✅ fixed line
+            u.setConnection(c);
+            namedUsers_.emplace(c, std::move(u));
+            unnamedConnections_.erase(c);
+            broadcastMessage("[LOBBY] " + arg + " joined the lobby.");
+        }
+
+        addPendingMessage(c, "[LOBBY] Your username is set to: " + arg);
+        broadcastMessage(getOnlineUsersList());
+        return true;
+    }
+
+    return false; // Not handled here
+}
+

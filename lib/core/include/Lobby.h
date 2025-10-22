@@ -54,4 +54,5 @@ private:
     bool isValidName(const std::string& name) const; // Checks whether a username is empty
 
     GameSessionManager gsm_; // Controller that manages all game sessions
+    bool handleLocalCommand(networking::Connection c, const std::string& text);
 };

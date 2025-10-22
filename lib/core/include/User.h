@@ -60,6 +60,7 @@ public:
     std::string getRealRoomID() const noexcept;
     // Connection
     bool isConnected() const noexcept;
+    void setConnection(networking::Connection c);
     std::optional<networking::Connection> getConnection() const noexcept;
 
     // Setters

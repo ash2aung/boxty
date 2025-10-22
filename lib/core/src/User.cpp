@@ -139,3 +139,8 @@ void
 User::setRole(UserRole role) noexcept {
     role_ = role;
 }
+
+void
+User::setConnection(networking::Connection c) {
+    connection_ = c;
+}
