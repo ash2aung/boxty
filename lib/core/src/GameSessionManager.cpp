@@ -3,7 +3,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cctype>
-#include "NetworkSessionAdapter.h"
+//#include "NetworkSessionAdapter.h"
 // Updates:
 // Restrict use of the /create command within a game session room.
 // The room will be destroyed if the owner disconnects.
@@ -239,7 +239,7 @@ void GameSessionManager::closeSessionIfOwner(networking::Connection c) {
             lobbyMuted_.erase(cc); // When user leave session, automatically unmute
         }
         sessions_.erase(it);
-        sessionAdapters_.erase(code); // also remove the adapter for this session
+        //sessionAdapters_.erase(code); // also remove the adapter for this session
         if (broadcastToLobby) broadcastToLobby("[LOBBY] Session " + code + " has closed");
     } else {
         if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can close the current session");
@@ -401,21 +401,21 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
             sendToSession(it->second, "[ROOM " + code + "] (placeholder) Game session start requested by Owner.");
             // start game engine here
             // network adapter
-            auto adapter = std::make_shared<NetworkSessionAdapter>(
-                addPendingMessage,
-                broadcastToLobby,
-                getUserName,
-                namedUsers_
-            );
-           sessionAdapters_[code] = adapter;    
+            // auto adapter = std::make_shared<NetworkSessionAdapter>(
+            //     addPendingMessage,
+            //     broadcastToLobby,
+            //     getUserName,
+            //     namedUsers_
+            // );
+           //sessionAdapters_[code] = adapter;    
            // Create the game engine
-           auto engine = std::make_shared<GameEngine>(adapter);
+           //auto engine = std::make_shared<GameEngine>(adapter);
            // loads the specifications from gamepsecification 
            //  if (parsedSpec_) engine->loadSpec(parsedSpec_);
            // for now, waiting for eshean
            // TEMP: run a single round for now (mock execution)
            // instantiates the game engine
-           engine->runOneRound();  
+        //    engine->runOneRound();  
         } else {
             if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can start the session.");
             return;
@@ -442,18 +442,18 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
     if (addPendingMessage) addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
 }
 
-std::shared_ptr<NetworkSessionAdapter> GameSessionManager::getAdapterForSession(const std::string& room_id) {
-    auto it = sessionAdapters_.find(room_id);
-    if (it != sessionAdapters_.end()) {
-        return it->second;
-    }
-    return nullptr;
-}
-void GameSessionManager::setNamedUsers(
-    std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users
-) {
-    namedUsers_ = users;
-}
+// std::shared_ptr<NetworkSessionAdapter> GameSessionManager::getAdapterForSession(const std::string& room_id) {
+//     auto it = sessionAdapters_.find(room_id);
+//     if (it != sessionAdapters_.end()) {
+//         return it->second;
+//     }
+//     return nullptr;
+// }
+// void GameSessionManager::setNamedUsers(
+//     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users
+// ) {
+//     namedUsers_ = users;
+// }
 
 
 

@@ -58,7 +58,7 @@ void Lobby::broadcastMessage(const std::string& text) {
 // Used in chatserver.cpp onConnect
 void Lobby::onConnect(Connection c) {
     // connect GameSessionManager to namedUsers_
-    gsm_.setNamedUsers(&namedUsers_);  
+    //gsm_.setNamedUsers(&namedUsers_);  
     // Registers a callback function for the GameSessionManager,
     // allowing it to retrieve the current user's username
     // (also used to display usernames when users enter or leave a room)
@@ -159,10 +159,11 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             const bool inRoom = gsm_.isInSession(c);
             const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
 
-            if (inRoom) {
-                if (auto adapter = gsm_.getAdapterForSession(code)) {
-                    adapter->recordInput(name, text);
-                }
+             if (inRoom) {
+                // if (auto adapter = gsm_.getAdapterForSession(code)) {
+                //     adapter->recordInput(name, text);
+                // }
+
                 const std::string line = "[ROOM " + code + "] " + name + ": " + text;
                 gsm_.sendToSession(code, line);
             } else {

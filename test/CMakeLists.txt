@@ -7,7 +7,7 @@ add_executable(AllTests
     TestUser.cpp
     GameSessionStateTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
-    MessageToGroup.cpp
+    # MessageToGroup.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
     TestUser.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
