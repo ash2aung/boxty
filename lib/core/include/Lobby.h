@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../../adapters/include/Server.h"
+#include "Server.h"
 #include "GameSession.h"
-#include "GameSessionManager.h"
+#include "GameEngineManager.h"
 #include "User.h"
 
 #include <unordered_map>
@@ -53,5 +53,5 @@ private:
     bool isNameTaken(const std::string& name) const; // Checks whether a username is already taken
     bool isValidName(const std::string& name) const; // Checks whether a username is empty
 
-    GameSessionManager gsm_; // Controller that manages all game sessions
+    GameEngineManager gsm_; // Controller that manages all game sessions
 };

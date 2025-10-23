@@ -9,7 +9,7 @@
 #include <chrono>
 #include "RoomVisibility.h"
 #include <mutex>
-#include "../../adapters/include/Server.h"
+#include "Server.h"
 
 namespace networking { struct Message; }
 
