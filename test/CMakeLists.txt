@@ -14,11 +14,25 @@ add_executable(AllTests
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
 )
 
+add_executable(tester 
+    tester.cpp
+    # ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
+)
+
+target_link_libraries(tester PRIVATE 
+    adapters
+)
+
 
 target_link_libraries(AllTests PRIVATE 
     GTest::gtest_main
     core
     adapters
+)
+
+target_include_directories(tester
+    PRIVATE
+        ${CMAKE_SOURCE_DIR}/lib/adapters/include
 )
 
 target_include_directories(AllTests
