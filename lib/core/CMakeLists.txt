@@ -6,6 +6,10 @@ add_library(core
   src/User.cpp
   src/Lobby.cpp
   src/GameState.cpp
+  src/InputChoice.cpp
+  src/InputText.cpp
+  src/InputRange.cpp
+  src/InputVote.cpp
 )
 
 target_include_directories(core

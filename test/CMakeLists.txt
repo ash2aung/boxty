@@ -12,6 +12,7 @@ add_executable(AllTests
     TestUser.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
+    GameEngineTest.cpp
 )
 
 
