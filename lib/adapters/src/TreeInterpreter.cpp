@@ -106,7 +106,7 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueType
        ValueType main_child = children[0].value;
        auto& map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(main_child);
 
-       for(int i = 1; i<children.size(); i++){
+       for(size_t i = 1; i < children.size(); i++){  // Changed from int to size_t
             ValueType other_child = children[i].value;
             auto& other_child_map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(other_child);
             map.merge(other_child_map);
@@ -116,7 +116,7 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueType
     }
     else if(parent_x == "expression_list"){
         std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
-        for(int i = 0; i < children.size(); i++){
+        for(size_t i = 0; i < children.size(); i++){  // Changed from int to size_t
             boost::recursive_wrapper<ValueTypeWrapper> child = children[i];
             list.push_back(child);
         }
@@ -242,10 +242,10 @@ std::unordered_map<std::string, std::string> TreeInterpreter::extractChoicesMap(
     return choices;
 }
 
-ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName) {
-    // TODO: needs source parameter
-    return ts::Node();
-}
+// ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName) {
+//     // TODO: needs source parameter
+//     return ts::Node();
+// }
 
 // type specific parsers
 
@@ -331,29 +331,29 @@ StringConfig TreeInterpreter::parseStringConfig(ts::Node node, std::string& sour
 
 // TODO: implement config types
 
-EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
-    EnumConfig config;
-    // TODO: implement
-    return config;
-}
+// EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
+//     EnumConfig config;
+//     // TODO: implement
+//     return config;
+// }
 
-QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
-    QuestionAnswerConfig config;
-    // TODO: implement
-    return config;
-}
+// QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
+//     QuestionAnswerConfig config;
+//     // TODO: implement
+//     return config;
+// }
 
-MultipleChoiceConfig TreeInterpreter::parseMultipleChoiceConfig(ts::Node node, std::string& source) {
-    MultipleChoiceConfig config;
-    // TODO: implement
-    return config;
-}
+// MultipleChoiceConfig TreeInterpreter::parseMultipleChoiceConfig(ts::Node node, std::string& source) {
+//     MultipleChoiceConfig config;
+//     // TODO: implement
+//     return config;
+// }
 
-JsonConfig TreeInterpreter::parseJsonConfig(ts::Node node, std::string& source) {
-    JsonConfig config;
-    // TODO: implement
-    return config;
-}
+// JsonConfig TreeInterpreter::parseJsonConfig(ts::Node node, std::string& source) {
+//     JsonConfig config;
+//     // TODO: implement
+//     return config;
+// }
 
 ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& source) {
     std::string kind = "";
