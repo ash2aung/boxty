@@ -30,6 +30,7 @@ add_library(adapters
   src/Server.cpp
   src/Client.cpp
   src/GameSpecification.cpp
+  src/Rule.cpp
   src/NetworkSessionAdapter.cpp
 )
 
