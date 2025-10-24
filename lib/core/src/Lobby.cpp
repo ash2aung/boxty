@@ -126,8 +126,7 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             return true;
         }
 
-        User u(candidate);
-        u.setConnection(c);
+        User u(c, candidate, UserRole::Player);
         namedUsers_.emplace(c, std::move(u));
 
         // User Integration (tga)
@@ -169,24 +168,27 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         // Otherwise, the user's input is treated as a normal chat message.
         // Depending on whether the user is currently in a room (isInSession),
         // the broadcast message prefix will be either ROOM or LOBBY.
+
         auto itName = namedUsers_.find(c);
-        if (itName != namedUsers_.end()) {
-            const std::string name = itName->second.getName();
+        if (itName == namedUsers_.end()) {
+            return false; // unknown connection
+        }
 
-            const bool inRoom = gsm_.isInSession(c);
-            const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
+        // User Integration (tga)
+        User& user = itName->second;
 
-            if (inRoom) {
-                if (auto adapter = gsm_.getAdapterForSession(code)) {
-                    adapter->recordInput(name, text);
-                }
-                const std::string line = "[ROOM " + code + "] " + name + ": " + text;
-                gsm_.sendToSession(code, line);
-            } else {
-                const std::string line = "[LOBBY] " + name + ": " + text;
-                broadcastMessage(line);
-            }
-            return true;
+        const bool inRoom = gsm_.isInSession(c);
+        const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
+
+        if (inRoom) {
+            if (auto adapter = gsm_.getAdapterForSession(code))
+                adapter->recordInput(user.getName(), text);
+
+            const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
+            gsm_.sendToSession(code, line);
+        } else {
+            const std::string line = "[LOBBY] " + user.getName() + ": " + text;
+            broadcastMessage(line);
         }
     }
     return false;
@@ -261,8 +263,7 @@ bool Lobby::handleLocalCommand(Connection c, const std::string& text) {
             // allows for name changes; refreshes list for all Users
             broadcastMessage(getOnlineUsersList());
         } else {
-            User u(arg);                 // ✅ fixed line
-            u.setConnection(c);
+            User u(c, arg, UserRole::Player);
             namedUsers_.emplace(c, std::move(u));
             unnamedConnections_.erase(c);
             broadcastMessage("[LOBBY] " + arg + " joined the lobby.");
