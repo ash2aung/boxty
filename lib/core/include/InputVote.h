@@ -12,5 +12,5 @@ public:
 
 private:
     std::vector<std::string> choices_;
-    std::string response_;
+   std::optional<std::string> response_;
 };

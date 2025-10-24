@@ -12,5 +12,5 @@ public:
 private:
     int minVal_;
     int maxVal_;
-    std::string response_;
+   std::optional<std::string> response_;
 };

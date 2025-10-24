@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include "GameEngine.h"
 
-// ✅ Helper, build sample rules
+//Helper, build sample rules
 static Rule makeRule(Rule::Type type) {
     Rule r;
     r.type = type;

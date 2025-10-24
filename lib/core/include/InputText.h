@@ -10,5 +10,5 @@ public:
     std::optional<std::string> getResponse() const override;
 
 private:
-    std::string response_;
+    std::optional<std::string> response_;
 };
