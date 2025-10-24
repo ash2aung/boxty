@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 #include "ChatWindow.h"
-#include "../../lib/adapters/include/Client.h"
+#include "Client.h"
 
 
 int

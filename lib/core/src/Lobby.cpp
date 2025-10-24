@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <optional>
 #include <cctype>
+#include <iostream>
+#include "TimeStamp.h"
 
 using networking::Connection;
 using networking::Message;
@@ -128,6 +130,9 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
 
         namedUsers_.emplace(c, User(c, candidate));
         unnamedConnections_.erase(c);
+
+        TIMESTAMP_OUT("[LOBBY] connection:" << c.id  // Server side output
+          << " | Set Username:" << candidate); // Server side output
 
         addPendingMessage(c, "[LOBBY] Your username is set to: " + candidate);
         addPendingMessage(c, "[LOBBY] Input /help for Command Information ");
