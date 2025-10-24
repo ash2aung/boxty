@@ -6,10 +6,9 @@
 /////////////////////////////////////////////////////////////////////////////
 
 
-#include "../../lib/adapters/include/Server.h"
-#include "../../lib/core/include/Lobby.h" // Lobby.h
-#include "../../lib/core/include/GameSession.h" // GameSession.h
-#include "../../lib/core/include/GameSessionManager.h" // GameSessionManager.h
+#include "Server.h"
+#include "Lobby.h" // Lobby.h
+#include "TimeStamp.h" // TimeStamp.h
 
 #include <algorithm>
 #include <fstream>
@@ -18,7 +17,7 @@
 #include <string>
 #include <unistd.h>
 #include <vector>
-
+#include <cstdio>
 
 using networking::Server;
 using networking::Connection;
@@ -31,14 +30,14 @@ std::vector<Connection> clients;
 void
 onConnect(Connection c) {
   lobby.onConnect(c); // Lobby.cpp
-  std::cout << "New connection found: " << c.id << "\n";
+  TIMESTAMP_OUT("New connection found: " << c.id); // server side output
   clients.push_back(c);
 }
 
 
 void
 onDisconnect(Connection c) {
-  std::cout << "Connection lost: " << c.id << "\n";
+  TIMESTAMP_OUT("Connection lost: " << c.id); // server side output
   auto eraseBegin = std::remove(std::begin(clients), std::end(clients), c);
   clients.erase(eraseBegin, std::end(clients));
   lobby.onDisconnect(c); // Lobby.cpp

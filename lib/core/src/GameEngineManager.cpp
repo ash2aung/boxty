@@ -1,9 +1,12 @@
-#include "GameSessionManager.h"
+#include "GameEngineManager.h"
 #include <random>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
+#include <iostream>
 #include "NetworkSessionAdapter.h"
+#include "TimeStamp.h"
+
 // Updates:
 // Restrict use of the /create command within a game session room.
 // The room will be destroyed if the owner disconnects.
@@ -19,20 +22,20 @@ static std::string trimWhitespace(std::string s) {
     return s;
 }
 
-bool GameSessionManager::isInSession(networking::Connection c) const {
+bool GameEngineManager::isInSession(networking::Connection c) const {
     return inSessionOf_.count(c) > 0;
 }
 
-bool GameSessionManager::isCreating(networking::Connection c) const {
+bool GameEngineManager::isCreating(networking::Connection c) const {
     return creating_.count(c) > 0;
 }
 
-std::string GameSessionManager::sessionOf(networking::Connection c) const {
+std::string GameEngineManager::sessionOf(networking::Connection c) const {
     if (auto it = inSessionOf_.find(c); it != inSessionOf_.end()) return it->second;
     return {};
 }
 
-std::vector<std::string> GameSessionManager::listActiveSessionsCodes() const {
+std::vector<std::string> GameEngineManager::listActiveSessionsCodes() const {
     std::vector<std::string> out;
     out.reserve(sessions_.size());
     for (auto& kv : sessions_) out.push_back(kv.first);
@@ -40,7 +43,7 @@ std::vector<std::string> GameSessionManager::listActiveSessionsCodes() const {
     return out;
 }
 
-std::vector<std::string> GameSessionManager::listActivePublicSessionCodes() const {
+std::vector<std::string> GameEngineManager::listActivePublicSessionCodes() const {
     std::vector<std::string> out;
     out.reserve(sessions_.size());
     for (auto& kv : sessions_) {
@@ -52,7 +55,7 @@ std::vector<std::string> GameSessionManager::listActivePublicSessionCodes() cons
     return out;
 }
 
-std::string GameSessionManager::generateSessionCode() const {
+std::string GameEngineManager::generateSessionCode() const {
     static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     static thread_local std::mt19937 rng{std::random_device{}()};
     std::uniform_int_distribution<int> dist(0, 35);
@@ -64,13 +67,13 @@ std::string GameSessionManager::generateSessionCode() const {
     return code;
 }
 
-void GameSessionManager::sendToSession(const std::string& code, const std::string& text) {
+void GameEngineManager::sendToSession(const std::string& code, const std::string& text) {
     auto it = sessions_.find(code);
     if (it == sessions_.end() || !addPendingMessage) return;
     sendToSession(it->second, text);
 }
 
-void GameSessionManager::sendToSession(const GameSession& gs, const std::string& text) {
+void GameEngineManager::sendToSession(const GameSession& gs, const std::string& text) {
     if (!addPendingMessage) return;
     for (const auto& kv : inSessionOf_) {
         if (kv.second == gs.code()) {
@@ -79,14 +82,14 @@ void GameSessionManager::sendToSession(const GameSession& gs, const std::string&
     }
 }
 
-void GameSessionManager::beginCreateFlow(networking::Connection c) {
+void GameEngineManager::beginCreateFlow(networking::Connection c) {
     creating_[c] = PendingCreation{};
     if (addPendingMessage)
         addPendingMessage(c, "[CREATE] Please select the game type: enter 1 = game1 or 2 = game2"); // Again game1 and game2 are placeholder
     // A condition for canceling the creation process can be added here.
 }
 
-void GameSessionManager::continueCreateFlow(networking::Connection c, const std::string& input) {
+void GameEngineManager::continueCreateFlow(networking::Connection c, const std::string& input) {
     auto it = creating_.find(c);
     if (it == creating_.end()) return;
     auto& pc = it->second;
@@ -145,6 +148,12 @@ void GameSessionManager::continueCreateFlow(networking::Connection c, const std:
         lobbyMuted_.insert(c); // The default mute lobby is set when entering the room
         creating_.erase(it);
 
+        std::string ownerName = "A user";
+        if (getUserName) {
+            if (auto n = getUserName(c)) ownerName = *n;
+        }
+        TIMESTAMP_OUT("[LOBBY] User:" << ownerName << " | Create Session | Session Code:" << code); // Server side output
+
         if (addPendingMessage)
             addPendingMessage(c, "[CREATE] Session created, your role: Owner. Session code: " + code +
                                    "\n[Tip] Other players can join in the room with /join " + code);
@@ -155,7 +164,7 @@ void GameSessionManager::continueCreateFlow(networking::Connection c, const std:
 }
 
 // Join a session, if user uses /join in one room to join another room, they will exit the current room and then rejoin the corresponding room.
-void GameSessionManager::joinSession(networking::Connection c, const std::string& code) {
+void GameEngineManager::joinSession(networking::Connection c, const std::string& code) {
     auto session_it = sessions_.find(code);
     if (session_it == sessions_.end()) {
         if (addPendingMessage) addPendingMessage(c, "[JOIN] Session not found: " + code);
@@ -184,13 +193,16 @@ void GameSessionManager::joinSession(networking::Connection c, const std::string
         addPendingMessage(c, "[JOIN] Joined the session " + code + ". Please select your role (1=player/2=audience) (not implemented here yet).");
     // Choose roles
     
+    TIMESTAMP_OUT("[ROOM] User:" << name << " | Join Session | Session Code:" << code); // Server side output
+
     // Broadcast the user's name to all members in the session and notify them that the user has joined.
     sendToSession(code, "[ROOM " + code + "] " + name + " has joined the room."); 
+
     lobbyMuted_.insert(c);
 }
 
 // leave the session by /leave
-void GameSessionManager::leaveSession(networking::Connection c) {
+void GameEngineManager::leaveSession(networking::Connection c) {
     if (!isInSession(c)) return;
     auto code = inSessionOf_[c];
     auto it = sessions_.find(code);
@@ -208,6 +220,9 @@ void GameSessionManager::leaveSession(networking::Connection c) {
         // --- END MODIFICATION ---
 
         it->second.remove(c);
+
+        TIMESTAMP_OUT("[ROOM] User:" << name << " | Leave Session | Session Code:" << code); // Server side output
+
         // Broadcast the user's name to all members in the session and notify them that the user has left.
         sendToSession(it->second, "[ROOM " + code + "] " + name + " has left the room.");
 
@@ -221,7 +236,7 @@ void GameSessionManager::leaveSession(networking::Connection c) {
 }
 
 // If the user is the owner, close the session and return all members to the lobby.
-void GameSessionManager::closeSessionIfOwner(networking::Connection c) {
+void GameEngineManager::closeSessionIfOwner(networking::Connection c) {
     if (!isInSession(c)) return;
     auto code = inSessionOf_[c];
     auto it = sessions_.find(code);
@@ -240,6 +255,13 @@ void GameSessionManager::closeSessionIfOwner(networking::Connection c) {
         }
         sessions_.erase(it);
         sessionAdapters_.erase(code); // also remove the adapter for this session
+
+        std::string ownerName = "A user";
+        if (getUserName) {
+            if (auto n = getUserName(c)) ownerName = *n;
+        }
+        TIMESTAMP_OUT("[LOBBY] User:" << ownerName << " | Close Session | Session Code:" << code); // Server side output
+
         if (broadcastToLobby) broadcastToLobby("[LOBBY] Session " + code + " has closed");
     } else {
         if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can close the current session");
@@ -247,7 +269,7 @@ void GameSessionManager::closeSessionIfOwner(networking::Connection c) {
 }
 
 // /list
-std::string GameSessionManager::listSessionsText() const {
+std::string GameEngineManager::listSessionsText() const {
     std::ostringstream oss;
     oss << "[LIST] Active sessions：" << (sessions_.empty() ? " (none)" : "") << "\n";
     for (const auto& kv : sessions_) {
@@ -258,19 +280,25 @@ std::string GameSessionManager::listSessionsText() const {
 }
 
 // Lobby mute query and setting
-bool GameSessionManager::isLobbyMuted(networking::Connection c) const {
+bool GameEngineManager::isLobbyMuted(networking::Connection c) const {
     return lobbyMuted_.count(c) > 0;
 }
-void GameSessionManager::setLobbyMute(networking::Connection c, bool m) {
+void GameEngineManager::setLobbyMute(networking::Connection c, bool m) {
     if (m) lobbyMuted_.insert(c);
     else   lobbyMuted_.erase(c);
 }
 
-void GameSessionManager::handleCommand(networking::Connection c, const std::string& cmdline) {
+void GameEngineManager::handleCommand(networking::Connection c, const std::string& cmdline) {
     std::istringstream iss(cmdline);
     std::string text; iss >> text;
 
+    std::string name = "A user";
+    if (getUserName) {
+        if (auto n = getUserName(c)) name = *n;
+    }
+
     if (text == "/help") {
+        TIMESTAMP_OUT("User:" << name << " | Use command | /help"); // Server side output
         if (addPendingMessage)
             addPendingMessage(c,
                 "[LOBBY] Commands:\n"
@@ -350,6 +378,7 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
     }
 
     if (text == "/create") {
+        TIMESTAMP_OUT("User:" << name << " | Use command | /create"); // Server side output
         if (isInSession(c)) {
             if (addPendingMessage) addPendingMessage(c, "[ERROR] You are already in a session. Please return to LOBBY before creating a new one.");
             return;
@@ -358,13 +387,18 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
         return;
     }
 
-    if (text == "/list")   { if (addPendingMessage) addPendingMessage(c, listSessionsText()); return; }
+    if (text == "/list")   { 
+        TIMESTAMP_OUT("User:" << name << " | Use command | /list"); // Server side output
+        if (addPendingMessage) addPendingMessage(c, listSessionsText()); 
+        return; 
+    }
 
     if (text == "/join") {
         std::string code; iss >> code;
         if (code.empty()) {
             if (addPendingMessage) addPendingMessage(c, "[JOIN] Usage：/join <Session Code>");
         } else {
+            TIMESTAMP_OUT("User:" << name << " | Use command | /join"); // Server side output
             joinSession(c, code);
         }
         return;
@@ -378,13 +412,18 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
                 closeSessionIfOwner(c); // If the user issuing the /leave command is the owner, the session will be destroyed as well
                 return;
             }
+            TIMESTAMP_OUT("User:" << name << " | Use command | /leave"); // Server side output
             leaveSession(c);
             if (addPendingMessage) addPendingMessage(c, "[LEAVE] Returned to LOBBY.");
         }
         return;
     }
 
-    if (text == "/close") { closeSessionIfOwner(c); return; }
+    if (text == "/close") { 
+        TIMESTAMP_OUT("User:" << name << " | Use command | /close"); // Server side output
+        closeSessionIfOwner(c); 
+        return; 
+    }
 
     if (text == "/start") {
         if (!isInSession(c)) {
@@ -398,6 +437,13 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
             return;
         }
         if (it->second.owner() == c) {
+            TIMESTAMP_OUT("User:" << name << " | Use command | /start"); // Server side output
+            std::string ownerName = "A user";
+            if (getUserName) {
+                if (auto n = getUserName(c)) ownerName = *n;
+            }
+            TIMESTAMP_OUT("[ROOM] User:" << ownerName << " | Start Session | Session Code:" << code); // Server side output
+
             sendToSession(it->second, "[ROOM " + code + "] (placeholder) Game session start requested by Owner.");
             // start game engine here
             // network adapter
@@ -429,9 +475,11 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
         std::string arg; iss >> arg;
         if (arg == "on") {
             setLobbyMute(c, true);
+            TIMESTAMP_OUT("User:" << name << " | Use command | /mute on"); // Server side output
             if (addPendingMessage) addPendingMessage(c, "[MUTE] Lobby messages will be hidden while you are in a room.");
         } else if (arg == "off") {
             setLobbyMute(c, false);
+            TIMESTAMP_OUT("User:" << name << " | Use command | /mute off"); // Server side output
             if (addPendingMessage) addPendingMessage(c, "[MUTE] Lobby messages will be visible while you are in a room.");
         } else {
             if (addPendingMessage) addPendingMessage(c, "[MUTE] Usage: /mute on|off");
@@ -442,18 +490,15 @@ void GameSessionManager::handleCommand(networking::Connection c, const std::stri
     if (addPendingMessage) addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
 }
 
-std::shared_ptr<NetworkSessionAdapter> GameSessionManager::getAdapterForSession(const std::string& room_id) {
+std::shared_ptr<NetworkSessionAdapter> GameEngineManager::getAdapterForSession(const std::string& room_id) {
     auto it = sessionAdapters_.find(room_id);
     if (it != sessionAdapters_.end()) {
         return it->second;
     }
     return nullptr;
 }
-void GameSessionManager::setNamedUsers(
+void GameEngineManager::setNamedUsers(
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users
 ) {
     namedUsers_ = users;
 }
-
-
-
