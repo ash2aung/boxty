@@ -32,9 +32,9 @@ public:
     std::string retrieveFileContent(std::string& path);
     void setVariables(GameSpecification& specs);
     void setConstants(GameSpecification& specs);
-    void TreeInterpreter::InterpretRules(ts::Node node);
-    Rule* TreeInterpreter::createRules(ts::Node parent, std::vector<ts::Node> &children);
-    std::vector<std::string_view> TreeInterpreter::nodesToTypes(std::vector<ts::Node> &list);
+    void InterpretRules(ts::Node node);
+    Rule* createRules(ts::Node parent, std::vector<ts::Node> &children);
+    std::vector<std::string_view> nodesToTypes(std::vector<ts::Node> &list);
     //  public for testing
     std::string extractStringValue(ts::Node node, std::string& source);
     int extractIntValue(ts::Node node, std::string& source);
