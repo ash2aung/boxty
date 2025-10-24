@@ -57,12 +57,12 @@ TEST(GameEngineTest, ProcessRulesBuildsAllInputs) {
     engine.processRules();
     std::string output = testing::internal::GetCapturedStdout();
 
-    // Verify all input types appear in console output
+    // Verify all input types in console output
     EXPECT_NE(output.find("input choice"), std::string::npos);
     EXPECT_NE(output.find("input text"), std::string::npos);
     EXPECT_NE(output.find("input range"), std::string::npos);
     EXPECT_NE(output.find("input vote"), std::string::npos);
 
-    // Verify simulated player responses appear
+    // Verify simulated player response
     EXPECT_NE(output.find("Player responded: example-response"), std::string::npos);
 }
