@@ -399,23 +399,16 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
     length = wai_getExecutablePath(NULL, 0, &dirname_length);
     if (length > 0)
     {
-        path = (char *)malloc(length + 1);
-        if (!path)
-            abort();
-
-        wai_getExecutablePath(path, length, &dirname_length);
+        std::vector<char> path(length + 1);
+        wai_getExecutablePath(path.data(), length, &dirname_length);
         path[length] = '\0';
         path[dirname_length] = '\0';
-        std::string newpath(path);
-        free(path);
+        std::string newpath(path.data());
 
-        // Added this due to file location mismatch on others computers
-        // tga, October 20th
         size_t pos = newpath.find("bin/");
         if (pos != std::string::npos) {
             newpath = newpath.substr(pos);
         }
-        // end of edit
 
         newpath.append("/resources/specs/");
         newpath.append(filename);
