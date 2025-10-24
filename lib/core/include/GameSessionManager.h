@@ -31,6 +31,8 @@ namespace networking { struct Message; }
 
 class GameSessionManager {
 public:
+// Not working atm
+// Placeholder
     struct PendingCreation { // Temporary state for the room creation process
         enum class Step { ChooseType, ChooseMaxPlayers, ChooseRounds };
         Step step = Step::ChooseType;
