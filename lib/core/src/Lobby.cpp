@@ -15,13 +15,32 @@ std::string Lobby::trimWhitespace(std::string s) {
     return s;
 }
 
-bool Lobby::isValidName(const std::string& name) const {
-    return !name.empty();
+// tga
+// This now checks alphanumeric and that it isn't empty
+bool Lobby::isNameValid(const std::string& name) const {
+    // Reject empty names
+    if (name.empty()) return false;
+
+    // Ensure all characters are alphanumeric (letters or digits)
+    return std::all_of(name.begin(), name.end(),
+        [](unsigned char c) { return std::isalnum(c); });
 }
 
 bool Lobby::isNameTaken(const std::string& name) const {
+    // allows for capitals in names while preserving uniqueness (`TJ` and `Tj` are the same) tga
+    auto toLower = [](const std::string& s) {
+        std::string lower = s;
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+            [](unsigned char c) { return std::tolower(c); });
+        return lower;
+    };
+
+    const std::string nameLower = toLower(name);
+
     for (const auto& [_, user] : namedUsers_) {
-        if (user.getName() == name) return true;
+        if (toLower(user.getName()) == nameLower) {
+            return true;
+        }
     }
     return false;
 }
@@ -31,7 +50,7 @@ std::string Lobby::getOnlineUsersList() const {
     bool first = true;
     for (const auto& [_, user] : namedUsers_) {
         if (!first) s += ", ";
-        s += user.getName() + " [" + user.getRoomID() + "]";
+        s += user.getName() + " [" + user.getDisplayRoomID() + "]";
         first = false;
     }
     if (first) s += "(none)";
@@ -117,8 +136,8 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
     if (unnamedConnections_.count(c)) {
         std::string candidate = trimWhitespace(text);
 
-        if (!isValidName(candidate)) {
-            addPendingMessage(c, "[LOBBY] Invalid name. Please enter a non-empty username:");
+        if (!isNameValid(candidate)) {
+            addPendingMessage(c, "[LOBBY] Invalid username. Only letters and numbers (A–Z, 0–9) are allowed.");
             return true;
         }
         if (isNameTaken(candidate)) {
@@ -178,7 +197,7 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         User& user = itName->second;
 
         const bool inRoom = gsm_.isInSession(c);
-        const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
+        const std::string code = user.getRoomID();
 
         if (inRoom) {
             if (auto adapter = gsm_.getAdapterForSession(code))
@@ -186,9 +205,11 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
 
             const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
             gsm_.sendToSession(code, line);
+            return true;
         } else {
             const std::string line = "[LOBBY] " + user.getName() + ": " + text;
             broadcastMessage(line);
+            return true;
         }
     }
     return false;
@@ -203,8 +224,26 @@ std::optional<std::string> Lobby::getName(networking::Connection c) const {
 void Lobby::chat(networking::Connection c, const std::string& text) {
     auto it = namedUsers_.find(c);
     if (it == namedUsers_.end()) return;
-    const std::string line = "[ROOM " + it->second.getRoomID() + "] " + it->second.getName() + ": " + text;
-    broadcastMessage(line);
+
+    User& user = it->second;
+    const std::string& roomID = user.getRoomID();
+
+    // If the user is in a room, send to that session.
+    if (gsm_.isInSession(c)) {
+        const std::string code = gsm_.sessionOf(c);
+        const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
+
+        // Send to everyone in the session
+        gsm_.sendToSession(code, line);
+
+        // Echo back to the sender (important!)
+        addPendingMessage(c, line);
+    }
+    else {
+        // Otherwise, user is in the lobby → single broadcast
+        const std::string line = "[LOBBY] " + user.getName() + ": " + text;
+        broadcastMessage(line);
+    }
 }
 
 std::vector<std::string> Lobby::listActiveSessionCodes() const {
@@ -229,26 +268,35 @@ bool Lobby::handleLocalCommand(Connection c, const std::string& text) {
     std::string cmd;
     iss >> cmd;
 
+    // normalizes command to lower case so if users type `/Create` or `/CreAte` it will still work
+
+    std::transform(cmd.begin(), cmd.end(), cmd.begin(),
+        [](unsigned char c) {return std::tolower(c); });
+
     std::string arg;
     std::getline(iss, arg);
     arg = trimWhitespace(arg);
 
     if (cmd == "/help") {
         addPendingMessage(c,
- "───────────────[ HELP ]───────────────\n"
- "/name <username>  - Set or change your display name\n"
- "/list             - List active sessions\n"
- "/create [public|private] - Create a new game session\n"
- "/join <code>      - Join an existing session\n"
- "/leave            - Leave your current session\n"
- "/help             - Show this help menu\n"
- "──────────────────────────────────────");
+    "───────────────[ HELP ]───────────────\n"
+    "  /name            - Change your user name\n"
+    "  /create          - Create a new game )\n"
+    "  /list            - List all public game session rooms\n"
+    "  /join            - Join an existing session room by invite code\n"
+    "  /leave           - Leave current game session room\n"
+    "  /help            - Show help message\n"
+    "──────────────────────────────────────");
         return true;
     }
 
     else if (cmd == "/name") {
         if (arg.empty()) {
             addPendingMessage(c, "[LOBBY] Usage: /name <username>");
+            return true;
+        }
+        if (!isNameValid(arg)) {
+            addPendingMessage(c, "[LOBBY] Invalid username. Only letters and numbers (A–Z, 0–9) are allowed.");
             return true;
         }
         if (isNameTaken(arg)) {
@@ -258,16 +306,13 @@ bool Lobby::handleLocalCommand(Connection c, const std::string& text) {
 
         auto it = namedUsers_.find(c);
         if (it != namedUsers_.end()) {
-            std::string old = it->second.getName();
             it->second.setName(arg);
-            // allows for name changes; refreshes list for all Users
-            broadcastMessage(getOnlineUsersList());
         } else {
             User u(c, arg, UserRole::Player);
             namedUsers_.emplace(c, std::move(u));
             unnamedConnections_.erase(c);
             broadcastMessage("[LOBBY] " + arg + " joined the lobby.");
-        }
+         }
 
         addPendingMessage(c, "[LOBBY] Your username is set to: " + arg);
         broadcastMessage(getOnlineUsersList());
