@@ -59,7 +59,7 @@ TEST_F(TreeInterpreterTests, parseGameSpecs)
     ts::Node node = tree.getRootNode();
     ts::Extent<uint32_t> range = node.getByteRange();
     uint32_t end = range.end;
-    EXPECT_EQ(end, 1294);
+    EXPECT_EQ(end, 1364);
 }
 TEST_F(TreeInterpreterTests, retrievalOfConstants)
 {
