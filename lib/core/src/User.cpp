@@ -144,3 +144,9 @@ void
 User::setConnection(networking::Connection c) {
     connection_ = c;
 }
+
+std::string User::getDisplayRoomID() const noexcept {
+    if (roomID_ == "LOBBY") return "Lobby";
+    if (visibility_ == RoomVisibility::PRIVATE) return "Private";
+    return roomID_;
+}
