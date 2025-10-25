@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <iterator>
 #include <bits/stdc++.h>
+#include <cassert>
+
 /*Methods used for my own debugging of the AST/Methods
  related to getting values from AST
 -------------------------------------------------------*/
@@ -121,12 +123,14 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueType
 {
     if (parent_x == "identifier" || parent_x == "string_text" || parent_x == "quoted_string")
     {
+        assert(children.size() >= 1);
         ValueType v = boost::variant2::get<std::string>(children[0].value);
         ValueTypeWrapper vtr = v;
         return vtr;
     }
     else if (parent_x == "map_entry")
     {
+        assert(children.size() >= 1);
         std::string key = boost::variant2::get<std::string>(children[0].value);
         ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
         ValueTypeWrapper vtr = vt;
@@ -139,6 +143,7 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueType
     }
     else if (parent_x == "value_map")
     {
+        assert(children.size() >= 1);
         ValueType main_child = children[0].value;
         auto &map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(main_child);
 
@@ -163,6 +168,7 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueType
     }
     else
     {
+        assert(children.size() >= 1);
         return children[0];
     }
 }
