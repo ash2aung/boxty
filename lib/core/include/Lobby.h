@@ -52,7 +52,7 @@ private:
     
     bool isNameTaken(const std::string& name) const; // Checks whether a username is already taken
     bool isNameValid(const std::string& name) const; // unified username validation
-    GameSessionManager gsm_; // Controller that manages all game sessions
+    GameEngineManager gsm_; // Controller that manages all game sessions
     bool handleLocalCommand(networking::Connection c, const std::string& text);
 
     // makes public call for testing
