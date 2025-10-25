@@ -63,10 +63,10 @@ void ListOperations::discard(int count, List& list) {
 }
 
 /*NOTE: Could not figure out how to get the below code to compile after updating the rest of the code, so it's commeted out*/
-// void ListOperations::printList(const List& list) {
+void ListOperations::printList(const List& list) {
 //     std::cout << "[ ";
 //     for (const auto& v : list) {
 //         std::cout << toString(v) << " ";
 //     }
 //     std::cout << "]\n";
-// }
+}
