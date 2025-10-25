@@ -6,6 +6,8 @@ add_library(core
   src/User.cpp
   src/Lobby.cpp
   src/GameState.cpp
+  src/ControlStructures.cpp
+  src/ValueType.cpp
   src/ListOps.cpp
   src/Timer.cpp
 )
