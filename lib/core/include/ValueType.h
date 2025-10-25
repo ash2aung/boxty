@@ -4,6 +4,7 @@
 #include <string>
 #include <map>
 #include <variant>
+#include <stdexcept>
 
 struct ValueType {
     using NonMapValue = std::variant<
