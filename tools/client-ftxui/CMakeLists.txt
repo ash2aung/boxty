@@ -30,6 +30,11 @@ target_link_libraries(client-ftxui
   PRIVATE ftxui::component
 )
 
+target_include_directories(chatserver PRIVATE
+  ${CMAKE_SOURCE_DIR}/lib/core/include
+  ${CMAKE_SOURCE_DIR}/lib/adapters/include
+)
+
 install(TARGETS client-ftxui
   RUNTIME DESTINATION bin
 )

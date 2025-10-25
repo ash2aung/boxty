@@ -1,11 +1,15 @@
 add_library(core
   src/Broadcaster.cpp
   src/GameEngine.cpp
-  src/GameSessionManager.cpp
+  src/GameEngineManager.cpp
   src/GameSession.cpp
   src/User.cpp
   src/Lobby.cpp
   src/GameState.cpp
+  src/ControlStructures.cpp
+  src/ValueType.cpp
+  src/ListOps.cpp
+  src/Timer.cpp
 )
 
 target_include_directories(core

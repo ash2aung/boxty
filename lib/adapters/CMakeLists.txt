@@ -53,6 +53,8 @@ target_include_directories(adapters
     ${boost_variant2_SOURCE_DIR}/include
 )
 
+target_link_libraries(adapters PRIVATE core)
+
 if (NETWORKING_EMSCRIPTEN_BUILD)
   target_link_libraries(adapters
     PUBLIC

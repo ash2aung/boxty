@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../../adapters/include/Server.h"
+#include "Server.h"
 #include "GameSession.h"
-#include "GameSessionManager.h"
+#include "GameEngineManager.h"
 #include "User.h"
 
 #include <unordered_map>
@@ -51,7 +51,15 @@ private:
     static std::string trimWhitespace(std::string s); 
     
     bool isNameTaken(const std::string& name) const; // Checks whether a username is already taken
-    bool isValidName(const std::string& name) const; // Checks whether a username is empty
+    bool isNameValid(const std::string& name) const; // unified username validation
+    GameEngineManager gsm_; // Controller that manages all game sessions
+    bool handleLocalCommand(networking::Connection c, const std::string& text);
 
-    GameSessionManager gsm_; // Controller that manages all game sessions
+    // makes public call for testing
+    // tga
+#ifdef UNIT_TEST
+public:
+    bool test_isNameTaken(const std::string& name) const { return isNameTaken(name); }
+    bool test_isNameValid(const std::string& name) const { return isNameValid(name); }
+#endif
 };
