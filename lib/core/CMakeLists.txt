@@ -8,6 +8,8 @@ add_library(core
   src/GameState.cpp
   src/ControlStructures.cpp
   src/ValueType.cpp
+  src/ListOps.cpp
+  src/Timer.cpp
 )
 
 target_include_directories(core
