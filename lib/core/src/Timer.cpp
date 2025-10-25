@@ -23,9 +23,10 @@ Timer::Timer(
     }
 }
 
-void Timer::start() {
-    if (running)
-        throw std::runtime_error("Timer already running");
+bool Timer::start() {
+    if (running){
+        return false;
+    }
 
     running = true;
     executed = false;
@@ -37,6 +38,8 @@ void Timer::start() {
 
     std::cout << "[Timer] Started for " << duration
               << " in " << TimerModeHelper::toString(mode) << " mode\n";
+
+    return true;
 }
 
 void Timer::update() {
@@ -76,14 +79,6 @@ void Timer::update() {
         }
 
         case TimerMode::Exactly: {
-            if (!statementList.empty()) {
-                statementList.front()();
-                statementList.pop_front();
-            } 
-            if (statementList.empty()) {
-                executed = true;
-            }
-
             if (elapsed >= duration) {
                 running = false;
                 if (namedVar.has_value()) {
@@ -91,6 +86,15 @@ void Timer::update() {
                 }
                 std::cout << "[Timer] (Exactly) finished after "
                           << duration << "\n";
+            }
+
+            if (!statementList.empty()) {
+                statementList.front()();
+                statementList.pop_front();
+            } 
+
+            if (statementList.empty()) {
+                executed = true;
             }
             break;
         }

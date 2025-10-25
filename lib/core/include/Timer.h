@@ -68,7 +68,7 @@ public:
     );
 
     // Start timer
-    void start();
+    bool start();
 
     // Update method that would ideally be called by GameEngine's tick loop
     void update();
