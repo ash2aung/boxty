@@ -130,7 +130,7 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueType
     }
     else if (parent_x == "map_entry")
     {
-        assert(children.size() >= 1);
+        assert(children.size() >= 2);
         std::string key = boost::variant2::get<std::string>(children[0].value);
         ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
         ValueTypeWrapper vtr = vt;
