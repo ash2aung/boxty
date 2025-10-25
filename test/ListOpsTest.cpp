@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "ListOps.h"
 
-using List = ListOperations::List;
-using Value = ListOperations::Value;
-using MapType = ListOperations::MapType;
+using List = ValueType::List;
+using Value = ValueType::Value;
+using MapType = ValueType::MapType;
 
 class ListOperationsTest : public ::testing::Test {
 };

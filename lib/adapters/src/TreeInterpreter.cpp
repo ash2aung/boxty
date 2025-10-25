@@ -1,97 +1,444 @@
 #include "TreeInterpreter.h"
+#include <boost/variant2/variant.hpp>
+#include <ranges>
+#include <algorithm>
+#include <cstdio>
+#include <iterator>
+#include <bits/stdc++.h>
+#include <cassert>
 
 /*Methods used for my own debugging of the AST/Methods
  related to getting values from AST
 -------------------------------------------------------*/
-void printByteRange(ts::Node node){
-    ts::Extent<uint32_t> thing = node.getByteRange();
-    uint32_t start = thing.start;
-    uint32_t end = thing.end;
-    std::cout<<"start:"<<start<<" | "<<"end:"<<end<<std::endl;
-    std::cout<<"-------------------------"<<std::endl;
+
+void printByteRange(ts::Node node)
+{
+    ts::Extent<uint32_t> byte_range = node.getByteRange();
+    uint32_t start = byte_range.start;
+    uint32_t end = byte_range.end;
+    std::cout << "start:" << start << " | " << "end:" << end << std::endl;
+    std::cout << "-------------------------" << std::endl;
 }
 
-
-void TreeInterpreter::interactWithTree(ts::Node node, std::string& source){
+void TreeInterpreter::interactWithTree(ts::Node node)
+{
     ts::Extent<uint32_t> range1 = node.getByteRange();
     printByteRange(node);
-    std::cout<<source.size()<<std::endl;
-    std::cout<<"-------------------------"<<std::endl;
-    std::cout<<source.substr(range1.start, range1.end-range1.start)<<std::endl;
-    std::cout<<"-------------------------"<<std::endl;
-    std::cout<<node.getNumNamedChildren()<<std::endl;
-    std::cout<<"-------------------------"<<std::endl;
-    std::cout<<node.getType()<<std::endl;
+    std::cout << source_code.size() << std::endl;
+    std::cout << "-------------------------" << std::endl;
+    std::cout << source_code.substr(range1.start, range1.end - range1.start) << std::endl;
+    std::cout << "-------------------------" << std::endl;
+    std::cout << node.getNumNamedChildren() << std::endl;
+    std::cout << "-------------------------" << std::endl;
+    std::cout << node.getType() << std::endl;
 }
 
+/*
+-------------------------------------------------------*/
+std::string TreeInterpreter::retrieveFileContent(std::string &path)
+{
+    std::ifstream ifile{path};
+    if (ifile)
+    {
+        std::string sourcecode{""};
+        std::string text{""};
+        while (std::getline(ifile, text))
+        {
+            sourcecode = sourcecode + text + "\n";
+        }
+        return sourcecode;
+    }
+    else
+    {
+        std::string sourcecode{""};
+        ifile.close();
+        return sourcecode;
+    }
+}
 
+ValueTypeWrapper &ValueTypeWrapper::operator[](int index)
+{
+    if (auto values = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+    {
+        return (*values).at(index).get();
+    }
+    else
+    {
+        std::cout << "failed to get value from unordered map" << '\n';
+    }
+}
 
-std::string lexicalLeafRetrieval(ts::Node node, std::string& source){
-    ts::Extent<uint32_t> thing = node.getByteRange();
-    uint32_t start = thing.start;
-    uint32_t end = thing.end;
-    std::string ret = source.substr(start, end-start);
+ValueTypeWrapper &ValueTypeWrapper::operator[](std::string key)
+{
+    if (auto values = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+        return (*values)[key].get();
+    else
+    {
+        std::cout << "failed to get value from unordered map" << '\n';
+    }
+}
+ValueTypeWrapper::operator std::string()
+{
+    if (const std::string *val = boost::variant2::get_if<std::string>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        std::cout << "implicit conversion to std::string failed" << '\n';
+    }
+}
+ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>(){
+     if (const std::vector<boost::recursive_wrapper<ValueTypeWrapper>> *val = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        std::cout << "implicit conversion to vector failed" << '\n';
+    }
+}
+
+ValueTypeWrapper &ValueTypeWrapper::operator=(ValueType other_value)
+{
+    value = other_value;
+    return *this;
+}
+
+ValueTypeWrapper::ValueTypeWrapper(ValueType value_type)
+{
+    value = value_type;
+}
+
+std::string lexicalLeafRetrieval(ts::Node node, std::string &source)
+{
+    ts::Extent<uint32_t> range = node.getByteRange();
+    uint32_t start = range.start;
+    uint32_t end = range.end;
+    std::string ret = source.substr(start, end - start);
     return ret;
 }
 
-
-
-
-ConstantValueType handleAstTypes(std::string_view parent_x, std::vector<ConstantValueType>& children){
-    if(parent_x == "identifier"  || parent_x == "string_text" || parent_x == "quoted_string"){
-        ConstantValueType c = std::get<std::string>(children[0]);
-        return c;
+ValueTypeWrapper handleAstTypes(std::string_view parent_x, std::vector<ValueTypeWrapper> &children)
+{
+    if (parent_x == "identifier" || parent_x == "string_text" || parent_x == "quoted_string")
+    {
+        assert(children.size() >= 1);
+        ValueType v = boost::variant2::get<std::string>(children[0].value);
+        ValueTypeWrapper vtr = v;
+        return vtr;
     }
-    else if(parent_x == "map_entry"){
-        std::string key = std::get<std::string>(children[0]);
-        ConstantValue p;
-        p.value[key] = children[1];
-        return std::make_shared<ConstantValue>(std::move(p));
+    else if (parent_x == "map_entry")
+    {
+        assert(children.size() >= 2);
+        std::string key = boost::variant2::get<std::string>(children[0].value);
+        ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
+        ValueTypeWrapper vtr = vt;
+
+        ValueType v = children[1].value;
+        ValueTypeWrapper val = v;
+
+        vtr[key] = val;
+        return vtr;
     }
-    else{
+    else if (parent_x == "value_map")
+    {
+        assert(children.size() >= 1);
+        ValueType main_child = children[0].value;
+        auto &map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(main_child);
+
+       for(size_t i = 1; i < children.size(); i++){  // Changed from int to size_t
+            ValueType other_child = children[i].value;
+            auto &other_child_map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(other_child);
+            map.merge(other_child_map);
+        }
+        ValueTypeWrapper vtr = main_child;
+        return vtr;
+    }
+    else if (parent_x == "expression_list")
+    {
+        std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
+        for(size_t i = 0; i < children.size(); i++){  // Changed from int to size_t
+            boost::recursive_wrapper<ValueTypeWrapper> child = children[i];
+            list.push_back(child);
+        }
+        ValueType vt = list;
+        ValueTypeWrapper vtr = vt;
+        return vtr;
+    }
+    else
+    {
+        assert(children.size() >= 1);
         return children[0];
     }
-    // else if(parent_x == "value_map"){
-    //    ConstantValueType main_c = children[0];
-    //    std::shared_ptr<ConstantValue>& main_child = std::get<std::shared_ptr<ConstantValue>>(main_c);
-
-    //    for(int i = 1; i<children.size(); i++){
-    //         ConstantValueType other_c = children[i];
-    //         std::shared_ptr<ConstantValue>& other_child = std::get<std::shared_ptr<ConstantValue>>(other_c);
-    //         main_child->value.merge(other_child->value);
-    //    }
-    //    return main_c;
-    // // }else{
-
-    // //     ConstantValueType list = std::vector<std::shared_ptr<ConstantValue>>();
-    // //     auto& l = std::get<std::vector<std::shared_ptr<ConstantValue>>>(list);
-    // //     for(int i = 0; i < children.size(); i++){
-    // //         std::shared_ptr<ConstantValue> c = std::get<std::shared_ptr<ConstantValue>>(children[i]);
-    // //         l.push_back(c);
-    // //     }
-    // //     return list;
-    // }
-
 }
 
-ConstantValueType retrieveConstants(ts::Node node, std::string& source){
-    if(node.getNumNamedChildren() == 0){
-        return lexicalLeafRetrieval(node, source);
+ValueTypeWrapper TreeInterpreter::retrieveConstants(ts::Node node)
+{
+    if (node.getNumNamedChildren() == 0)
+    {
+        std::string s = lexicalLeafRetrieval(node, source_code);
+        ValueType vt = s;
+        ValueTypeWrapper vtr = vt;
+        return vtr;
     }
     int num_of_children = node.getNumNamedChildren();
-    std::vector<ConstantValueType> list;
-    for(int i = 0; i < num_of_children; i++){
+    std::vector<ValueTypeWrapper> list;
+    for (int i = 0; i < num_of_children; i++)
+    {
         ts::Node curr_node = node.getNamedChild(i);
-        ConstantValueType type = retrieveConstants(curr_node, source);
+        ValueTypeWrapper type = retrieveConstants(curr_node);
         list.push_back(type);
     }
-    ConstantValueType parent = handleAstTypes(node.getType(), list);
+    ValueTypeWrapper parent = handleAstTypes(node.getType(), list);
     return parent;
 }
+
+// helper methods
+
+// Extract the text content from a node
+std::string TreeInterpreter::extractStringValue(ts::Node node, std::string& source) {
+    if (node.isNull()) {
+        return "";
+    }
+    
+    ts::Extent<uint32_t> range = node.getByteRange();
+    std::string text = source.substr(range.start, range.end - range.start);
+    
+    // Remove quotes if present
+    if (text.size() >= 2 && text.front() == '"' && text.back() == '"') {
+        return text.substr(1, text.size() - 2);
+    }
+    
+    return text;
+}
+
+// Extract integer from a node
+int TreeInterpreter::extractIntValue(ts::Node node, std::string& source) {
+    if (node.isNull()) {
+        return 0;
+    }
+    
+    std::string text = extractStringValue(node, source);
+    try {
+        return std::stoi(text);
+    } catch (const std::exception& e) {
+        std::cerr << "Failed to parse integer: " << text << std::endl;
+        return 0;
+    }
+}
+
+// Extract boolean from a node
+bool TreeInterpreter::extractBoolValue(ts::Node node, std::string& source) {
+    if (node.isNull()) {
+        return false;
+    }
+    
+    std::string text = extractStringValue(node, source);
+    return text == "true";
+}
+
+// Extract range 
+std::pair<int, int> TreeInterpreter::extractRangeTuple(ts::Node node, std::string& source) {
+    if (node.isNull()) {
+        return {0, 0};
+    }
+    
+    int childCount = node.getNumNamedChildren();
+    if (childCount >= 2) {
+        ts::Node first = node.getNamedChild(0);
+        ts::Node second = node.getNamedChild(1);
+        
+        int min = extractIntValue(first, source);
+        int max = extractIntValue(second, source);
+        
+        return {min, max};
+    }
+    
+    return {0, 0};
+}
+
+// Extract choices map for enum configs
+std::unordered_map<std::string, std::string> TreeInterpreter::extractChoicesMap(
+    ts::Node node, std::string& source) {
+    
+    std::unordered_map<std::string, std::string> choices;
+    
+    if (node.isNull()) {
+        return choices;
+    }
+    
+    int childCount = node.getNumNamedChildren();
+    
+    for (int i = 0; i < childCount; i++) {
+        ts::Node entry = node.getNamedChild(i);
+        
+        if (std::string(entry.getType()) == "map_entry") {
+            if (entry.getNumNamedChildren() >= 2) {
+                ts::Node keyNode = entry.getNamedChild(0);
+                ts::Node valueNode = entry.getNamedChild(1);
+                
+                std::string key = extractStringValue(keyNode, source);
+                std::string value = extractStringValue(valueNode, source);
+                
+                choices[key] = value;
+            }
+        }
+    }
+    
+    return choices;
+}
+
+// ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName) {
+//     // TODO: needs source parameter
+//     return ts::Node();
+// }
+
+// type specific parsers
+
+IntegerConfig TreeInterpreter::parseIntegerConfig(ts::Node node, std::string& source) {
+    IntegerConfig config;
+    
+    int childCount = node.getNumNamedChildren();
+    
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            
+            std::string key = extractStringValue(keyNode, source);
+            
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "range") {
+                auto range = extractRangeTuple(valueNode, source);
+                config.rangeMin = range.first;
+                config.rangeMax = range.second;
+            } else if (key == "default") {
+                config.defaultValue = extractIntValue(valueNode, source);
+            }
+        }
+    }
+    
+    return config;
+}
+
+BooleanConfig TreeInterpreter::parseBooleanConfig(ts::Node node, std::string& source) {
+    BooleanConfig config;
+    
+    int childCount = node.getNumNamedChildren();
+    
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            
+            std::string key = extractStringValue(keyNode, source);
+            
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "default") {
+                config.defaultValue = extractBoolValue(valueNode, source);
+            }
+        }
+    }
+    
+    return config;
+}
+
+StringConfig TreeInterpreter::parseStringConfig(ts::Node node, std::string& source) {
+    StringConfig config;
+    
+    int childCount = node.getNumNamedChildren();
+    
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            
+            std::string key = extractStringValue(keyNode, source);
+            
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "default") {
+                config.defaultValue = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    
+    return config;
+}
+
+
+// TODO: implement config types
+
+// EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
+//     EnumConfig config;
+//     // TODO: implement
+//     return config;
+// }
+
+// QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
+//     QuestionAnswerConfig config;
+//     // TODO: implement
+//     return config;
+// }
+
+// MultipleChoiceConfig TreeInterpreter::parseMultipleChoiceConfig(ts::Node node, std::string& source) {
+//     MultipleChoiceConfig config;
+//     // TODO: implement
+//     return config;
+// }
+
+// JsonConfig TreeInterpreter::parseJsonConfig(ts::Node node, std::string& source) {
+//     JsonConfig config;
+//     // TODO: implement
+//     return config;
+// }
+
+ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& source) {
+    std::string kind = "";
+    
+    int childCount = itemNode.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = itemNode.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            std::string key = extractStringValue(keyNode, source);
+            
+            if (key == "kind") {
+                ts::Node valueNode = child.getNamedChild(1);
+                kind = extractStringValue(valueNode, source);
+                break;
+            }
+        }
+    }
+    
+    if (kind == "integer") {
+        return parseIntegerConfig(itemNode, source);
+    } else if (kind == "boolean") {
+        return parseBooleanConfig(itemNode, source);
+    } else if (kind == "string") {
+        return parseStringConfig(itemNode, source);
+    // TODO: implement the rest of the types 
+    } else {
+        std::cerr << "Warning: Unknown config kind '" << kind << "', defaulting to string" << std::endl;
+        return StringConfig();
+    }
+}
+
+// TODO: implement integration with GameSpecification
+// void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source) {}
+// void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source) {}
+
 /*
 -------------------------------------------------------*/
-
-
 
 std::string TreeInterpreter::getGameSpecPath(std::string filename){
     char *path = NULL;
@@ -99,26 +446,32 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
     length = wai_getExecutablePath(NULL, 0, &dirname_length);
     if (length > 0)
     {
-        path = (char *)malloc(length + 1);
-        if (!path)
-            abort();
-
-        wai_getExecutablePath(path, length, &dirname_length);
+        std::vector<char> path(length + 1);
+        wai_getExecutablePath(path.data(), length, &dirname_length);
         path[length] = '\0';
         path[dirname_length] = '\0';
-        std::string newpath(path);
-        free(path);
+        std::string newpath(path.data());
+
+        size_t pos = newpath.find("bin/");
+        if (pos != std::string::npos)
+        {
+            newpath = newpath.substr(pos);
+        }
+
         newpath.append("/resources/specs/");
         newpath.append(filename);
         return newpath;
-    }else{
+    }
+    else
+    {
         return "";
     }
 }
 
-TreeInterpreter::TreeInterpreter(){};
+TreeInterpreter::TreeInterpreter() {};
 
-ts::Tree TreeInterpreter::parseGameSpec(std::string& path){
+ts::Tree TreeInterpreter::parseGameSpec(std::string &path)
+{
     std::ifstream ifile{path};
     ts::Language language = tree_sitter_socialgaming();
     ts::Parser parser{language};
@@ -128,13 +481,15 @@ ts::Tree TreeInterpreter::parseGameSpec(std::string& path){
         std::string text{""};
         while (std::getline(ifile, text))
         {
-            // sourcecode = sourcecode + text + "\n";
             sourcecode = sourcecode + text;
         }
         ts::Tree tree = parser.parseString(sourcecode);
+        source_code = sourcecode;
         ifile.close();
         return tree;
-    }else{
+    }
+    else
+    {
         std::string sourcecode{""};
         ts::Tree tree = parser.parseString(sourcecode);
         ifile.close();
@@ -148,48 +503,74 @@ GameSpecification TreeInterpreter::createSpecification(std::string filename)
     ts::Tree tree = parseGameSpec(newpath);
     ts::Node node = tree.getRootNode();
     auto treestring = node.getSExpr();
-    std::string sourcecode = "";
-    // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-    // interactWithTree(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-    // ConstantValueType c = retrieveConstants(node.getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0), sourcecode);
-    // ConstantValue& x = *std::get<std::shared_ptr<ConstantValue>>(c);
-    // std::string str = std::get<std::string>(x.value["name"]);
-    // std::cout<<str<<std::endl;
-    GameSpecification specs = GameSpecification();
-    setSpecificationProperties(specs, node, sourcecode);
-    return specs;
+    setSpecificationProperties(node);
+    return game_spec;
 }
 
-void 
-TreeInterpreter::setSpecificationProperties(GameSpecification& specs, ts::Node node, std::string& source)
+void TreeInterpreter::setSpecificationProperties(ts::Node node)
 {
-    specs.name = "Rock_Paper_Scissors";
-    specs.num_rounds = std::pair(0, 5);
-    specs.player_range = std::pair(2, 4);
-    specs.audience = false;
-    specs.public_voting = false;
-    setConstants(specs);
-    setVariables(specs);
+    game_spec.name = "Rock_Paper_Scissors";
+    game_spec.num_rounds = std::pair(0, 5);
+    game_spec.player_range = std::pair(2, 4);
+    game_spec.audience = false;
+    game_spec.public_voting = false;
+    game_spec.constants = retrieveConstants(node.getNamedChild(1));
 }
 
-void TreeInterpreter::setVariables(GameSpecification &specs)
+std::vector<std::string_view> TreeInterpreter::nodesToTypes(std::vector<ts::Node> &list)
 {
-    VariableValue var;
-    var.value["winners"] = std::vector<std::string>();
-    specs.variables = var;
+    auto corresponding_types = list | std::views::transform([](ts::Node node)
+                                                            { return node.getType(); });
+    auto return_list = corresponding_types | std::ranges::to<std::vector<std::string_view>>();
+    return return_list;
 }
 
-void TreeInterpreter::setConstants(GameSpecification &specs)
+Rule* TreeInterpreter::createRules(ts::Node parent, std::vector<ts::Node> &children)
 {
+    std::vector<std::string_view> corresponding_types = TreeInterpreter::nodesToTypes(children);
 
-    ConstantValue weapon_beats;
-    weapon_beats.value["beats"] = std::unordered_map<std::string, std::string>();
-    auto &beats = std::get<std::unordered_map<std::string, std::string>>(weapon_beats.value["beats"]);
-    beats["Rock"] = "Scissors";
-    beats["Scissors"] = "Paper";
-    beats["Paper"] = "Rock";
+    std::vector<std::string_view> loop = {"identifier", "expression", "body"};
+    std::string_view parent_type = parent.getType();
 
-    ConstantValue constant;
-    constant.value["weapons"] = std::make_shared<ConstantValue>(std::move(weapon_beats));
-    specs.constants = std::move(constant);
+    bool is_loop = equal(loop.begin(), loop.end(), corresponding_types.begin());
+    std::string key = lexicalLeafRetrieval(children[1], source_code);
+    const std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list = game_spec.constants[key];
+
+    if (parent_type == "for" && is_loop)
+    {
+        Rule* forEachLoop = new Rule();
+        forEachLoop->action  = [&list](boost::recursive_wrapper<ValueTypeWrapper> vtr, Rule* rule)->Rule*
+        {   
+            for(auto item : list){
+                if(rule != nullptr)
+                    rule->action(item, nullptr);
+            }
+        };
+        return forEachLoop;
+    }
+    return nullptr;
 }
+
+void TreeInterpreter::InterpretRules(ts::Node node)
+{
+    //TODO -> NOT IMPLEMENTED YET
+    // if (node.getNumNamedChildren() == 0)
+    // {
+
+    //     // std::string s = lexicalLeafRetrieval(node, source);
+    // }
+    // int num_of_children = node.getNumNamedChildren();
+    // std::vector<ts::Node> list;
+    // for (int i = 0; i < num_of_children; i++)
+    // {
+    //     ts::Node curr_node = node.getNamedChild(i);
+    //     list.push_back(curr_node);
+    // }
+    // ValueTypeWrapper parent = handleAstTypes(node.getType(), list);
+    // return parent;
+}
+
+
+
+
+

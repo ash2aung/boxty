@@ -20,6 +20,11 @@ target_link_libraries(client-ncurses
   ${CMAKE_THREAD_LIBS_INIT}
 )
 
+target_include_directories(chatserver PRIVATE
+  ${CMAKE_SOURCE_DIR}/lib/core/include
+  ${CMAKE_SOURCE_DIR}/lib/adapters/include
+)
+
 install(TARGETS client-ncurses
   RUNTIME DESTINATION bin
 )

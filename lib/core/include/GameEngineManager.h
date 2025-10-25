@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../adapters/include/Server.h"
+#include "Server.h"
 #include "GameSession.h"
 #include "NetworkSessionAdapter.h"
 #include <unordered_set>
@@ -29,8 +29,10 @@ namespace networking { struct Message; }
 //   broadcastToLobby(text)      -> broadcast a message to the lobby
 //   getUserName(c)              -> query the username associated with a connection
 
-class GameSessionManager {
+class GameEngineManager {
 public:
+// Not working atm
+// Placeholder
     struct PendingCreation { // Temporary state for the room creation process
         enum class Step { ChooseType, ChooseMaxPlayers, ChooseRounds };
         Step step = Step::ChooseType;

@@ -7,13 +7,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 
   <style>
-    :root{
-      --bg:#031e11; 
-      --fg:#10fd60; 
-      --border:#10fd60; 
-      --gap:8px; 
-      --max-content:920px;
-      --field:#062c19;
+    :root {
+      /* Dracula palette */
+      --bg: #282a36;
+      --fg: #f8f8f2;
+      --border: #6272a4;
+      --field: #1e1f29;
+      --gap: 8px;
+      --max-content: 920px;
+
+      /* Accent colours */
+      --accent-green: #50fa7b;
+      --accent-pink: #ff79c6;
+      --accent-cyan: #8be9fd;
+      --accent-purple: #bd93f9;
+      --accent-orange: #ffb86c;
+      --accent-yellow: #f1fa8c;
     }
 
     *{ box-sizing: border-box; }
@@ -40,7 +49,10 @@
     }
     .container > * { min-width:0; }
 
-    h1{ margin:0 0 4px; font-size:1.25rem; }
+    h1 {
+      color: var(--accent-purple);
+      text-shadow: 0 0 6px rgba(189,147,249,0.4);
+    }
 
     .connect-row{
       display:grid;
@@ -60,8 +72,8 @@
     }
     input::placeholder{ color:#0aff70; opacity:.7; }
     button{ cursor:pointer; }
-    button:hover{ background-color:#094e2d; }
-    button:active{ background-color:#0c7a45; }
+    button:hover { background-color: #383a59; }
+    button:active { background-color: #44475a; }
 
     #messages{
       height:auto;
@@ -70,7 +82,8 @@
       margin:0;
       padding:12px;
       overflow-y:auto;
-      background-color:var(--bg);
+      background-color: #1c1d26;
+      box-shadow: inset 0 0 8px rgba(0,0,0,0.4);
       color:var(--fg);
       white-space:pre-wrap;
       word-wrap:break-word;
@@ -83,7 +96,17 @@
       align-items:center;
     }
 
-    @media (max-width:600px){
+    .system {
+      color: var(--accent-yellow);
+      font-style: italic;
+      font-weight: 600;
+      text-shadow: 0 0 8px rgba(241,250,140,0.4);
+    }
+    .lobby  { color: var(--accent-cyan); font-weight: 500; }
+    .room   { color: var(--accent-green); font-weight: 500; }
+
+
+  @media (max-width:600px){
       .connect-row{
         grid-template-columns: 1fr 1fr; 
         gap: var(--gap);
@@ -99,6 +122,10 @@
     $(function() {
       const $messages = $('#messages');
 
+      // auto-connect when page loads
+      // tga
+      $('#connect').click();
+
       function atBottom() {
         return $messages[0].scrollHeight - $messages.scrollTop() - $messages.outerHeight() < 40;
       }
@@ -107,10 +134,34 @@
       }
       function appendText(text) {
         const stick = atBottom();
-        $messages.append(text);
-        if (stick) scrollToBottom();
-      }
+        const $line = $('<div>').text(text);
 
+        if (text.startsWith("[SYSTEM]")) $line.addClass('system');
+        else if (text.startsWith("[LOBBY]")) $line.addClass('lobby');
+        else if (text.startsWith("[ROOM ")) $line.addClass('room');
+
+        $messages.append($line);
+        if (stick) scrollToBottom();
+
+        // update user list
+        if (text.startsWith("[LOBBY] Online:")) {
+          const list = text.replace("[LOBBY] Online:", "").trim();
+          const $users = $('#onlineUsers');
+          $users.empty();
+          if (list !== "(none)") {
+            list.split(',').forEach(name => {
+              const clean = name.trim();
+              $('<li>').text(clean).appendTo($users);
+            });
+          }
+        }
+      }
+      // Edited above to allow for Online Users popup(tga)
+      // function appendText(text) {
+      //  const stick = atBottom();
+      //  $messages.append(text);
+      //  if (stick) scrollToBottom();
+      //}
       const uriPieces = window.location.href.split('/');
       const wsLocation = (location.protocol === 'https:' ? 'wss://' : 'ws://') + uriPieces[2];
       $('#uri').val(wsLocation);
@@ -120,8 +171,20 @@
         const uri = document.getElementById('uri').value;
         if (ws && ws.readyState < 2) ws.close();
         ws = new WebSocket(uri);
-        ws.onopen = () => appendText("Connected!\n");
-        ws.onclose = () => appendText("Disconnected!\n");
+        ws.onopen = () => {
+          appendText("[SYSTEM] Connected!\n");
+        // changed UI to hide connect button and show disconnect / users when connected
+          $('#uri').prop('disabled', true).hide();
+        $('#connect').hide();
+        $('#disconnect, #toggleUsers').show();
+      };
+        ws.onclose = () => {
+          appendText("[SYSTEM] Disconnected!\n");
+          // changed UI to show connect button and hide disconnect / users when disconnected
+          $('#uri').prop('disabled', false).show();
+          $('#disconnect, #toggleUsers').hide();
+          $('#connect').show();
+        };
         ws.onmessage = (ev) => appendText(ev.data + "\n");
         ws.onerror = (ev) => { appendText("[error]\n"); console.log(ev); };
       });
@@ -141,6 +204,16 @@
         if (e.key === 'Enter') $('#send').click();
       });
 
+      $('#toggleUsers').on('click', function() {
+        $('#userPopup').toggle();
+      });
+
+      $(document).on('click', function(e) {
+        if (!$(e.target).closest('#userPopup, #toggleUsers').length) {
+          $('#userPopup').hide();
+        }
+      });
+
       const ro = new ResizeObserver(() => { if (atBottom()) scrollToBottom(); });
       ro.observe(document.body);
 
@@ -151,11 +224,31 @@
 <body>
   <div class="container">
     <h1>Social Gaming Platform</h1>
-
     <div class="connect-row">
       <input id="uri" placeholder="ws://host:port" aria-label="Chat Server URL">
-      <button id="connect">Connect</button>
-      <button id="disconnect">Disconnect</button>
+
+      <div id="connectionButtons" style="display:flex; gap:8px;">
+        <button id="connect">Connect</button>
+        <button id="disconnect" style="display:none;">Disconnect</button>
+        <button id="toggleUsers" style="display:none;">Users</button>
+      </div>
+
+      <div id="userPopup" style="
+  display:none;
+  position:absolute;
+  top:60px;
+  right:20px;
+  width:200px;
+  background:var(--field);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:10px;
+  z-index:100;
+  color:var(--fg);
+        ">
+        <h4 style="margin-top:0;">Online Users</h4>
+        <ul id="onlineUsers" style="list-style:none; margin:0; padding:0;"></ul>
+      </div>
     </div>
 
     <pre id="messages" role="log" aria-live="polite"></pre>

@@ -6,6 +6,10 @@
 #include <string_view>
 #include <optional>
 
+
+// Forward declaration
+class GameSession;
+
 // TODO: Iteration 2: Sprint 2
 // Unique UserID's
 // Each user should have a unique identifier (UUID) for tracking and management purposes
@@ -52,7 +56,9 @@ public:
     // Getters
     std::string getName() const noexcept;
     std::string getRoomID() const noexcept;
+    std::string getDisplayRoomID() const noexcept;
 
+    // TODO Remove - GameEngine (maybe out of scope)
     RoomVisibility getVisibility() const noexcept;
     std::string getUserGroup() const noexcept;
     UserRole getRole() const noexcept;
@@ -60,6 +66,7 @@ public:
     std::string getRealRoomID() const noexcept;
     // Connection
     bool isConnected() const noexcept;
+    void setConnection(networking::Connection c);
     std::optional<networking::Connection> getConnection() const noexcept;
 
     // Setters
