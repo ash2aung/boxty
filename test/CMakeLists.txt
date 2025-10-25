@@ -19,11 +19,14 @@ add_executable(AllTests
 )
 
 
+
+
 target_link_libraries(AllTests PRIVATE 
     GTest::gtest_main
     core
     adapters
 )
+
 
 target_include_directories(AllTests
     PRIVATE
@@ -31,6 +34,7 @@ target_include_directories(AllTests
         ${CMAKE_SOURCE_DIR}/lib/adapters/include
         ${CMAKE_SOURCE_DIR}/lib/networking/include
 )
+
 
 # Allows Lobby.h to call private as public during testing (tga)
 target_compile_definitions(AllTests PRIVATE UNIT_TEST)
