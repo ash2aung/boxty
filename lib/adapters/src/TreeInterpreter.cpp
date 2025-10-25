@@ -11,9 +11,9 @@
 
 void printByteRange(ts::Node node)
 {
-    ts::Extent<uint32_t> thing = node.getByteRange();
-    uint32_t start = thing.start;
-    uint32_t end = thing.end;
+    ts::Extent<uint32_t> byte_range = node.getByteRange();
+    uint32_t start = byte_range.start;
+    uint32_t end = byte_range.end;
     std::cout << "start:" << start << " | " << "end:" << end << std::endl;
     std::cout << "-------------------------" << std::endl;
 }
@@ -110,9 +110,9 @@ ValueTypeWrapper::ValueTypeWrapper(ValueType value_type)
 
 std::string lexicalLeafRetrieval(ts::Node node, std::string &source)
 {
-    ts::Extent<uint32_t> thing = node.getByteRange();
-    uint32_t start = thing.start;
-    uint32_t end = thing.end;
+    ts::Extent<uint32_t> range = node.getByteRange();
+    uint32_t start = range.start;
+    uint32_t end = range.end;
     std::string ret = source.substr(start, end - start);
     return ret;
 }
