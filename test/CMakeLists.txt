@@ -5,6 +5,7 @@ add_executable(AllTests
     ListOpsTest.cpp
     TestUser.cpp
     GameSessionStateTest.cpp
+    TimerTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
     MessageToGroup.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
@@ -13,6 +14,7 @@ add_executable(AllTests
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
     TestLobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
 )
 
 
