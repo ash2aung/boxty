@@ -10,6 +10,10 @@ add_library(core
   src/InputText.cpp
   src/InputRange.cpp
   src/InputVote.cpp
+  src/ControlStructures.cpp
+  src/ValueType.cpp
+  src/ListOps.cpp
+  src/Timer.cpp
 )
 
 target_include_directories(core

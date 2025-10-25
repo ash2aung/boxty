@@ -1,11 +1,11 @@
 enable_testing()
 
-
 add_executable(AllTests
     TestTreeInterpreter.cpp
     ListOpsTest.cpp
     TestUser.cpp
     GameSessionStateTest.cpp
+    TimerTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
     # MessageToGroup.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
@@ -13,6 +13,9 @@ add_executable(AllTests
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
     GameEngineTest.cpp
+    TestLobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
 )
 
 
@@ -28,6 +31,9 @@ target_include_directories(AllTests
         ${CMAKE_SOURCE_DIR}/lib/adapters/include
         ${CMAKE_SOURCE_DIR}/lib/networking/include
 )
+
+# Allows Lobby.h to call private as public during testing (tga)
+target_compile_definitions(AllTests PRIVATE UNIT_TEST)
 
 include(GoogleTest)
 gtest_discover_tests(AllTests)
