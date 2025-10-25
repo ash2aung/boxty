@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../../adapters/include/Server.h"
+#include "Server.h"
 #include "GameSession.h"
-#include "GameSessionManager.h"
+#include "GameEngineManager.h"
 #include "User.h"
 
 #include <unordered_map>

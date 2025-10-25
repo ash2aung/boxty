@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../adapters/include/Server.h"
+#include "Server.h"
 #include "GameState.h"
 #include "RoomVisibility.h"
 

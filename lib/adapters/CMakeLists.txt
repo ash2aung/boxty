@@ -36,6 +36,8 @@ target_include_directories(adapters
     ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
+target_link_libraries(adapters PRIVATE core)
+
 if (NETWORKING_EMSCRIPTEN_BUILD)
   target_link_libraries(adapters
     PUBLIC

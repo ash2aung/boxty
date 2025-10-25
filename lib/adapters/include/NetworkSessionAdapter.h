@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../../core/include/GameEngine.h"
-#include "../../adapters/include/Server.h"
-#include "../../core/include/User.h"
+#include "GameEngine.h"
+#include "Server.h"
+#include "User.h"
 #include <unordered_map>
 #include <functional>
 #include <optional>
