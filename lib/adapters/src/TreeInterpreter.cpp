@@ -8,6 +8,7 @@
 /*Methods used for my own debugging of the AST/Methods
  related to getting values from AST
 -------------------------------------------------------*/
+
 void printByteRange(ts::Node node)
 {
     ts::Extent<uint32_t> thing = node.getByteRange();
@@ -29,6 +30,7 @@ void TreeInterpreter::interactWithTree(ts::Node node)
     std::cout << "-------------------------" << std::endl;
     std::cout << node.getType() << std::endl;
 }
+
 /*
 -------------------------------------------------------*/
 std::string TreeInterpreter::retrieveFileContent(std::string &path)
@@ -493,14 +495,14 @@ ts::Tree TreeInterpreter::parseGameSpec(std::string &path)
     }
 }
 
-ts::Tree TreeInterpreter::createSpecification(std::string filename)
+GameSpecification TreeInterpreter::createSpecification(std::string filename)
 {
     std::string newpath = getGameSpecPath(filename);
     ts::Tree tree = parseGameSpec(newpath);
     ts::Node node = tree.getRootNode();
     auto treestring = node.getSExpr();
     setSpecificationProperties(node);
-    return tree;
+    return game_spec;
 }
 
 void TreeInterpreter::setSpecificationProperties(ts::Node node)
