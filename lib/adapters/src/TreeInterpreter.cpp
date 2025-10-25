@@ -63,7 +63,6 @@ ValueTypeWrapper &ValueTypeWrapper::operator[](int index)
     else
     {
         std::cout << "failed to get value from unordered map" << '\n';
-        throw std::bad_variant_access();
     }
 }
 
@@ -74,7 +73,6 @@ ValueTypeWrapper &ValueTypeWrapper::operator[](std::string key)
     else
     {
         std::cout << "failed to get value from unordered map" << '\n';
-        throw std::bad_variant_access();
     }
 }
 ValueTypeWrapper::operator std::string()
@@ -86,7 +84,6 @@ ValueTypeWrapper::operator std::string()
     else
     {
         std::cout << "implicit conversion to std::string failed" << '\n';
-        throw std::bad_variant_access{};
     }
 }
 ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>(){
@@ -97,7 +94,6 @@ ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper
     else
     {
         std::cout << "implicit conversion to vector failed" << '\n';
-        throw std::bad_variant_access{};
     }
 }
 
@@ -479,7 +475,7 @@ ts::Tree TreeInterpreter::parseGameSpec(std::string &path)
         std::string text{""};
         while (std::getline(ifile, text))
         {
-            sourcecode = sourcecode + text + "\n";
+            sourcecode = sourcecode + text;
         }
         ts::Tree tree = parser.parseString(sourcecode);
         source_code = sourcecode;

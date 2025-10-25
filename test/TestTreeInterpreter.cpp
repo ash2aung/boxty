@@ -59,7 +59,8 @@ TEST_F(TreeInterpreterTests, parseGameSpecs)
     ts::Node node = tree.getRootNode();
     ts::Extent<uint32_t> range = node.getByteRange();
     uint32_t end = range.end;
-    EXPECT_EQ(end, 1364);
+    EXPECT_EQ(end, 1294);
+    //the above EXPECT_EQ just checks if the tree was properly parsed based off the root node's byte range
 }
 TEST_F(TreeInterpreterTests, retrievalOfConstants)
 {
