@@ -21,8 +21,6 @@ using ValueType = boost::variant2::variant<
     double,
     bool,
     std::string,
-    std::vector<std::string>,
-    std::unordered_map<std::string, std::string>,
     std::vector<boost::recursive_wrapper<ValueTypeWrapper>>,
     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>
 >;
@@ -30,7 +28,6 @@ using ValueType = boost::variant2::variant<
 struct ValueTypeWrapper{
 
     ValueType value;
-    // std::shared_ptr<ValueTypeWrapper> operator[](int index);
     ValueTypeWrapper& operator[](int index);
     ValueTypeWrapper& operator[](std::string key);
     ValueTypeWrapper& operator=(ValueType other_value);
