@@ -192,28 +192,29 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         // Otherwise, the user's input is treated as a normal chat message.
         // Depending on whether the user is currently in a room (isInSession),
         // the broadcast message prefix will be either ROOM or LOBBY.
-
+        
         auto itName = namedUsers_.find(c);
-        if (itName == namedUsers_.end()) {
-            return false; // unknown connection
-        }
+        if (itName != namedUsers_.end()) {
+            const std::string name = itName->second.getName();
 
-        // User Integration (tga)
-        User& user = itName->second;
+            const bool inRoom = gsm_.isInSession(c);
+            const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
 
-        const bool inRoom = gsm_.isInSession(c);
-        const std::string code = user.getRoomID();
+            // If you want to use the User object, make sure that in GameEngineManager,
+            // the user's roomID is properly updated after /join, /create, /leave, and /close.
+            // Currently, I'm using my previous fix — relying on isInSession for checking,
+            // since it already includes those state updates.
 
-        if (inRoom) {
-            if (auto adapter = gsm_.getAdapterForSession(code))
-                adapter->recordInput(user.getName(), text);
-
-            const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
-            gsm_.sendToSession(code, line);
-            return true;
-        } else {
-            const std::string line = "[LOBBY] " + user.getName() + ": " + text;
-            broadcastMessage(line);
+            if (inRoom) {
+                if (auto adapter = gsm_.getAdapterForSession(code)) {
+                    adapter->recordInput(name, text);
+                }
+                const std::string line = "[ROOM " + code + "] " + name + ": " + text;
+                gsm_.sendToSession(code, line);
+            } else {
+                const std::string line = "[LOBBY] " + name + ": " + text;
+                broadcastMessage(line);
+            }
             return true;
         }
     }
