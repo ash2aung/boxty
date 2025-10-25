@@ -25,7 +25,7 @@ public:
     //  Called when the player replies (e.g., chooses an option or types text).
     //  Stores the response internally so it can be accessed later.
     // The GameEngineManager or GameEngine will call this once a player message arrives.
-    virtual void receiveResponse(const std::string& response) = 0;
+    virtual bool receiveResponse(const std::string& response) = 0;
 
     // Used by the GameEngine to apply logic after all responses are collected.
     virtual std::optional<std::string> getResponse() const = 0;

@@ -21,8 +21,15 @@ std::string InputVote::requestInput() const {
     return out.str();
 }
 
-void InputVote::receiveResponse(const std::string& response) {
-    response_ = response;
+bool InputVote::receiveResponse(const std::string& response) {
+    const bool valid = (std::ranges::find(choices_, response) != choices_.end());
+    if (valid){
+        response_ = response;
+        return true;
+    }else{
+         response_ = std::nullopt;
+        return false;
+    }
 }
 
 std::optional<std::string> InputVote::getResponse() const {

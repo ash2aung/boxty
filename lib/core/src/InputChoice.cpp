@@ -1,5 +1,6 @@
 #include "InputChoice.h"
 #include <sstream>
+#include <format>
 
 
 InputChoice::InputChoice(const InputData& data, std::vector<std::string> choices)
@@ -25,8 +26,15 @@ std::string InputChoice::requestInput() const {
 }
 
 
-void InputChoice::receiveResponse(const std::string& response) {
-    response_ = response;
+bool InputChoice::receiveResponse(const std::string& response) {
+   const bool valid = (std::ranges::find(choices_, response) != choices_.end());
+    if (valid) {
+        response_ = response;
+        return true;
+    } else {
+        response_ = std::nullopt;
+        return false;
+    }
 }
 
 

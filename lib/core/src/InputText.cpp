@@ -1,5 +1,6 @@
 #include "InputText.h"
 #include <sstream>
+#include <algorithm>
 
 InputText::InputText(const InputData &data)
 {
@@ -18,9 +19,16 @@ std::string InputText::requestInput() const
     return out.str();
 }
 
-void InputText::receiveResponse(const std::string &response)
-{
+bool InputText::receiveResponse(const std::string &response){
+    // if player responded but sent empty space-only text
+    // I am not sure what else can we check, because it is free text i guess
+    const bool isBlank = std::all_of(response.begin(), response.end(), ::isspace);
+    if (response.empty() || isBlank) {
+        response_ = std::nullopt;
+        return false;
+    }
     response_ = response;
+    return true;
 }
 
 std::optional<std::string> InputText::getResponse() const

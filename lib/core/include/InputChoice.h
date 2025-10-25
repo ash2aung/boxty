@@ -7,7 +7,7 @@ public:
     InputChoice(const InputData& data, std::vector<std::string> choices);
 
     std::string requestInput() const override;
-    void receiveResponse(const std::string& response) override;
+    bool receiveResponse(const std::string& response) override;
     std::optional<std::string> getResponse() const override;
 
 private:

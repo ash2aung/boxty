@@ -34,12 +34,17 @@ void GameEngine::processRules() {
         std::string msg = input->requestInput();
         std::cout << msg << "\n\n";
 
-        // Simulate player replying, ask GameEngineManager for response 
-        input->receiveResponse("example-response");
-        auto resp = input->getResponse();
-        if (resp.has_value())
-        std::cout << "Player responded: " << *resp << "\n";
-        else
-        std::cout << "Player did not respond.\n";
+        //maybe ask GameEngineManager or lobby for response 
+        bool accepted = input->receiveResponse("example-response");
+        if (accepted){
+            auto resp = input->getResponse();
+            if (resp && !resp->empty()){
+                std::cout << "Player responded: " << *resp << "\n";
+            }else{
+                std::cout << "Player did not respond.\n";
+            }
+        } else{
+            std::cout << "Invalid response from player.\n";
+        }
     }
 }

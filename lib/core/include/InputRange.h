@@ -6,7 +6,7 @@ public:
     InputRange(const InputData& data, int minVal, int maxVal);
 
     std::string requestInput() const override;
-    void receiveResponse(const std::string& response) override;
+    bool receiveResponse(const std::string& response) override;
     std::optional<std::string> getResponse() const override;
 
 private:
