@@ -5,7 +5,7 @@
 #include "InputText.h"
 #include "InputRange.h"
 #include "InputVote.h"
-#include "RuleType.h"
+#include "MockRuleType.h"
 #include <iostream>
 #include <memory>
 #include <string>
