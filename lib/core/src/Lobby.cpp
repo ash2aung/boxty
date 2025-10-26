@@ -215,8 +215,8 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             } else {
                 const std::string line = "[LOBBY] " + name + ": " + text;
                 broadcastMessage(line);
-                return true;
             }
+            return true;
         }
         // const bool inRoom = gsm_.isInSession(c);
         // const std::string code = user.getRoomIDc();
