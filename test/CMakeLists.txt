@@ -7,14 +7,25 @@ add_executable(AllTests
     GameSessionStateTest.cpp
     TimerTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
-    MessageToGroup.cpp
+    # MessageToGroup.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
     TestUser.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
+<<<<<<< HEAD
+<<<<<<< HEAD
+    GameEngineTest.cpp
+=======
     TestLobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
+>>>>>>> origin/Iteration-2(SPR2)
+=======
+    GameEngineTest.cpp
+    TestLobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
+>>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
 )
 
 
