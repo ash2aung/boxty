@@ -8,28 +8,11 @@
 #include <string>
 #include <variant>
 #include <vector>
+#include "ValueType.h"
 
+using List = ValueType::List;
 class ListOperations {
 public:
-
-    using NonMapValue = std::variant<
-        int, 
-        double,
-        bool, 
-        std::string
-    >;
-    using MapType = std::map<std::string, NonMapValue>;
-
-    // What Value can be is subject to change. The list of types may be inaccurate
-    using Value = std::variant<
-        int, 
-        double, 
-        bool,
-        std::string,
-        MapType
-    >;
-    using List = std::vector<Value>;
-
     // Main operations
     static void extend(List& list, const List& expression);
     static void reverse(List& list);
@@ -41,10 +24,4 @@ public:
 
     // For debugging
     static void printList(const List& list);
-
-private:
-    static bool compareValues(const Value& a, const Value& b);
-    static bool compareByKey(const Value& a, const Value& b, const std::string& key);
-    static std::string toString(const Value& v);
-    static std::string getKey(const Value& v, const std::string& key);
 };

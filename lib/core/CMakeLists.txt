@@ -6,10 +6,17 @@ add_library(core
   src/User.cpp
   src/Lobby.cpp
   src/GameState.cpp
+<<<<<<< HEAD
   src/InputChoice.cpp
   src/InputText.cpp
   src/InputRange.cpp
   src/InputVote.cpp
+=======
+  src/ControlStructures.cpp
+  src/ValueType.cpp
+  src/ListOps.cpp
+  src/Timer.cpp
+>>>>>>> origin/Iteration-2(SPR2)
 )
 
 target_include_directories(core
