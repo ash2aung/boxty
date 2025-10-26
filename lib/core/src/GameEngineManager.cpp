@@ -490,15 +490,15 @@ void GameEngineManager::handleCommand(networking::Connection c, const std::strin
     if (addPendingMessage) addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
 }
 
-//std::shared_ptr<NetworkSessionAdapter> GameEngineManager::getAdapterForSession(const std::string& room_id) {
-//     auto it = sessionAdapters_.find(room_id);
-//     if (it != sessionAdapters_.end()) {
-//         return it->second;
-//     }
-//     return nullptr;
-// }
-// void GameEngineManager::setNamedUsers(
-//     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users
-// ) {
-//     namedUsers_ = users;
-// }
+std::shared_ptr<NetworkSessionAdapter> GameEngineManager::getAdapterForSession(const std::string& room_id) {
+    auto it = sessionAdapters_.find(room_id);
+    if (it != sessionAdapters_.end()) {
+        return it->second;
+    }
+    return nullptr;
+}
+void GameEngineManager::setNamedUsers(
+    std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users
+) {
+    namedUsers_ = users;
+}
