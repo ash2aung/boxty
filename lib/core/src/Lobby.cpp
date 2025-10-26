@@ -6,6 +6,7 @@
 #include <cctype>
 #include <iostream>
 #include "TimeStamp.h"
+#include "NetworkSessionAdapter.h"
 
 using networking::Connection;
 using networking::Message;
@@ -214,22 +215,24 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
             } else {
                 const std::string line = "[LOBBY] " + name + ": " + text;
                 broadcastMessage(line);
+                return true;
             }
-        const bool inRoom = gsm_.isInSession(c);
-        const std::string code = user.getRoomID();
-
-        if (inRoom) {
-            if (auto adapter = gsm_.getAdapterForSession(code))
-                adapter->recordInput(user.getName(), text);
-
-            const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
-            gsm_.sendToSession(code, line);
-            return true;
-        } else {
-            const std::string line = "[LOBBY] " + user.getName() + ": " + text;
-            broadcastMessage(line);
-            return true;
         }
+        // const bool inRoom = gsm_.isInSession(c);
+        // const std::string code = user.getRoomIDc();
+
+        // if (inRoom) {
+        //     if (auto adapter = gsm_.getAdapterForSession(code))
+        //         adapter->recordInput(user.getName(), text);
+
+        //     const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
+        //     gsm_.sendToSession(code, line);
+        //     return true;
+        // } else {
+        //     const std::string line = "[LOBBY] " + user.getName() + ": " + text;
+        //     broadcastMessage(line);
+        //     return true;
+        // }
     }
     return false;
 }

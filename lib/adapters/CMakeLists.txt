@@ -30,16 +30,10 @@ add_library(adapters
   src/Server.cpp
   src/Client.cpp
   src/GameSpecification.cpp
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
   src/Rule.cpp
   src/NetworkSessionAdapter.cpp
->>>>>>> origin/Iteration-2(SPR2)
-=======
   src/Rule.cpp
-  src/NetworkSessionAdapter.cpp
->>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
+  
 )
 
 
