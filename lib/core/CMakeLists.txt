@@ -7,16 +7,25 @@ add_library(core
   src/Lobby.cpp
   src/GameState.cpp
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+>>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
   src/InputChoice.cpp
   src/InputText.cpp
   src/InputRange.cpp
   src/InputVote.cpp
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
   src/ControlStructures.cpp
   src/ValueType.cpp
   src/ListOps.cpp
   src/Timer.cpp
+<<<<<<< HEAD
 >>>>>>> origin/Iteration-2(SPR2)
+=======
+>>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
 )
 
 target_include_directories(core

@@ -202,6 +202,7 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         User& user = itName->second;
 
 <<<<<<< HEAD
+<<<<<<< HEAD
              if (inRoom) {
                 // if (auto adapter = gsm_.getAdapterForSession(code)) {
                 //     adapter->recordInput(name, text);
@@ -214,6 +215,8 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
                 broadcastMessage(line);
             }
 =======
+=======
+>>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
         const bool inRoom = gsm_.isInSession(c);
         const std::string code = user.getRoomID();
 
@@ -227,7 +230,10 @@ bool Lobby::onMessage(Connection c, const std::string& text) {
         } else {
             const std::string line = "[LOBBY] " + user.getName() + ": " + text;
             broadcastMessage(line);
+<<<<<<< HEAD
 >>>>>>> origin/Iteration-2(SPR2)
+=======
+>>>>>>> c365b6d39599f1b6bd1a0d25c32f188430a643a4
             return true;
         }
     }
