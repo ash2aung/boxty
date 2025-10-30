@@ -289,13 +289,26 @@ std::unordered_map<std::string, std::string> TreeInterpreter::extractChoicesMap(
     return choices;
 }
 
-// ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName) {
-//     // TODO: needs source parameter
-//     return ts::Node();
-// }
+ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName, std::string& source) {
+    if (parent.isNull()) {
+        return ts::Node();
+    }
+    int childCount = parent.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = parent.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 1) {
+            ts::Node keyNode = child.getNamedChild(0);
+            if (extractStringValue(keyNode, source) == fieldName) {
+                if (child.getNumNamedChildren() >= 2) {
+                    return child.getNamedChild(1);
+                }
+            }
+        }
+    }
+    return ts::Node();
+}
 
 // type specific parsers
-
 IntegerConfig TreeInterpreter::parseIntegerConfig(ts::Node node, std::string& source) {
     IntegerConfig config;
     
