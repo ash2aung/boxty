@@ -391,17 +391,45 @@ StringConfig TreeInterpreter::parseStringConfig(ts::Node node, std::string& sour
 
 // TODO: implement config types
 
-// EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
-//     EnumConfig config;
-//     // TODO: implement
-//     return config;
-// }
+EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
+    EnumConfig config;
+    int childCount = node.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "choices") {
+                config.choices = extractChoicesMap(valueNode, source);
+            } else if (key == "default") {
+                config.defaultValue = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    return config;
+}
 
-// QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
-//     QuestionAnswerConfig config;
-//     // TODO: implement
-//     return config;
-// }
+QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
+    QuestionAnswerConfig config;
+    int childCount = node.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "jsonFormat") {
+                config.jsonFormat = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    return config;
+}
 
 // MultipleChoiceConfig TreeInterpreter::parseMultipleChoiceConfig(ts::Node node, std::string& source) {
 //     MultipleChoiceConfig config;
