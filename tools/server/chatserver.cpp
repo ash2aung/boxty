@@ -53,7 +53,7 @@ processMessages(Server& server, const std::deque<Message>& incoming) {
   std::ostringstream result;
   bool quit = false;
   for (const auto& message : incoming) {
-  lobby.onMessage(message, connection, message.text);
+  lobby.onMessage(message.connection, message.text);
 //    io_.onMessage(message.connection, message.text);
   }
   return MessageResult{result.str(), quit};

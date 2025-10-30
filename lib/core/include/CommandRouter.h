@@ -1,27 +1,20 @@
 #pragma once
 
-#include <string>
+#include "Commands.h"
+#include "Server.h"
 #include <unordered_map>
 #include <memory>
+#include <string>
 #include <sstream>
-#include "IOManager.h"
-#include "Commands.h"
 
-// -----------------------------------------------------------------------------
-// ICommand Interface
-// -----------------------------------------------------------------------------
+class IOManager;
+namespace networking { struct Connection; }
+
 class CommandRouter {
 public:
     void registerCommand(std::unique_ptr<ICommand> cmd);
-
-    static CommandRouter& global() {
-        static CommandRouter instance;
-        return instance;
-    }
-
     bool dispatch(IOManager& io, networking::Connection c, const std::string& text);
 
 private:
     std::unordered_map<std::string, std::unique_ptr<ICommand>> commands_;
 };
-

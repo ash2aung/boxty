@@ -13,7 +13,7 @@
 
 // Forward declarations
 class IOManager;
-class GameEngineManager;
+//class GameEngineManager;
 
 // The Lobby class is responsible for managing the overall lobby logic:
 // - Tracks connected users (named / unnamed)

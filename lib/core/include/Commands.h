@@ -1,15 +1,24 @@
 #pragma once
 
-#include "CommandRouter.h"
+#include <string>
+#include <memory>
 
-// This file doesn’t declare individual commands,
-// it just ensures the Commands.cpp file is included
-// and linked during compilation.
-//
-// Usage:
-//   #include "Commands.h"  (in IOManager.cpp or main.cpp)
-//
-// It will pull in all REGISTER_COMMAND(...) entries
-// from Commands.cpp at link time.
+// Forward declarations
+class IOManager;
+class CommandRouter;
+namespace networking { struct Connection; }
 
+// ============================================================
+//  ICommand Interface
+// ============================================================
+class ICommand {
+public:
+	virtual ~ICommand() = default;
+	virtual std::string name() const = 0;
+	virtual void execute(IOManager& io, networking::Connection c, const std::string& args) = 0;
+};
+
+// ============================================================
+//  Command Registration API
+// ============================================================
 void RegisterAllCommands(CommandRouter& router);

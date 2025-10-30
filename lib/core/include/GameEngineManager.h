@@ -2,7 +2,7 @@
 
 #include "Server.h"
 #include "GameSession.h"
-#include "IOManager.h"
+//#include "IOManager.h" // will include when implementing IOManager
 #include <unordered_set>
 #include <unordered_map>
 #include <string>
@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include "User.h"
 
-class IOManager; // forward declaration
+//class IOManager; // forward declaration
 
 
 namespace networking { struct Message; }

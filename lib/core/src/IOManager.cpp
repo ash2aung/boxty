@@ -18,35 +18,18 @@ using networking::Message;
 // Constructor
 // -----------------------------------------------------------------------------
 
-IOManager::IOManager() {
-    std::cout << "[IOManager] Initialized\n";
+#include "IOManager.h"
+#include "Commands.h"
 
-    // Placeholder
-    gem_.addPendingMessage = [this](Connection c, const std::string& text) {
-        this->addPendingMessage(c, "[From GEM] " + text);
-    };
-    gem_.broadcastToLobby = [this](const std::string& text) {
-        this->broadcast(Channel::Lobby, "[From GEM Broadcast] " + text);
-    };
-    gem_.getUserName = [this](Connection) -> std::optional<std::string> {
-        return std::optional<std::string>("PlaceholderUser");
-    };
-
-    // IOCommandHandler registration
-    // Lobby
-    router_.registerCommand(std::make_unique<CmdHelp>());
-    router_.registerCommand(std::make_unique<CmdJoin>());
-    router_.registerCommand(std::make_unique<CmdList>());
-
-    // Server
-    router_.registerCommand(std::make_unique<CmdCreate>());
-
-    // Session
-
-    // Game
-    std::cout << "[IOManager] CommandRouter initialized with "
-                  << "core commands registered." << std::endl;
+IOManager::IOManager()
+    : lobby_(),
+      gem_(),
+      router_()
+{
+    RegisterAllCommands(router_);
+    std::cout << "[IOManager] Initialized.\n";
 }
+
 
 
 

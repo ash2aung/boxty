@@ -69,7 +69,7 @@ void
 Lobby::broadcastMessage(const std::string& text) {
     for (const auto& kv : namedUsers_) {
         // If a user is in a game room and has mute enabled, lobby messages will not be sent to them (commands remain functional).
-        if (gsm_.isInSession(kv.first) && gsm_.isLobbyMuted(kv.first)) {
+        if (gem_.isInSession(kv.first) && gem_.isLobbyMuted(kv.first)) {
             continue;
         }
         addPendingMessage(kv.first, text);
@@ -84,13 +84,13 @@ Lobby::broadcastMessage(const std::string& text) {
 void
 Lobby::onConnect(Connection c) {
     // connect GameSessionManager to namedUsers_
-    //gsm_.setNamedUsers(&namedUsers_);
+    //gem_.setNamedUsers(&namedUsers_);
     // Registers a callback function for the GameSessionManager,
     // allowing it to retrieve the current user's username
     // (also used to display usernames when users enter or leave a room)
-    gsm_.addPendingMessage = [this](Connection cc, const std::string& t){ this->addPendingMessage(cc, t); };
-    gsm_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
-    gsm_.getUserName = [this](Connection cc) -> std::optional<std::string> {
+    gem_.addPendingMessage = [this](Connection cc, const std::string& t){ this->addPendingMessage(cc, t); };
+    gem_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
+    gem_.getUserName = [this](Connection cc) -> std::optional<std::string> {
     if (auto it = namedUsers_.find(cc); it != namedUsers_.end())
         return std::optional<std::string>(it->second.getName());
     return std::nullopt;
@@ -104,9 +104,9 @@ Lobby::onConnect(Connection c) {
 // Used in chatserver.cpp onDisconnect
 void
 Lobby::onDisconnect(Connection c) {
-    gsm_.addPendingMessage = [this](Connection cc, const std::string& t){ this->addPendingMessage(cc, t); };
-    gsm_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
-    gsm_.getUserName = [this](Connection cc) -> std::optional<std::string> {
+    gem_.addPendingMessage = [this](Connection cc, const std::string& t){ this->addPendingMessage(cc, t); };
+    gem_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
+    gem_.getUserName = [this](Connection cc) -> std::optional<std::string> {
     if (auto it = namedUsers_.find(cc); it != namedUsers_.end())
         return std::optional<std::string>(it->second.getName());
     return std::nullopt;
@@ -117,18 +117,17 @@ Lobby::onDisconnect(Connection c) {
     // This technically triggers an error message "[ERROR] Only Owner can close the current session" if user is not owning any session,
     // but since the user has already disconnected, they will not receive it.
     // The purpose is to ensure, in a simple way, that any session owned by a disconnected user is properly closed and destroyed.
-    gsm_.closeSessionIfOwner(c);
+    gem_.closeSessionIfOwner(c);
     // Similarly, when a user disconnects, they automatically leave the session.
-    gsm_.leaveSession(c);
+    gem_.leaveSession(c);
 
     if (unnamedConnections_.erase(c) > 0) { return; }
-    auto it = namedUsers_.find(c);
-    if (it == namedUsers_.end()) return;
-    const std::string name = it->second.getName();
-    namedUsers_.erase(it);
-
-    broadcastMessage("[LOBBY] " + name + " left the lobby.");
-    broadcastMessage(getOnlineUsersList());
+    if (auto it = namedUsers_.find(c); it != namedUsers_.end()) {
+        User& user = it->second;
+        namedUsers_.erase(it);
+        broadcastMessage("[LOBBY] " + user.getName() + " left the lobby.");
+        broadcastMessage(getOnlineUsersList());
+    }
 }
 
 // ============================================================================
@@ -140,9 +139,9 @@ Lobby::onDisconnect(Connection c) {
 // Used in chatserver.cpp processMessages 
 bool
 Lobby::onMessage(Connection c, const std::string& text) {
-    gsm_.addPendingMessage = [this](Connection cc, const std::string& t){ this->addPendingMessage(cc, t); };
-    gsm_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
-    gsm_.getUserName = [this](Connection cc) -> std::optional<std::string> {
+    gem_.addPendingMessage = [this](Connection cc, const std::string& t){ this->addPendingMessage(cc, t); };
+    gem_.broadcastToLobby   = [this](const std::string& t){ this->broadcastMessage(t); };
+    gem_.getUserName = [this](Connection cc) -> std::optional<std::string> {
     if (auto it = namedUsers_.find(cc); it != namedUsers_.end())
         return std::optional<std::string>(it->second.getName());
     return std::nullopt;
@@ -181,8 +180,8 @@ Lobby::onMessage(Connection c, const std::string& text) {
     }
 
     if (!unnamedConnections_.count(c)) {
-        if (gsm_.isCreating(c)) { // If the user is currently creating a game room
-            gsm_.continueCreateFlow(c, text);
+        if (gem_.isCreating(c)) { // If the user is currently creating a game room
+            gem_.continueCreateFlow(c, text);
             return true;
         }
 
@@ -192,54 +191,47 @@ Lobby::onMessage(Connection c, const std::string& text) {
                 return true;
             }
             // Otherwise, forward to GameSessionManager
-            gsm_.handleCommand(c, text);
+            gem_.handleCommand(c, text);
             return true;
         }
 
         // modified above to include handleLocalCommand helper
         //if (!text.empty() && text[0] == '/') { // If the input starts with '/', it is treated as a command
-        //    gsm_.handleCommand(c, text);
+        //    gem_.handleCommand(c, text);
         //    return true;
         //}
 
         // Otherwise, the user's input is treated as a normal chat message.
         // Depending on whether the user is currently in a room (isInSession),
         // the broadcast message prefix will be either ROOM or LOBBY.
+        User* user = nullptr;
         auto itName = namedUsers_.find(c);
         if (itName != namedUsers_.end()) {
-            const std::string name = itName->second.getName();
+            user = &itName->second;
 
-            const bool inRoom = gsm_.isInSession(c);
-            const std::string code = inRoom ? gsm_.sessionOf(c) : std::string{};
+            const bool inRoom = gem_.isInSession(c);
+            const std::string code = inRoom ? gem_.sessionOf(c) : std::string{};
 
             // If you want to use the User object, make sure that in GameEngineManager,
             // the user's roomID is properly updated after /join, /create, /leave, and /close.
             // Currently, I'm using my previous fix — relying on isInSession for checking,
             // since it already includes those state updates.
 
-            if (inRoom) {
-                if (auto adapter = gsm_.getAdapterForSession(code)) {
-                    adapter->recordInput(name, text);
-                }
-                const std::string line = "[ROOM " + code + "] " + name + ": " + text;
-                gsm_.sendToSession(code, line);
-            } else {
-                const std::string line = "[LOBBY] " + name + ": " + text;
-                broadcastMessage(line);
+            if (user->getRoomID() == gem_.sessionOf(c)) {
+                const std::string line = "[ROOM " + code + "] " + user->getName() + ": " + text;
+                return true;
             }
+            /* if (auto adapter = gem_.getAdapterForSession(code))
+                adapter->recordInput(user->getName(), text);
+
+            const std::string line = "[ROOM " + code + "] " + user->getName() + ": " + text;
+            gem_.sendToSession(code, line);
+            return true; */
+        } else {
+            const std::string line = "[LOBBY] " + user->getName() + ": " + text;
+            broadcastMessage(line);
             return true;
         }
-        if (inRoom) {
-            if (auto adapter = gsm_.getAdapterForSession(code)) {
-                adapter->recordInput(name, text);
-            }
-            const std::string line = "[ROOM " + code + "] " + name + ": " + text;
-            gsm_.sendToSession(code, line);
-        } else {
-            const std::string line = "[LOBBY] " + name + ": " + text;
-            broadcastMessage(line);
-        }
-        return true;
     }
     return false;
 }
@@ -261,12 +253,12 @@ Lobby::chat(networking::Connection c, const std::string& text) {
     const std::string& roomID = user.getRoomID();
 
     // If the user is in a room, send to that session.
-    if (gem_->isInSession(c)) {
-        const std::string code = gem_->sessionOf(c);
+    if (gem_.isInSession(c)) {
+        const std::string code = gem_.sessionOf(c);
         const std::string line = "[ROOM " + code + "] " + user.getName() + ": " + text;
 
         // Send to everyone in the session
-        gem_->sendToSession(code, line);
+        gem_.sendToSession(code, line);
 
         // Echo back to the sender (important!)
         addPendingMessage(c, line);
@@ -280,12 +272,12 @@ Lobby::chat(networking::Connection c, const std::string& text) {
 
 std::vector<std::string>
 Lobby::listActiveSessionCodes() const {
-    return gsm_.listActiveSessionsCodes();
+    return gem_.listActiveSessionsCodes();
 }
 
 std::vector<std::string>
 Lobby::listActivePublicSessionCodes() const {
-    return gsm_.listActivePublicSessionCodes();
+    return gem_.listActivePublicSessionCodes();
 }
 
 // Pending messages to server.send in chatserver.cpp
@@ -343,10 +335,10 @@ Lobby::handleLocalCommand(Connection c, const std::string& text) {
         if (it != namedUsers_.end()) {
             it->second.setName(arg);
         } else {
-            User u(c, arg, UserRole::Player);
-            namedUsers_.emplace(c, std::move(u));
+            auto [it, inserted] = namedUsers_.try_emplace(c, User(c, arg, UserRole::Player));
+            User& user = it->second;
             unnamedConnections_.erase(c);
-            broadcastMessage("[LOBBY] " + arg + " joined the lobby.");
+            broadcastMessage("[LOBBY] " + user.getName() + " joined the lobby.");
          }
 
         addPendingMessage(c, "[LOBBY] Your username is set to: " + arg);

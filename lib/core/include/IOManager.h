@@ -24,6 +24,8 @@ public:
     // [GAME] will be for game play ("Choose your weapon!")
     enum class Channel {    Server, Lobby, Session, Game    };
 
+    IOManager();
+
     // ------------------------------------------------------------------------
     // Connection Lifecycle
     // ------------------------------------------------------------------------
@@ -79,8 +81,8 @@ public:
     // ------------------------------------------------------------------------
     // Routing
     // ------------------------------------------------------------------------
-    Lobby& getLobby() {     return *lobby_;    }
-    GameEngineManager& getGameEngineManager() {    return *gem_;    }
+    Lobby& getLobby() {     return lobby_;    }
+    GameEngineManager& getGameEngineManager() {    return gem_;    }
 
 private:
     // ------------------------------------------------------------------------
@@ -91,9 +93,9 @@ private:
     // ------------------------------------------------------------------------
     // Subsystems
     // ------------------------------------------------------------------------
-    Lobby* lobby_;
-    GameEngineManager* gem_;
-    CommandRouter* router_;
+    Lobby lobby_;
+    GameEngineManager gem_;
+    CommandRouter router_;
 
     // ------------------------------------------------------------------------
     // Outgoing buffer for all messages to be sent by the server
