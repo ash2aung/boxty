@@ -10,6 +10,11 @@
 // 4. Command executes via its execute method
 // 5. Outgoing messages are collected and pushed to pending_
 
+// Works similar to Lobby previously, but centralizes it and
+    // bypasses Lobby having to handle all incoming and outgoing messages
+
+// TODO: Before deployment, remove Channel::Debug
+
 
 using networking::Connection;
 using networking::Message;
@@ -39,11 +44,13 @@ IOManager::IOManager()
 // -----------------------------------------------------------------------------
 std::string IOManager::prefix(Channel channel) const {
     switch (channel) {
-        case Channel::Server:  return "[SERVER] ";
-        case Channel::Lobby:   return "[LOBBY] ";
-        case Channel::Session: return "[SESSION] ";
-        case Channel::Game:    return "[GAME] ";
-        default:               return "[UNKNOWN] ";
+        case Channel::Server:  return "[SERVER] ";             // Connect / disconnect; Initial name pick; Online / Offline
+        case Channel::Lobby:   return "[LOBBY] ";              // Commands like help or name changes
+        case Channel::Session: return "[SESSION] ";            // Room? Session? Do we need Room ID within this?
+        case Channel::Game:    return "[GAME] ";               // Game outputs - "Choose your weapon!"
+        case Channel::Debug:   return "[DEBUG] ";              // Can be used to output debug strings for testing
+        default:               return "[UNKNOWN] ";            // Other
+
     }
 }
 

@@ -22,7 +22,7 @@ public:
     // [LOBBY] will be lobby related (\help, \name) and pre-GameEngine stuff (\create, \list)
     // [SESSION] will be related to the individual game sessions ("Alice has joined the session!", "Bob has left the session!")
     // [GAME] will be for game play ("Choose your weapon!")
-    enum class Channel {    Server, Lobby, Session, Game    };
+    enum class Channel {    Server, Lobby, Session, Game, Debug    };
 
     IOManager();
 

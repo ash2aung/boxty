@@ -195,15 +195,6 @@ Lobby::onMessage(Connection c, const std::string& text) {
             return true;
         }
 
-        // modified above to include handleLocalCommand helper
-        //if (!text.empty() && text[0] == '/') { // If the input starts with '/', it is treated as a command
-        //    gem_.handleCommand(c, text);
-        //    return true;
-        //}
-
-        // Otherwise, the user's input is treated as a normal chat message.
-        // Depending on whether the user is currently in a room (isInSession),
-        // the broadcast message prefix will be either ROOM or LOBBY.
         User* user = nullptr;
         auto itName = namedUsers_.find(c);
         if (itName != namedUsers_.end()) {
@@ -212,24 +203,19 @@ Lobby::onMessage(Connection c, const std::string& text) {
             const bool inRoom = gem_.isInSession(c);
             const std::string code = inRoom ? gem_.sessionOf(c) : std::string{};
 
-            // If you want to use the User object, make sure that in GameEngineManager,
-            // the user's roomID is properly updated after /join, /create, /leave, and /close.
-            // Currently, I'm using my previous fix — relying on isInSession for checking,
-            // since it already includes those state updates.
-
-            if (user->getRoomID() == gem_.sessionOf(c)) {
+            if (inRoom) {
+                // ─────────────── ROOM CHAT ───────────────
                 const std::string line = "[ROOM " + code + "] " + user->getName() + ": " + text;
-                return true;
-            }
-            /* if (auto adapter = gem_.getAdapterForSession(code))
-                adapter->recordInput(user->getName(), text);
 
-            const std::string line = "[ROOM " + code + "] " + user->getName() + ": " + text;
-            gem_.sendToSession(code, line);
-            return true; */
-        } else {
-            const std::string line = "[LOBBY] " + user->getName() + ": " + text;
-            broadcastMessage(line);
+                // Send to everyone in the same room
+                gem_.sendToSession(code, line);
+
+
+            } else {
+                // ─────────────── LOBBY CHAT ───────────────
+                const std::string line = "[LOBBY] " + user->getName() + ": " + text;
+                broadcastMessage(line);
+            }
             return true;
         }
     }
