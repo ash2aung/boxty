@@ -14,6 +14,9 @@ add_library(core
   src/ValueType.cpp
   src/ListOps.cpp
   src/Timer.cpp
+        src/IOManager.cpp
+        src/CommandRouter.cpp
+
 )
 
 target_include_directories(core
