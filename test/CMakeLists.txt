@@ -3,6 +3,7 @@ enable_testing()
 add_executable(AllTests
     TestTreeInterpreter.cpp
     ListOpsTest.cpp
+    ListAttributesTest.cpp
     TestUser.cpp
     GameSessionStateTest.cpp
     TimerTest.cpp
@@ -30,6 +31,8 @@ target_link_libraries(AllTests PRIVATE
     GTest::gtest_main
     core
     adapters
+    spdlog::spdlog 
+    fmt::fmt
 )
 
 
