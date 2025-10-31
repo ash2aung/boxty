@@ -28,8 +28,8 @@ TEST_F(ControlStructuresTest, ForEach) {
     
     List args = {2};
     RefList argList = args;
-    TwoArgStatement multiply {std::make_pair(multiplyTwoInts, argList)};
-    TwoArgStatement add {std::make_pair(addTwoInts, argList)};
+    TwoArgStatement multiply {multiplyTwoInts, argList};
+    TwoArgStatement add {addTwoInts, argList};
     std::vector<TwoArgStatement> body = {multiply, add};
 
     ControlStructures::forEach(body, testList);
@@ -51,12 +51,12 @@ TEST_F(ControlStructuresTest, GeneralLooping) {
     };
     RefList intList = testList;
 
-    Statement incStmt{std::make_pair(incrementFirst, intList)};
+    Statement incStmt{incrementFirst, intList};
     VecStatement body = {incStmt};
 
     Func condition = [](List& list) { return getType<int>(list[0]) < 3; };
 
-    Statement loopCond{std::make_pair(condition, intList)};
+    Statement loopCond{condition, intList};
 
     ControlStructures::generalLooping(body, loopCond);
 
@@ -95,14 +95,14 @@ TEST_F(ControlStructuresTest, MatchExecutes) {
     List val3 = {3};
     RefList v3 = val3;
 
-    VecStatement body0 = { Statement{ std::make_pair(setOne, v1) } };
-    VecStatement body1 = { Statement{ std::make_pair(setTwo, v2) } };
-    VecStatement body2 = { Statement{ std::make_pair(setThree, v3) } };
+    VecStatement body0 = { Statement{setOne, v1} };
+    VecStatement body1 = { Statement{setTwo, v2} };
+    VecStatement body2 = { Statement{setThree, v3} };
 
     std::vector<MatchCandidate> matches = {
-        { std::make_pair(Statement{std::make_pair(isOne, v1)}, std::ref(body0)) },
-        { std::make_pair(Statement{std::make_pair(isTwo, v2)}, std::ref(body1)) },
-        { std::make_pair(Statement{std::make_pair(isThree, v3)}, std::ref(body2)) }
+        { Statement{isOne, v1}, body0 },
+        { Statement{isTwo, v2}, std::ref(body1) },
+        { Statement{isThree, v3}, std::ref(body2) }
     };
 
     ControlStructures::match(matches);
