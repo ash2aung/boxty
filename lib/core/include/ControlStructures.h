@@ -18,35 +18,152 @@ for weapon in weapons {
 }
 */
 
+struct Statement;
+
 using List = ValueType::List;
 using Value = ValueType::Value;
+using RefList = std::reference_wrapper<List>;
+using Func = std::function<Value(List&)>;
+using TwoArgFunc = std::function<Value(List&, Value&)>;
+using VecStatement = std::vector<Statement>;
+
+template <typename first, typename second>
+using pair = std::pair<first, second>;
+
+struct IsBlocking {
+    bool isBlocking;
+
+    bool 
+    operator==(const bool &other) {
+        return this->isBlocking == other;
+    }
+};
+
+/* wrapper structs for clearer field accessing */
 
 // pair containing a void funciton pointer and its arguments
-using Statement = std::pair<std::function<void(List&)>, std::reference_wrapper<List>>;
+struct Statement {
+    pair<Func, RefList> funcArgsPair;
 
-// pair containing a void funciton with 2 args (the second for the varaible being worked on in the passed in list) pointer and its arguments
-using ForEachStatement = std::pair<std::function<void(List&, Value&)>, std::reference_wrapper<List>>;
+    Func
+    getFuncPtr() {
+        return std::get<0>(funcArgsPair);
+    }
 
-// pair containing a bool funciton pointer and its arguments
-using BoolCondition = std::pair<std::function<bool(List&)>, std::reference_wrapper<List>>;
+    RefList
+    getArgs() {
+        return std::get<1>(funcArgsPair);
+    }
+};
 
-// pair containing a BoolCondition and the sebsequent series of statements that will run if the Bool == True
-using MatchCandidate = std::pair<BoolCondition, std::reference_wrapper<std::vector<Statement>>>;
+// pair containing a funciton pointer with 2 args (the second for the varaible being worked on in the passed in list) pointer and its arguments
+// used in the for-each loops
+struct TwoArgStatement {
+    pair<TwoArgFunc, RefList> funcArgsPair;
+    
+    TwoArgFunc
+    getFuncPtr() {
+        return std::get<0>(funcArgsPair);
+    }
+
+    RefList
+    getArgs() {
+        return std::get<1>(funcArgsPair);
+    }
+
+};
+
+// pair containing a Statement and the sebsequent series of statements that will run if the statement returns True
+// Statement must have the Func reuturn type == bool
+struct MatchCandidate {
+    pair<Statement, std::reference_wrapper<VecStatement>> matchCandidate;
+
+    Statement
+    getExpression() {
+        return std::get<0>(matchCandidate);
+    }
+
+    Func
+    getExpresionFuncPtr() {
+        return std::get<0>(matchCandidate).getFuncPtr();
+    }
+
+    RefList
+    getExpressionArgs() {
+        return std::get<0>(matchCandidate).getArgs();
+    }
+
+    std::reference_wrapper<VecStatement>
+    getStatementList() {
+        return std::get<1>(matchCandidate);
+    }
+};
+
+// tuple of a function pointer, its arguments, and whether the call is blocking or not
+struct InParallelFunc {
+    std::tuple<Func, RefList, IsBlocking> funcDescriptor;
+
+    Func
+    getFuncPtr() {
+        return std::get<0>(funcDescriptor);
+    }
+
+    RefList
+    getArgs() {
+        return std::get<1>(funcDescriptor);
+    }
+
+    bool
+    isBlocking() {
+        return std::get<2>(funcDescriptor) == true;
+    }
+};
+
+// tuple of a 2-arg function pointer, its arguments, and whether the call is blocking or not
+struct ParallelForEachFunc {
+    std::tuple<TwoArgFunc, RefList, IsBlocking> funcDescriptor;
+
+    TwoArgFunc
+    getFuncPtr() {
+        return std::get<0>(funcDescriptor);
+    }
+
+    RefList
+    getArgs() {
+        return std::get<1>(funcDescriptor);
+    }
+
+    bool
+    isBlocking() {
+        return std::get<2>(funcDescriptor) == true;
+    }
+};
+
+
+/* actual control structure functions from the project description */
 
 class ControlStructures {
 public:
 
     // body will require each statement to be passed in one at a time
-    static void forEach(std::vector<ForEachStatement>&, List&);
-    static void generalLooping(std::vector<Statement>&, BoolCondition&);
-    // TODO: CURRENTLY DOES NOTHING
-    static void parallelForEach();
-    // TODO: CURRENTLY DOES NOTHING
-    static void inParallel();
-    static void match(std::vector<MatchCandidate>&);
+    static void 
+    forEach(std::vector<TwoArgStatement>&, List&);
+
+    static void 
+    generalLooping(VecStatement&, Statement&);
+
+    static void 
+    parallelForEach(List&, std::vector<ParallelForEachFunc>&);
+
+    static void 
+    inParallel(std::vector<InParallelFunc>&);
+
+    static void 
+    match(std::vector<MatchCandidate>&);
 
 private:
 
     // Helper functions
-    static void executeBody(std::vector<Statement>&);
+    static void 
+    executeBody(VecStatement&);
 };
