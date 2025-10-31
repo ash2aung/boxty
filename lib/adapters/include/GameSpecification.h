@@ -103,7 +103,6 @@ using ConfigVariant = std::variant<
 
 struct GameSpecification{
     GameSpecification();
-    
     std::string name;
     std::pair<int, int> num_rounds;
     std::pair<int, int> player_range;

@@ -62,7 +62,7 @@ TEST_F(TreeInterpreterTests, parseGameSpecs)
     EXPECT_EQ(end, 1294);
     //the above EXPECT_EQ just checks if the tree was properly parsed based off the root node's byte range
 }
-TEST_F(TreeInterpreterTests, retrievalOfConstants)
+TEST_F(TreeInterpreterTests, parsingOfConstants)
 {
     std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
     size_t pos = newpath.find("bin/");
@@ -72,9 +72,9 @@ TEST_F(TreeInterpreterTests, retrievalOfConstants)
     }
     EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
     ts::Tree tree = tree3->parseGameSpec(newpath);
-    ts::Node node = tree.getRootNode();
+    ts::Node root_node = tree.getRootNode();
     std::string source = tree3->retrieveFileContent(newpath);
-    ValueTypeWrapper constants = tree3->retrieveConstants(node.getNamedChild(1));
+    ValueTypeWrapper constants = tree3->parseConstants(root_node);
     std::vector<std::string> validationListName = {"Rock", "Paper", "Scissors"};
     std::vector<std::string> validationListBeats = {"Scissors", "Rock", "Paper"};
     for (int i = 0; i < 3; i++)

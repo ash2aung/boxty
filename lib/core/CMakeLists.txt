@@ -6,10 +6,17 @@ add_library(core
   src/User.cpp
   src/Lobby.cpp
   src/GameState.cpp
+  src/InputChoice.cpp
+  src/InputText.cpp
+  src/InputRange.cpp
+  src/InputVote.cpp
   src/ControlStructures.cpp
   src/ValueType.cpp
   src/ListOps.cpp
   src/Timer.cpp
+        src/IOManager.cpp
+        src/CommandRouter.cpp
+
 )
 
 target_include_directories(core
@@ -22,6 +29,7 @@ target_include_directories(core
 
 
 target_link_libraries(core PRIVATE adapters)
+target_link_libraries(core PRIVATE spdlog::spdlog fmt::fmt)
 
 set_target_properties(core PROPERTIES
     LINKER_LANGUAGE CXX

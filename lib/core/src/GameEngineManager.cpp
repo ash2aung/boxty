@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <iostream>
-#include "NetworkSessionAdapter.h"
+//#include "NetworkSessionAdapter.h"
 #include "TimeStamp.h"
 
 // Updates:
@@ -254,7 +254,7 @@ void GameEngineManager::closeSessionIfOwner(networking::Connection c) {
             lobbyMuted_.erase(cc); // When user leave session, automatically unmute
         }
         sessions_.erase(it);
-        sessionAdapters_.erase(code); // also remove the adapter for this session
+        //sessionAdapters_.erase(code); // also remove the adapter for this session
 
         std::string ownerName = "A user";
         if (getUserName) {
@@ -445,23 +445,7 @@ void GameEngineManager::handleCommand(networking::Connection c, const std::strin
             TIMESTAMP_OUT("[ROOM] User:" << ownerName << " | Start Session | Session Code:" << code); // Server side output
 
             sendToSession(it->second, "[ROOM " + code + "] (placeholder) Game session start requested by Owner.");
-            // start game engine here
-            // network adapter
-            auto adapter = std::make_shared<NetworkSessionAdapter>(
-                addPendingMessage,
-                broadcastToLobby,
-                getUserName,
-                namedUsers_
-            );
-           sessionAdapters_[code] = adapter;    
-           // Create the game engine
-           auto engine = std::make_shared<GameEngine>(adapter);
-           // loads the specifications from gamepsecification 
-           //  if (parsedSpec_) engine->loadSpec(parsedSpec_);
-           // for now, waiting for eshean
-           // TEMP: run a single round for now (mock execution)
-           // instantiates the game engine
-           engine->runOneRound();  
+
         } else {
             if (addPendingMessage) addPendingMessage(c, "[ERROR] Only Owner can start the session.");
             return;
@@ -490,15 +474,25 @@ void GameEngineManager::handleCommand(networking::Connection c, const std::strin
     if (addPendingMessage) addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
 }
 
-std::shared_ptr<NetworkSessionAdapter> GameEngineManager::getAdapterForSession(const std::string& room_id) {
-    auto it = sessionAdapters_.find(room_id);
-    if (it != sessionAdapters_.end()) {
-        return it->second;
-    }
-    return nullptr;
-}
 void GameEngineManager::setNamedUsers(
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users
 ) {
     namedUsers_ = users;
 }
+
+// ============================================================================
+//  These will be fully implemented next week
+//	IOManager will receive inputs from User, delegate them to appropriate object
+//		`/help` will call Lobby::executeCmdHelp() which uses IOManager to output the help list
+//		'/create' will call GameEngineManager::executeCmdCreate() which progresses through creating a Game Session
+// ============================================================================
+/*
+void GameEngineManager::executeCmdCreate(IOManager& io, networking::Connection c, const std::string&) {
+    io.queueMessage(c, IOManager::Channel::Lobby, "Creating a new session...");
+    // TODO: actual create session logic
+}
+void GameEngineManager::executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args) {
+    io.queueMessage(c, IOManager::Channel::Lobby, "Joining session: " + args);
+    // TODO: actual join logic
+}
+*/

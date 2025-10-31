@@ -3,18 +3,25 @@ enable_testing()
 add_executable(AllTests
     TestTreeInterpreter.cpp
     ListOpsTest.cpp
+    ListAttributesTest.cpp
     TestUser.cpp
     GameSessionStateTest.cpp
     TimerTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
-    MessageToGroup.cpp
+    # MessageToGroup.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
     TestUser.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
+    GameEngineTest.cpp
     TestLobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
+    GameEngineTest.cpp
+    TestLobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
+    ControlStructuresTest.cpp
 )
 
 
@@ -24,6 +31,8 @@ target_link_libraries(AllTests PRIVATE
     GTest::gtest_main
     core
     adapters
+    spdlog::spdlog 
+    fmt::fmt
 )
 
 
