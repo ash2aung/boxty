@@ -13,9 +13,12 @@ ControlStructures::forEach(std::vector<TwoArgStatement>& body, List& expressions
 void 
 ControlStructures::generalLooping(VecStatement& body, Statement& loopCondition) {
            // Ensure bool is returned
-    while (std::get<bool>( loopCondition.getFuncPtr()(loopCondition.getArgs()) )) {
-                            // Function pointer          Function args
-        ControlStructures::executeBody(body);
+    try {
+        while (getFuncReturnType<bool>( loopCondition.getFuncPtr()(loopCondition.getArgs()) )) {
+            ControlStructures::executeBody(body);
+        }
+    } catch (const std::runtime_error& e) {
+        std::cerr << "Found an error in generalLooping: " << e.what() << std::endl;
     }
 }
 
@@ -26,12 +29,8 @@ ControlStructures::parallelForEach(List& expressions, std::vector<ParallelForEac
     iterators.reserve(expressions.size());
     
     // Initialize the Iterators
-    {
-        size_t initializerIdx = 0;
-        std::for_each(expressions.begin(), expressions.end(), [&body, &iterators, &initializerIdx]() {
-            iterators[initializerIdx] = body.begin();
-            initializerIdx++;
-        });
+    for (size_t i = 0; i < expressions.size(); i++) {
+        iterators[i] = body.begin();
     }
 
     bool done = false; // if (body has run for each expression || time runs out) done = true
@@ -53,9 +52,15 @@ ControlStructures::parallelForEach(List& expressions, std::vector<ParallelForEac
                         // Yes => Check if there's a message from the user for us
 
                         // TODO: Are user inputs the only blocking calls?
-                        // If no message from them exists:
-                        iterators[itIdx] = body.begin() + statementIdx;
-                        return;
+
+
+
+                        // Current implementation (UNFINISHED):
+
+                        // Partial future implementation:
+                        // if (queue.peak == expression) ...
+                            // iterators[itIdx] = body.begin() + statementIdx;
+                            // return;
                     }
                     statement.getFuncPtr()(statement.getArgs(), expression); // Run the line of code
                     statementIdx++;
@@ -66,14 +71,14 @@ ControlStructures::parallelForEach(List& expressions, std::vector<ParallelForEac
 
         // check if all statements have run for all expressions
         {
-            size_t i = 0;
-            for (; i < expressions.size(); i++) {
-                if (iterators[i] != body.end()) {
-                    break;
+            size_t numExpressionsFinished = 0;
+            for (size_t i = 0; i < expressions.size(); i++) {
+                if (iterators[i] == body.end()) {
+                    numExpressionsFinished++;
                 }
             }
 
-            if (i >= expressions.size()) {
+            if (numExpressionsFinished >= expressions.size()) {
                 done = true;
             }
         }
@@ -86,24 +91,20 @@ ControlStructures::inParallel(std::vector<InParallelFunc>& body) { // TODO: Impl
     statementPointers.reserve(body.size());
 
     // Initialize the statementPointers
-    {
-        size_t initializerIdx = 0;
-        std::for_each(body.begin(), body.end(), [&body, &statementPointers, &initializerIdx]() {
-            statementPointers[initializerIdx] = &body[initializerIdx];
-            initializerIdx++;
-        });
+    for (size_t i = 0; i < body.size(); i++) {
+        statementPointers[i] = &body[i];
     }
 
     bool done = false;
 
     while (!done) {
         size_t statementIdx = 0;
-        std::for_each(statementPointers.begin(), statementPointers.end(), [&statementPointers, &statementIdx](InParallelFunc& statement) {
-            if (statement.isBlocking()) { // if the call is blocking, check if there's a response ready
+        std::for_each(statementPointers.begin(), statementPointers.end(), [&statementPointers, &statementIdx](InParallelFunc* statement) {
+            if (statement->isBlocking()) {
                 // TODO: Check if a result is available
-                statementIdx++;
-            } else {                      // else, run the instruction as normal and remove it from the list
-                statement.getFuncPtr()(statement.getArgs());
+                statementIdx++; // Currently just skips over this instruction
+            } else {
+                statement->getFuncPtr()(statement->getArgs());
                 statementPointers.erase(statementPointers.begin() + statementIdx);
             }
         });
@@ -113,8 +114,8 @@ ControlStructures::inParallel(std::vector<InParallelFunc>& body) { // TODO: Impl
 void 
 ControlStructures::match(std::vector<MatchCandidate>& matches) {
     // Find the first true statement out of all passed in
-    auto it = std::find_if(matches.begin(), matches.end(), 
-        [] (MatchCandidate& match) { return match.getExpresionFuncPtr()(match.getExpressionArgs()); 
+    auto it = std::find_if(matches.begin(), matches.end(), [] (MatchCandidate& match) { 
+            return getFuncReturnType<bool>(match.getExpresionFuncPtr()(match.getExpressionArgs())); 
     });                                 // (function pointer)           (funciton args)
 
     if (it != matches.end()) {
@@ -122,6 +123,16 @@ ControlStructures::match(std::vector<MatchCandidate>& matches) {
     }
 }
 
+template <typename T> 
+T
+ControlStructures::getFuncReturnType(const FuncReturn& ret) {
+    if (std::holds_alternative<Value>(ret)) {
+        const Value& v = std::get<Value>(ret);
+        return std::get<T>(v);
+    }
+
+    throw std::runtime_error("FuncReturn was monostate");
+}
 
 void 
 ControlStructures::executeBody(VecStatement& body) {

@@ -5,6 +5,8 @@
 #include <variant>
 #include <functional>
 #include <optional>
+#include <iostream>
+#include <stdexcept>
 #include "ValueType.h"
 
 /*
@@ -161,6 +163,10 @@ public:
 
     static void 
     match(std::vector<MatchCandidate>&);
+
+    template <typename T> 
+    static T
+    getFuncReturnType(const FuncReturn& ret);
 
 private:
 
