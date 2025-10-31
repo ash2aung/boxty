@@ -29,10 +29,6 @@ Timer::Timer(
         // Default to AtMost if mode wasn't provided
         this->mode = TimerMode::AtMost;
     }
-
-    if (!TimerModeHelper::isValid(mode.value())){
-            throw std::invalid_argument("Unsupported timer mode");
-    }
 }
 
 bool Timer::start() {

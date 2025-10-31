@@ -76,7 +76,7 @@ List ListOperations::elements(const List& list) {
         if (std::holds_alternative<ValueType::MapType>(element)) {
             result.push_back(element);
         } else {
-            spdlog::warn("ListOperations::elements(): element is not a map, excluding it from result");
+            spdlog::debug("ListOperations::elements(): element is not a map, excluding it from result");
         }
     }
 
@@ -100,7 +100,7 @@ List ListOperations::elementsByKey(const List& list, const std::string& key) {
             }
 
         } else {
-            spdlog::warn("ListOperations::elementsByKey(): element is not a map, excluding it from result");
+            spdlog::debug("ListOperations::elementsByKey(): element is not a map, excluding it from result");
         }
     }
 
