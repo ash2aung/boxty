@@ -20,11 +20,12 @@ for weapon in weapons {
 
 struct Statement;
 
-using List = ValueType::List;
 using Value = ValueType::Value;
+using List = ValueType::List;
 using RefList = std::reference_wrapper<List>;
-using Func = std::function<Value(List&)>;
-using TwoArgFunc = std::function<Value(List&, Value&)>;
+using FuncReturn = std::variant<Value, std::monostate>;
+using Func = std::function<FuncReturn(List&)>;
+using TwoArgFunc = std::function<FuncReturn(List&, Value&)>;
 using VecStatement = std::vector<Statement>;
 
 template <typename first, typename second>
