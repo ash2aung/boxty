@@ -3,7 +3,7 @@
 
 // Utility function -- may move to ValueType.h
 template <typename T>
-T& getType(const Value& v) {
+T& getType(Value& v) {
     return std::get<T>(v);
 }
 
@@ -17,18 +17,18 @@ protected:
 };
 
 TEST_F(ControlStructuresTest, ForEach) {
-    TwoArgFunc multiplyTwoInts = [](List& args, Value& expression) { 
-        getType<int>(args[0]) *= getType<int>(expression); 
+    TwoArgFunc multiplyTwoInts = [](List& args, Value& expression) {
+        getType<int>(expression) *= getType<int>(args[0]); 
         return std::monostate();
     };
     TwoArgFunc addTwoInts = [](List& args, Value& expression) { 
-        getType<int>(args[0]) += getType<int>(expression);
+        getType<int>(expression) += getType<int>(args[0]);
         return std::monostate();
     };
     
     List args = {2};
     RefList argList = args;
-    TwoArgStatement multiply {std::make_pair(addTwoInts, argList)};
+    TwoArgStatement multiply {std::make_pair(multiplyTwoInts, argList)};
     TwoArgStatement add {std::make_pair(addTwoInts, argList)};
     std::vector<TwoArgStatement> body = {multiply, add};
 
@@ -72,17 +72,17 @@ TEST_F(ControlStructuresTest, MatchExecutes) {
     Func isThree = [](List& args) { return getType<int>(args[0]) == 3; };
 
     Func setOne = [&ranIndex](List&) { 
-        ranIndex = 0; 
-        return true; 
-    };
-
-    Func setTwo = [&ranIndex](List&) { 
         ranIndex = 1; 
         return true; 
     };
 
-    Func setThree = [&ranIndex](List&) { 
+    Func setTwo = [&ranIndex](List&) { 
         ranIndex = 2; 
+        return true; 
+    };
+
+    Func setThree = [&ranIndex](List&) { 
+        ranIndex = 3; 
         return true; 
     };
 
@@ -101,16 +101,16 @@ TEST_F(ControlStructuresTest, MatchExecutes) {
 
     std::vector<MatchCandidate> matches = {
         { std::make_pair(Statement{std::make_pair(isOne, v1)}, std::ref(body0)) },
-        { std::make_pair(Statement{std::make_pair(isThree, v2)}, std::ref(body1)) },
+        { std::make_pair(Statement{std::make_pair(isTwo, v2)}, std::ref(body1)) },
         { std::make_pair(Statement{std::make_pair(isThree, v3)}, std::ref(body2)) }
     };
 
     ControlStructures::match(matches);
-
     EXPECT_EQ(ranIndex, 1);
 
 
     val1 = {-1};
+    ranIndex = -1;
     ControlStructures::match(matches);
     EXPECT_EQ(ranIndex, 2);
 }
