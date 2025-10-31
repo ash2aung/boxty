@@ -65,6 +65,8 @@ private:
 
     void parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source);
     void parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source);
+
+    ts::Node findChildByFieldName(ts::Node parent, const std::string& fieldName, std::string& source);
     
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
 };
