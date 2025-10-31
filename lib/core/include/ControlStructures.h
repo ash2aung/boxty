@@ -46,32 +46,34 @@ struct IsBlocking {
 
 // pair containing a void funciton pointer and its arguments
 struct Statement {
-    pair<Func, RefList> funcArgsPair;
+    Func funcPtr;
+    RefList refList;
 
     Func
-    getFuncPtr() {
-        return std::get<0>(funcArgsPair);
+    getFuncPtr() const noexcept {
+        return funcPtr;
     }
 
     RefList
-    getArgs() {
-        return std::get<1>(funcArgsPair);
+    getArgs() const noexcept {
+        return refList;
     }
 };
 
 // pair containing a funciton pointer with 2 args (the second for the varaible being worked on in the passed in list) pointer and its arguments
 // used in the for-each loops
 struct TwoArgStatement {
-    pair<TwoArgFunc, RefList> funcArgsPair;
+    TwoArgFunc funcPtr;
+    RefList refList;
     
     TwoArgFunc
-    getFuncPtr() {
-        return std::get<0>(funcArgsPair);
+    getFuncPtr() const noexcept {
+        return funcPtr;
     }
 
     RefList
-    getArgs() {
-        return std::get<1>(funcArgsPair);
+    getArgs() const noexcept {
+        return refList;
     }
 
 };
@@ -79,66 +81,71 @@ struct TwoArgStatement {
 // pair containing a Statement and the sebsequent series of statements that will run if the statement returns True
 // Statement must have the Func reuturn type == bool
 struct MatchCandidate {
-    pair<Statement, std::reference_wrapper<VecStatement>> matchCandidate;
+    Statement expression;
+    std::reference_wrapper<VecStatement> statementList;
 
     Statement
-    getExpression() {
-        return std::get<0>(matchCandidate);
+    getExpression() const noexcept {
+        return expression;
     }
 
     Func
-    getExpresionFuncPtr() {
-        return std::get<0>(matchCandidate).getFuncPtr();
+    getExpressionFuncPtr() const noexcept {
+        return expression.getFuncPtr();
     }
 
     RefList
-    getExpressionArgs() {
-        return std::get<0>(matchCandidate).getArgs();
+    getExpressionArgs() const noexcept {
+        return expression.getArgs();
     }
 
     std::reference_wrapper<VecStatement>
-    getStatementList() {
-        return std::get<1>(matchCandidate);
+    getStatementList() const noexcept {
+        return statementList;
     }
 };
 
 // tuple of a function pointer, its arguments, and whether the call is blocking or not
 struct InParallelFunc {
-    std::tuple<Func, RefList, IsBlocking> funcDescriptor;
+    Func funcPtr;
+    RefList refList;
+    IsBlocking blocking;
 
     Func
-    getFuncPtr() {
-        return std::get<0>(funcDescriptor);
+    getFuncPtr() const noexcept {
+        return funcPtr;
     }
 
     RefList
-    getArgs() {
-        return std::get<1>(funcDescriptor);
+    getArgs() const noexcept {
+        return refList;
     }
 
     bool
-    isBlocking() {
-        return std::get<2>(funcDescriptor) == true;
+    isBlocking() const noexcept {
+        return blocking.isBlocking;
     }
 };
 
 // tuple of a 2-arg function pointer, its arguments, and whether the call is blocking or not
 struct ParallelForEachFunc {
-    std::tuple<TwoArgFunc, RefList, IsBlocking> funcDescriptor;
+    TwoArgFunc funcPtr;
+    RefList refList;
+    IsBlocking blocking;
 
     TwoArgFunc
-    getFuncPtr() {
-        return std::get<0>(funcDescriptor);
+    getFuncPtr() const noexcept {
+        return funcPtr;
     }
 
     RefList
-    getArgs() {
-        return std::get<1>(funcDescriptor);
+    getArgs() const noexcept {
+        return refList;
     }
 
     bool
-    isBlocking() {
-        return std::get<2>(funcDescriptor) == true;
+    isBlocking() const noexcept {
+        return blocking.isBlocking;
     }
 };
 

@@ -26,7 +26,7 @@ void
 ControlStructures::parallelForEach(List& expressions, std::vector<ParallelForEachFunc>& body) { // TODO: Implement clock
     // Iterators to where each loop (per expression in expressions) stops so it can continue from there later
     std::vector<std::vector<ParallelForEachFunc>::iterator> iterators;
-    iterators.reserve(expressions.size());
+    iterators.resize(expressions.size());
     
     // Initialize the Iterators
     for (size_t i = 0; i < expressions.size(); i++) {
@@ -48,17 +48,15 @@ ControlStructures::parallelForEach(List& expressions, std::vector<ParallelForEac
             size_t statementIdx = itIdx;
             std::for_each(iterators[itIdx], body.end(), 
                 [&iterators, &itIdx, &body, &statementIdx, &expression] (ParallelForEachFunc& statement) {
-                    if (statement.isBlocking() == true) { // Check if call is blocking. Bool set by calling code
+                    if (statement.isBlocking()) {
                         // Yes => Check if there's a message from the user for us
 
-                        // TODO: Are user inputs the only blocking calls?
-
-
-
-                        // Current implementation (UNFINISHED):
+                        // Current implementation (just skips over the current instruction):
+                        statementIdx++;
+                        return;
 
                         // Partial future implementation:
-                        // if (queue.peak == expression) ...
+                        // if (queue.peak != expression) ...
                             // iterators[itIdx] = body.begin() + statementIdx;
                             // return;
                     }
@@ -88,7 +86,7 @@ ControlStructures::parallelForEach(List& expressions, std::vector<ParallelForEac
 void 
 ControlStructures::inParallel(std::vector<InParallelFunc>& body) { // TODO: Implement clock
     std::vector<InParallelFunc*> statementPointers;
-    statementPointers.reserve(body.size());
+    statementPointers.resize(body.size());
 
     // Initialize the statementPointers
     for (size_t i = 0; i < body.size(); i++) {
@@ -115,7 +113,7 @@ void
 ControlStructures::match(std::vector<MatchCandidate>& matches) {
     // Find the first true statement out of all passed in
     auto it = std::find_if(matches.begin(), matches.end(), [] (MatchCandidate& match) { 
-            return getFuncReturnType<bool>(match.getExpresionFuncPtr()(match.getExpressionArgs())); 
+            return getFuncReturnType<bool>(match.getExpressionFuncPtr()(match.getExpressionArgs())); 
     });                                 // (function pointer)           (funciton args)
 
     if (it != matches.end()) {
