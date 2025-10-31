@@ -13,7 +13,7 @@
 #include <unordered_map>
 #include <map>
 #include "whereami.h"
-// #include "GameSpecification.h"
+#include "GameSpecification.h"
 #include "Rule.h"
 
 extern "C" {
@@ -21,17 +21,18 @@ extern "C" {
 }
 
 class TreeInterpreter{
+    
 public:
+    
     void interactWithTree(ts::Node node);
     TreeInterpreter();
     GameSpecification createSpecification(std::string filename);
-    ValueTypeWrapper retrieveConstants(ts::Node node);
+
     ts::Tree parseGameSpec(std::string& path);
-    void setSpecificationProperties(ts::Node node);
+    void setSpecificationProperties(ts::Node root_node);
     std::string getGameSpecPath(std::string filename);
     std::string retrieveFileContent(std::string& path);
     void setVariables(GameSpecification& specs);
-    void setConstants(GameSpecification& specs);
     void InterpretRules(ts::Node node);
     Rule* createRules(ts::Node parent, std::vector<ts::Node> &children);
     std::vector<std::string_view> nodesToTypes(std::vector<ts::Node> &list);
@@ -40,19 +41,24 @@ public:
     int extractIntValue(ts::Node node, std::string& source);
     bool extractBoolValue(ts::Node node, std::string& source);
     std::pair<int, int> extractRangeTuple(ts::Node node, std::string& source);
-    
+
     IntegerConfig parseIntegerConfig(ts::Node node, std::string& source);
     BooleanConfig parseBooleanConfig(ts::Node node, std::string& source);
     StringConfig parseStringConfig(ts::Node node, std::string& source);
     ConfigVariant parseConfigItem(ts::Node itemNode, std::string& source);
     
+    ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
+    ValueTypeWrapper parseConstants(ts::Node root_node);
+
+   
 private:
-    //abstract syntax tree
+
     GameSpecification game_spec;
     std::string source_code;
     ts::Tree* ast;
     ts::Node* astRoot;
-        
+
+
     void parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source);
     void parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source);
     
