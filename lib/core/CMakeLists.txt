@@ -29,6 +29,7 @@ target_include_directories(core
 
 
 target_link_libraries(core PRIVATE adapters)
+target_link_libraries(core PRIVATE spdlog::spdlog fmt::fmt)
 
 set_target_properties(core PROPERTIES
     LINKER_LANGUAGE CXX

@@ -62,9 +62,9 @@ public:
     */
     Timer(
         Duration duration,
-        TimerMode mode,
+        std::deque<Statement> statementList,
         std::optional<bool>& namedVar,
-        std::deque<Statement> statementList
+        std::optional<TimerMode> mode = std::nullopt
     );
 
     // Start timer
@@ -82,7 +82,7 @@ public:
 private:
     std::deque<Statement> statementList;
     std::optional<bool>& namedVar;
-    TimerMode mode;
+    std::optional<TimerMode> mode;
     Clock::time_point startTime;
     Duration duration;
     bool running;
