@@ -7,6 +7,9 @@
 #include <bits/stdc++.h>
 #include <cassert>
 
+using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
+using TypeHandlerMap = std::unordered_map<std::string_view, TypeHandler>;
+
 /*Methods used for my own debugging of the AST/Methods
  related to getting values from AST
 -------------------------------------------------------*/
@@ -205,8 +208,8 @@ ValueTypeWrapper handleTypeOther(std::string_view parent_type, std::vector<Value
 }
 
 
-using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
-using TypeHandlerMap = std::unordered_map<std::string_view, TypeHandler>;
+// using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
+// using TypeHandlerMap = std::unordered_map<std::string_view, TypeHandler>;
 static const TypeHandlerMap handlerMap{
     {"identifier", handleTypeIdentifier},
     {"string_text", handleTypeString},
@@ -619,12 +622,12 @@ GameSpecification TreeInterpreter::createSpecification(std::string filename)
     ts::Tree tree = parseGameSpec(newpath);
     ts::Node node = tree.getRootNode();
     auto treestring = node.getSExpr();
-    setSpecificationProperties(node);
+    setRockPaperScissorsSpecificationProperties(node);
     return game_spec;
 }
 
 
-void TreeInterpreter::setSpecificationProperties(ts::Node root_node)
+void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_node)
 {
     game_spec.name = "Rock_Paper_Scissors";
     game_spec.num_rounds = std::pair(0, 5);

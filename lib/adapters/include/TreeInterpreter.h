@@ -29,7 +29,7 @@ public:
     GameSpecification createSpecification(std::string filename);
 
     ts::Tree parseGameSpec(std::string& path);
-    void setSpecificationProperties(ts::Node root_node);
+    void setRockPaperScissorsSpecificationProperties(ts::Node root_node);
     std::string getGameSpecPath(std::string filename);
     std::string retrieveFileContent(std::string& path);
     void setVariables(GameSpecification& specs);
@@ -50,6 +50,7 @@ public:
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
 
+    
    
 private:
 
