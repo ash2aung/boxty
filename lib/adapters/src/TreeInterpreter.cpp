@@ -208,8 +208,7 @@ ValueTypeWrapper handleTypeOther(std::string_view parent_type, std::vector<Value
 }
 
 
-// using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
-// using TypeHandlerMap = std::unordered_map<std::string_view, TypeHandler>;
+
 static const TypeHandlerMap handlerMap{
     {"identifier", handleTypeIdentifier},
     {"string_text", handleTypeString},
