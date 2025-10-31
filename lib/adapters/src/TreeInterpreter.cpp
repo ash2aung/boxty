@@ -439,8 +439,6 @@ StringConfig TreeInterpreter::parseStringConfig(ts::Node node, std::string& sour
 }
 
 
-// TODO: implement config types
-
 EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
     EnumConfig config;
     int childCount = node.getNumNamedChildren();
@@ -557,7 +555,6 @@ ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& s
     }
 }
 
-// TODO: implement integration with GameSpecification
 void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source) {
     if (setupNode.isNull() || std::string(setupNode.getType()) != "value_map") {
         return;
@@ -573,10 +570,29 @@ void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setup
         }
     }
 }
-// void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source) {}
 
-/*
--------------------------------------------------------*/
+void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source) {
+    if (configNode.isNull() || std::string(configNode.getType()) != "value_map") {
+        return;
+    }
+    ts::Node nameNode = findChildByFieldName(configNode, "name");
+    if (!nameNode.isNull()) {
+        specs.name = extractStringValue(nameNode, source);
+    }
+    ts::Node playerRangeNode = findChildByFieldName(configNode, "player range");
+    if (!playerRangeNode.isNull()) {
+        specs.player_range = extractRangeTuple(playerRangeNode, source);
+    }
+    ts::Node audienceNode = findChildByFieldName(configNode, "audience");
+    if (!audienceNode.isNull()) {
+        specs.audience = extractBoolValue(audienceNode, source);
+    }
+    ts::Node setupNode = findChildByFieldName(configNode, "setup");
+    if (!setupNode.isNull()) {
+        parseSetupSection(specs, setupNode, source);
+    }
+}
+
 
 std::string TreeInterpreter::getGameSpecPath(std::string filename){
     char *path = NULL;
