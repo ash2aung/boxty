@@ -350,19 +350,36 @@ std::unordered_map<std::string, std::string> TreeInterpreter::extractChoicesMap(
     return choices;
 }
 
-ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName, std::string& source) {
+ts::Node TreeInterpreter::findChildByNodeType(ts::Node parent, const std::string& nodeType) {
     if (parent.isNull()) {
         return ts::Node(TSNode{});
     }
+    
     int childCount = parent.getNumNamedChildren();
     for (int i = 0; i < childCount; i++) {
         ts::Node child = parent.getNamedChild(i);
-        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 1) {
+        
+        if (std::string(child.getType()) == nodeType) {
+            return child;
+        }
+    }
+    return ts::Node(TSNode{});
+}
+
+ts::Node TreeInterpreter::findMapValueByKey(ts::Node parent, const std::string& keyName, std::string& source) {
+    if (parent.isNull()) {
+        return ts::Node(TSNode{});
+    }
+
+    int childCount = parent.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = parent.getNamedChild(i); 
+
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
             ts::Node keyNode = child.getNamedChild(0);
-            if (extractStringValue(keyNode, source) == fieldName) {
-                if (child.getNumNamedChildren() >= 2) {
-                    return child.getNamedChild(1);
-                }
+
+            if (extractStringValue(keyNode, source) == keyName) {
+                return child.getNamedChild(1);
             }
         }
     }
@@ -586,24 +603,23 @@ void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node conf
     if (configNode.isNull() || std::string(configNode.getType()) != "value_map") {
         return;
     }
-    ts::Node nameNode = findChildByFieldName(configNode, "name", source_code);
+    ts::Node nameNode = findMapValueByKey(configNode, "name", source_code);
     if (!nameNode.isNull()) {
         specs.name = extractStringValue(nameNode, source);
     }
-    ts::Node playerRangeNode = findChildByFieldName(configNode, "player range", source_code);
+    ts::Node playerRangeNode = findMapValueByKey(configNode, "player range", source_code);
     if (!playerRangeNode.isNull()) {
         specs.player_range = extractRangeTuple(playerRangeNode, source);
     }
-    ts::Node audienceNode = findChildByFieldName(configNode, "audience", source_code);
+    ts::Node audienceNode = findMapValueByKey(configNode, "audience", source_code);
     if (!audienceNode.isNull()) {
         specs.audience = extractBoolValue(audienceNode, source);
     }
-    ts::Node setupNode = findChildByFieldName(configNode, "setup", source_code);
+    ts::Node setupNode = findMapValueByKey(configNode, "setup", source_code);
     if (!setupNode.isNull()) {
         parseSetupSection(specs, setupNode, source);
     }
 }
-
 
 std::string TreeInterpreter::getGameSpecPath(std::string filename){
     int length, dirname_length;
