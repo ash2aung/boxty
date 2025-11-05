@@ -23,7 +23,7 @@ TEST_F(TimerTest, AtMostCompletesEarly) {
         [&] { counter++; }
     };
 
-    Timer timer(500ms, TimerMode::AtMost, namedVar, statementList);
+    Timer timer(500ms, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     // Queue should be empty after these calls
@@ -46,7 +46,7 @@ TEST_F(TimerTest, AtMostStopsOnTimeout) {
         [&] { counter++; }
     };
 
-    Timer timer(100ms, TimerMode::AtMost, namedVar, statementList);
+    Timer timer(100ms, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     // Run long enough to expire
@@ -67,7 +67,7 @@ TEST_F(TimerTest, ExactlyWaitsUntilDurationEnds) {
         [&] { counter++; }
     };
 
-    Timer timer(100ms, TimerMode::Exactly, namedVar, statementList);
+    Timer timer(100ms, statementList, namedVar, TimerMode::Exactly);
     timer.start();
 
     timer.update();
@@ -93,7 +93,7 @@ TEST_F(TimerTest, NamedVarUpdatesCorrectly) {
         [&] { count++; }
     };
 
-    Timer timer(100ms, TimerMode::AtMost, namedVar, statementList);
+    Timer timer(100ms, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     // Should be false when timer starts and true when it expires
@@ -113,7 +113,7 @@ TEST_F(TimerTest, UpdateDoesNothingWhenStopped) {
         [&] { calls++; }
     };
 
-    Timer timer(100ms, TimerMode::AtMost, namedVar, statementList);
+    Timer timer(100ms, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     timer.update();

@@ -2,7 +2,7 @@
 
 #include "Server.h"
 #include "GameSession.h"
-#include "NetworkSessionAdapter.h"
+//#include "IOManager.h" // will include when implementing IOManager
 #include <unordered_set>
 #include <unordered_map>
 #include <string>
@@ -13,7 +13,7 @@
 #include <cstdlib>
 #include "User.h"
 
-
+//class IOManager; // forward declaration
 
 
 namespace networking { struct Message; }
@@ -74,9 +74,13 @@ public:
     void parseSocialGamingFile(std::string filename);
 
     // network session adapter for each session that takes the room id code
-    std::shared_ptr<NetworkSessionAdapter> getAdapterForSession(const std::string& room_id); 
+    //std::shared_ptr<NetworkSessionAdapter> getAdapterForSession(const std::string& room_id);
     void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
 
+    // Commands
+	// Work in Progress - implemented in Sprint 4
+	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
 
 private:
     // Generates a unique 6-character invite code (A–Z, 0–9)
@@ -90,6 +94,6 @@ private:
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
     // store one adapter per game session, using the session code as the key.
-    std::unordered_map<std::string, std::shared_ptr<NetworkSessionAdapter>> sessionAdapters_;
+    //std::unordered_map<std::string, std::shared_ptr<NetworkSessionAdapter>> sessionAdapters_;
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
 };

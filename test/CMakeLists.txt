@@ -3,6 +3,7 @@ enable_testing()
 add_executable(AllTests
     TestTreeInterpreter.cpp
     ListOpsTest.cpp
+    ListAttributesTest.cpp
     TestUser.cpp
     GameSessionStateTest.cpp
     TimerTest.cpp
@@ -20,7 +21,7 @@ add_executable(AllTests
     TestLobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
-
+    ControlStructuresTest.cpp
 )
 
 
@@ -30,6 +31,8 @@ target_link_libraries(AllTests PRIVATE
     GTest::gtest_main
     core
     adapters
+    spdlog::spdlog 
+    fmt::fmt
 )
 
 

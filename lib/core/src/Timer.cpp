@@ -1,15 +1,16 @@
 #include "Timer.h"
 #include <iostream>
+#include <spdlog/spdlog.h>
 
 Timer::Timer(
     Duration duration,
-    TimerMode mode,
+    std::deque<Statement> statementList,
     std::optional<bool>& namedVar,
-    std::deque<Statement> statementList
+    std::optional<TimerMode> mode
 )
     : statementList(std::move(statementList)),
       namedVar(namedVar),
-      mode(mode),
+      mode(mode.value_or(TimerMode::AtMost)),
       startTime(),
       duration(duration),
       running(false),
@@ -17,9 +18,16 @@ Timer::Timer(
 {
     if (duration.count() <= 0)
         throw std::invalid_argument("Timer duration must be positive");
-
-    if (!TimerModeHelper::isValid(mode)){
-            throw std::invalid_argument("Unsupported timer mode");
+    if (mode.has_value()) {
+        if (!TimerModeHelper::isValid(*mode)) {
+            spdlog::warn("Invalid TimerMode value provided.");
+            this->mode = TimerMode::AtMost; // fallback
+        } else {
+            this->mode = *mode;
+        }
+    } else {
+        // Default to AtMost if mode wasn't provided
+        this->mode = TimerMode::AtMost;
     }
 }
 
@@ -37,7 +45,7 @@ bool Timer::start() {
     }
 
     std::cout << "[Timer] Started for " << duration
-              << " in " << TimerModeHelper::toString(mode) << " mode\n";
+              << " in " << TimerModeHelper::toString(mode.value()) << " mode\n";
 
     return true;
 }
@@ -49,7 +57,7 @@ void Timer::update() {
     auto now = Clock::now();
     auto elapsed = std::chrono::duration_cast<Duration>(now - startTime);
 
-    switch (mode) {
+    switch (mode.value()) {
         case TimerMode::AtMost: {
             if (elapsed >= duration) {
                 running = false;
