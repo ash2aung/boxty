@@ -12,6 +12,7 @@
 #include <functional>
 #include <cstdlib>
 #include "User.h"
+#include "GameSpecification.h"
 
 //class IOManager; // forward declaration
 
@@ -33,22 +34,32 @@ class GameEngineManager {
 public:
 // Not working atm
 // Placeholder
-    struct PendingCreation { // Temporary state for the room creation process
-        enum class Step { ChooseType, ChooseMaxPlayers, ChooseRounds };
+    struct PendingCreation {
+        enum class Step {
+            ChooseType,
+            ChooseMaxPlayers,
+            ChooseRounds,
+        };
+
         Step step = Step::ChooseType;
-        std::string gameType; // Placeholder, Currently only "1" or "2"
-        int maxPlayers = 0; // Placeholder (no validation yet)
-        int rounds = 0; // Placeholder (no validation yet)
+
+        std::vector<std::string> catalog;
+
+        std::string gameType;
+        GameSpecification spec;
+        int maxPlayers = 0;
+        int rounds = 0;
     };
 
     // Callbacks: bound by the Lobby, used for sending messages, broadcasting, or querying usernames
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
     std::function<void(const std::string&)> broadcastToLobby;
     std::function<std::optional<std::string>(networking::Connection)> getUserName;
-
-    void beginCreateFlow(networking::Connection c); // Begins the interactive "create session" process
-    void continueCreateFlow(networking::Connection c, const std::string& input); // Continues the "create session" interactive flow
-    void joinSession(networking::Connection c, const std::string& code); // Makes connection(user) join the session with the specified `code/ID`
+    void handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt);
+    void handleJoinFlow(networking::Connection c, const std::string& text);
+    //void beginCreateFlow(networking::Connection c); // Begins the interactive "create session" process
+    //void continueCreateFlow(networking::Connection c, const std::string& input); // Continues the "create session" interactive flow
+    void joinSession(networking::Connection c, const std::string& code, const std::optional<std::string>& roleInput = std::nullopt); // Makes connection(user) join the session with the specified `code/ID`
     void leaveSession(networking::Connection c); // Makes connection(user) leave the current session
     void closeSessionIfOwner(networking::Connection c); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
 
@@ -64,6 +75,7 @@ public:
     std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions 
 
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
+    bool isJoining(networking::Connection c) const;
     void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
 
     // Lobby mute control: determines whether a connection(user) in a session receives lobby broadcasts (/mute on|off)
@@ -96,4 +108,5 @@ private:
     // store one adapter per game session, using the session code as the key.
     //std::unordered_map<std::string, std::shared_ptr<NetworkSessionAdapter>> sessionAdapters_;
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
+    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinAwaitingRole_;
 };

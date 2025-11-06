@@ -1,50 +1,226 @@
 #include "GameEngine.h"
+#include <algorithm>
+#include <charconv>
+#include <sstream>
 
-GameEngine::GameEngine(std::vector<Rule> rules)
-    : rules_(std::move(rules)) {}
+// At the moment, the GameEngine code is only for testing and contains some hard-coded logic. 
+// It will be updated once the parser and rule are implemented.
 
-std::unique_ptr<HumanInput> GameEngine::createInputFromRule(const Rule& rule) {
-        InputData data{
-        rule.playerId,
-        rule.prompt,
-        rule.target,
-        rule.timeout
-    };
+bool GameEngine::tryGetString(const ValueTypeWrapper& v, std::string& out) {
+    try { out = static_cast<std::string>(const_cast<ValueTypeWrapper&>(v)); return true; }
+    catch (...) { return false; }
+}
 
-    switch (rule.type) {
-        case Rule::Type::InputChoice:
-            return std::make_unique<InputChoice>(data, rule.choices);
-        case Rule::Type::InputVote:
-            return std::make_unique<InputVote>(data, rule.choices);
-        case Rule::Type::InputRange:
-            return std::make_unique<InputRange>(data, rule.min, rule.max);
-        case Rule::Type::InputText:
-            return std::make_unique<InputText>(data);
-        default:
-            return nullptr;
+bool GameEngine::tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out) {
+    try { out = const_cast<ValueTypeWrapper&>(v)[i]; return true; }
+    catch (...) { return false; }
+}
+
+bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out) {
+    try { out = const_cast<ValueTypeWrapper&>(v)[key]; return true; }
+    catch (...) { return false; }
+}
+
+GameEngine::GameEngine(const GameSpecification& spec, int maxRounds) {
+    buildFromSpec(spec, maxRounds);
+}
+
+void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
+    maxRounds_ = maxRounds;
+
+    bool gotPrompt = false;
+    if (!gotPrompt) {
+        ValueTypeWrapper t;
+        if (tryField(spec.constants, "setup", t)) {
+            ValueTypeWrapper rounds;
+            if (tryField(t, "rounds", rounds)) {
+                ValueTypeWrapper p;
+                std::string s;
+                if (tryField(rounds, "prompt", p) && tryGetString(p, s)) {
+                    roundsPrompt_ = s; gotPrompt = true;
+                }
+            }
+        }
+    }
+    if (!gotPrompt) {
+        ValueTypeWrapper t;
+        std::string s;
+        if (tryField(spec.constants, "prompts", t) && tryField(t, "rounds", t) && tryGetString(t, s)) {
+            roundsPrompt_ = s; gotPrompt = true;
+        }
+    }
+    if (!gotPrompt) {
+        roundsPrompt_ = "Choose your option";
+    }
+
+    loadOptionsFromConstants(spec.constants);
+    if (options_.empty()) {
+        options_.push_back("Option");
+        hasBeats_ = false;
     }
 }
 
-void GameEngine::processRules() {
-    for (const auto& rule : rules_) {
-        auto input = createInputFromRule(rule);
-        if (!input) continue; // skip non-input rules
+void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
+    ValueTypeWrapper arr;
+    if (!tryField(constants, "weapons", arr)) {
+        hasBeats_ = false;
+        return;
+    }
 
-        // In the real system, this would go to GameEngineManager
-        std::string msg = input->requestInput();
-        std::cout << msg << "\n\n";
+    for (size_t i = 0;; ++i) {
+        ValueTypeWrapper item;
+        if (!tryIndex(arr, i, item)) break;
 
-        //maybe ask GameEngineManager or lobby for response 
-        bool accepted = input->receiveResponse("example-response");
-        if (accepted){
-            auto resp = input->getResponse();
-            if (resp && !resp->empty()){
-                std::cout << "Player responded: " << *resp << "\n";
-            }else{
-                std::cout << "Player did not respond.\n";
-            }
-        } else{
-            std::cout << "Invalid response from player.\n";
+        ValueTypeWrapper nameV, beatsV;
+        std::string nameStr;
+        if (!tryField(item, "name", nameV) || !tryGetString(nameV, nameStr)) continue;
+
+        options_.push_back(nameStr);
+
+        std::string beatsStr;
+        if (tryField(item, "beats", beatsV) && tryGetString(beatsV, beatsStr)) {
+            beats_[nameStr] = beatsStr;
         }
     }
+
+    hasBeats_ = !beats_.empty();
+}
+
+void GameEngine::start(GameOutput& out) {
+    currentRound_ = 0;
+    out.lines.push_back("Game started. Use /<option> to make chose");
+    emitRoundPrompt(out);
+}
+
+bool GameEngine::isGameOver() const {
+    return currentRound_ >= maxRounds_;
+}
+
+void GameEngine::addPlayer(const std::string& name, GameOutput& out) {
+    players_.try_emplace(name, Player{});
+}
+
+void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
+    players_.erase(name);
+}
+
+void GameEngine::applyMove(const std::string& name, const std::string& move, GameOutput& out) {
+    auto it = players_.find(name);
+    if (it == players_.end()) {
+        return;
+    }
+
+    if (!options_.empty()) {
+        auto ok = std::find(options_.begin(), options_.end(), move) != options_.end();
+        if (!ok) {
+            std::ostringstream oss;
+            oss << "[MOVE] Invalid option. Use one of: ";
+            for (size_t i=0;i<options_.size();++i) { if (i) oss<<", "; oss<<options_[i]; }
+            out.lines.push_back(oss.str());
+            return;
+        }
+    }
+
+    it->second.choice = move;
+    out.lines.push_back("[MOVE] " + name + " = " + move);
+
+    bool allChosen = !players_.empty();
+    for (auto& kv : players_) {
+        if (!kv.second.choice.has_value()) { allChosen = false; break; }
+    }
+    if (allChosen) {
+        tallyRound(out);
+        clearChoices();
+        ++currentRound_;
+        if (isGameOver()) {
+            out.lines.push_back("--- GAME OVER ---");
+            out.lines.push_back(toString());
+        } else {
+            emitRoundPrompt(out);
+        }
+    }
+}
+
+void GameEngine::timer(GameOutput&) {
+}
+
+void GameEngine::emitRoundPrompt(GameOutput& out) {
+    winners_.clear();
+    {
+        std::ostringstream oss;
+        oss << "Round " << (currentRound_ + 1) << ". Choose your weapon!";
+        out.lines.push_back(oss.str());
+    }
+
+    for (auto& [name, p] : players_) {
+        std::ostringstream oss;
+        oss << name << ", choose your weapon! [choices: ";
+        for (size_t i = 0; i < options_.size(); ++i) { if (i) oss << ", "; oss << options_[i]; }
+        oss << "]";
+        out.lines.push_back(oss.str());
+    }
+}
+
+
+void GameEngine::tallyRound(GameOutput& out) {
+    out.lines.push_back("--- Round " + std::to_string(currentRound_ + 1) + " ---");
+
+    std::unordered_map<std::string, std::vector<std::string>> whoChose;
+    for (auto& [name, p] : players_) {
+        if (p.choice) whoChose[*p.choice].push_back(name);
+    }
+
+    if (whoChose.size() != 2 || beats_.empty()) {
+        out.lines.push_back("Tie game!");
+        return;
+    }
+
+    auto it = whoChose.begin();
+    const std::string a = it->first; const auto playersA = it->second; ++it;
+    const std::string b = it->first; const auto playersB = it->second;
+
+    std::vector<std::string> winners;
+    auto beat = [&](const std::string& x, const std::string& y) {
+        auto it = beats_.find(x);
+        return it != beats_.end() && it->second == y;
+    };
+
+    if (beat(a, b)) winners = playersA;
+    else if (beat(b, a)) winners = playersB;
+
+    if (winners.empty()) {
+        out.lines.push_back("Tie game!");
+        return;
+    }
+
+    std::ostringstream oss;
+    oss << "Winners: ";
+    for (size_t i = 0; i < winners.size(); ++i) {
+        if (i) oss << ", ";
+        oss << winners[i];
+        players_[winners[i]].wins += 1;
+    }
+    out.lines.push_back(oss.str());
+}
+
+
+
+void GameEngine::clearChoices() {
+    for (auto& kv : players_) kv.second.choice.reset();
+}
+
+std::string GameEngine::toString() const {
+    std::vector<std::pair<std::string,int>> table;
+    table.reserve(players_.size());
+    for (auto& kv : players_) table.push_back({kv.first, kv.second.wins});
+    std::sort(table.begin(), table.end(),
+              [](auto& a, auto& b){ return a.second > b.second || (a.second==b.second && a.first<b.first); });
+
+    std::ostringstream oss;
+    oss << "Scores [wins]: ";
+    for (size_t i = 0; i < table.size(); ++i) {
+        if (i) oss << " | ";
+        oss << table[i].first << "=" << table[i].second;
+    }
+    return oss.str();
 }

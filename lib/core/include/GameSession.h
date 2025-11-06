@@ -40,7 +40,7 @@ public:
 
     // Creates a session with the specified `code` and `owner`;
     // at the same time, automatically adds the `owner` to the player set (players_) to ensure the owner is inside the room (Owner are also player).
-    GameSession(std::string code, Connection owner, RoomVisibility visibility = RoomVisibility::PUBLIC);
+    GameSession(std::string code, Connection owner, int maxPlayers, int maxRounds, RoomVisibility visibility = RoomVisibility::PUBLIC);
 
     const std::string& code() const { return code_; } // Retrieves the session's invite code / ID (Currently are same).
     Connection owner() const { return owner_; } // Retrieves the session owner's connection.
@@ -70,6 +70,9 @@ public:
     void setVisibility(RoomVisibility v);
     RoomVisibility visibility() const;
 
+    int maxPlayers() const { return maxPlayers_; }
+    int maxRounds() const { return maxRounds_; }
+
 private:
     std::string code_; // The session's invite code / ID (Currently are same)
     Connection owner_{}; // The connection of the session owner.
@@ -77,4 +80,6 @@ private:
     std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
     game::GameState gameState_;
     RoomVisibility visibility_ = RoomVisibility::PUBLIC;
+    int maxPlayers_ = 0;
+    int maxRounds_ = 0;
 };

@@ -1,38 +1,52 @@
 #pragma once
-#include "GameEngine.h"
-#include "HumanInput.h"
-#include "InputChoice.h"
-#include "InputText.h"
-#include "InputRange.h"
-#include "InputVote.h"
-#include "MockRuleType.h"
-#include <iostream>
-#include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
+#include <unordered_set>
+#include <optional>
+#include <memory>
+#include <utility>
+#include "TreeInterpreter.h"
 
-// The GameEngine class is responsible for interpreting a list of rules
-// (parsed from a .game file) and executing their logic. For this iteration,
-// we only focus on rules that request player input (e.g., input choice/text/range/vote).
-// Each rule is translated into the correct HumanInput-derived object,
-// which builds the message (prompt) and handles player responses.
-//
-// Later, GameEngine will integrate with GameEngineManager to send and
-// receive messages over the network.
+struct GameOutput {
+    std::vector<std::string> lines; // Send to session
+};
+
 class GameEngine {
 public:
-    explicit GameEngine(std::vector<Rule> rules);
+    explicit GameEngine(const GameSpecification& spec, int maxRounds);
 
-    // Main function that runs through rules and handles inputs
-    // - For each rule that is a human input type, creates the correct input object.
-   //Prints or sends the message (for now, console output).
-    void processRules();
-    // make this temporarily public so tests can call it
-    std::unique_ptr<HumanInput> createInputFromRule(const Rule& rule);
+    void start(GameOutput& out);
+    bool isGameOver() const;
+
+    void addPlayer(const std::string& name, GameOutput& out);
+    void removePlayer(const std::string& name, GameOutput& out);
+    void applyMove(const std::string& name, const std::string& move, GameOutput& out);
+    void timer(GameOutput& out);
+
+    std::string toString() const;
 
 private:
-    std::vector<Rule> rules_; // // List of rules (e.g., parsed from .game file)
+    struct Player { int wins = 0; std::optional<std::string> choice; };
 
-    // // Helper: builds appropriate input object based on rule type
-    // std::unique_ptr<HumanInput> createInputFromRule(const Rule& rule);
+    int maxRounds_ = 1;
+    std::string roundsPrompt_;
+    std::vector<std::string> options_;
+    std::unordered_map<std::string, std::string> beats_;
+    bool hasBeats_ = false;
+
+    int currentRound_ = 0;
+    std::unordered_map<std::string, Player> players_;
+    std::vector<std::string> winners_;
+
+private:
+    void buildFromSpec(const GameSpecification& spec, int maxRounds);
+    void emitRoundPrompt(GameOutput& out);
+    void tallyRound(GameOutput& out);
+    void clearChoices();
+    void loadOptionsFromConstants(const ValueTypeWrapper& constants);
+
+    static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
+    static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
+    static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
 };
