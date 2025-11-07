@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
-#include <bits/stdc++.h>
+// #include <bits/stdc++.h>
 #include <cassert>
 
 using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
@@ -568,51 +568,47 @@ std::vector<std::string_view> TreeInterpreter::nodesToTypes(std::vector<ts::Node
     auto return_list = corresponding_types | std::ranges::to<std::vector<std::string_view>>();
     return return_list;
 }
+std::vector<ts::Node> getChildrenNodes(ts::Node parent){
+    std::vector<ts::Node> children_nodes;
+    children_nodes.reserve(parent.getNumNamedChildren());
 
-// Rule* TreeInterpreter::createRules(ts::Node parent, std::vector<ts::Node> &children)
-// {
-//     std::vector<std::string_view> corresponding_types = TreeInterpreter::nodesToTypes(children);
+    for(int i = 0; i < parent.getNumNamedChildren(); i++){
+        children_nodes.emplace_back(parent.getNamedChild(i));
+    }
+    return children_nodes;
+}   
 
-//     std::vector<std::string_view> loop = {"identifier", "expression", "body"};
-//     std::string_view parent_type = parent.getType();
 
-//     bool is_loop = equal(loop.begin(), loop.end(), corresponding_types.begin());
-//     std::string key = lexicalLeafRetrieval(children[1], source_code);
-//     const std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list = game_spec.constants[key];
+RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes){
+    std::string_view parent_type = parent_node.getType();
+    if(parent_type == "for"){
+        assert(children_nodes.size() == 3);
+        ListName list_name = lexicalLeafRetrieval(children_nodes[1], source_code);
+        ControlVarName var_name = lexicalLeafRetrieval(children_nodes[0], source_code);
+        ForEach structure{list_name, var_name};
+        return structure;
+    }else{
+        RuleStructure rs = std::monostate();
+        return rs;
+    }
+}
 
-//     if (parent_type == "for" && is_loop)
-//     {
-//         Rule* forEachLoop = new Rule();
-//         forEachLoop->action  = [&list](boost::recursive_wrapper<ValueTypeWrapper> vtr, Rule* rule)->Rule*
-//         {   
-//             for(auto item : list){
-//                 if(rule != nullptr)
-//                     rule->action(item, nullptr);
-//             }
-//         };
-//         return forEachLoop;
-//     }
-//     return nullptr;
-// }
 
-// void TreeInterpreter::InterpretRules(ts::Node node)
-// {
-    //TODO -> NOT IMPLEMENTED YET
-    // if (node.getNumNamedChildren() == 0)
-    // {
-
-    //     // std::string s = lexicalLeafRetrieval(node, source);
-    // }
-    // int num_of_children = node.getNumNamedChildren();
-    // std::vector<ts::Node> list;
-    // for (int i = 0; i < num_of_children; i++)
-    // {
-    //     ts::Node curr_node = node.getNamedChild(i);
-    //     list.push_back(curr_node);
-    // }
-    // ValueTypeWrapper parent = handleAstTypes(node.getType(), list);
-    // return parent;
-// }
+RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule){
+    if(node.getType() == "rule"){
+        std::cout<< "rule" << std::endl;
+        return InterpretRules(node.getNamedChild(0), true);
+    }
+    else if(isRule){
+        std::vector<ts::Node> children_nodes = getChildrenNodes(node);
+       RuleStructure rs = handleRuleTypes(node, children_nodes);
+       return rs;
+    }
+    else{
+        RuleStructure rs = std::monostate();
+        return rs;
+    }
+}
 
 
 GameSpecification TreeInterpreter::createSpecification(std::string filename)

@@ -15,6 +15,7 @@
 #include "whereami.h"
 #include "GameSpecification.h"
 #include "Rule.h"
+#include "RuleVisitor.h"
 
 extern "C" {
     const TSLanguage* tree_sitter_socialgaming();
@@ -50,6 +51,8 @@ public:
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
 
+    RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    RuleStructure InterpretRules(ts::Node node, bool isRule);
     
    
 private:

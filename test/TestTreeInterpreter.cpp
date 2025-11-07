@@ -79,9 +79,9 @@ TEST_F(TreeInterpreterTests, parsingOfConstants)
     std::vector<std::string> validationListBeats = {"Scissors", "Rock", "Paper"};
     for (int i = 0; i < 3; i++)
     {
-        std::string name = constants["weapons"][i]["name"];
+        std::string name = (constants["weapons"][i]["name"]);
         EXPECT_EQ(name, validationListName[i]);
-        std::string beats = constants["weapons"][i]["beats"];
+        std::string beats = (constants["weapons"][i]["beats"]);
         EXPECT_EQ(beats, validationListBeats[i]);
     }
 }

@@ -27,6 +27,8 @@ add_executable(AllTests
 
 
 
+
+
 target_link_libraries(AllTests PRIVATE 
     GTest::gtest_main
     core
@@ -34,6 +36,7 @@ target_link_libraries(AllTests PRIVATE
     spdlog::spdlog 
     fmt::fmt
 )
+
 
 
 target_include_directories(AllTests

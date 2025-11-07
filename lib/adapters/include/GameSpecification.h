@@ -17,6 +17,7 @@ struct Value;
 struct ValueTypeWrapper;
 
 using ValueType = boost::variant2::variant<
+    std::monostate,
     int,
     double,
     bool,
