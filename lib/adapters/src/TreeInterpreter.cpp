@@ -572,11 +572,17 @@ std::vector<ts::Node> getChildrenNodes(ts::Node parent){
     std::vector<ts::Node> children_nodes;
     children_nodes.reserve(parent.getNumNamedChildren());
 
-    for(int i = 0; i < parent.getNumNamedChildren(); i++){
+    for(size_t i = 0; i < parent.getNumNamedChildren(); i++){
         children_nodes.emplace_back(parent.getNamedChild(i));
     }
     return children_nodes;
 }   
+
+void TreeInterpreter::handleExpressions(ts::Node expr_node){
+    /*TODO STILL*/
+    // std::vector<ts::Node> children = getChildrenNodes(expr_node);
+    // std::vector<std::string_view> corresponding_types = nodesToTypes(children);
+}
 
 
 RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes){
@@ -587,7 +593,8 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
         ControlVarName var_name = lexicalLeafRetrieval(children_nodes[0], source_code);
         ForEach structure{list_name, var_name};
         return structure;
-    }else{
+    }
+    else{  
         RuleStructure rs = std::monostate();
         return rs;
     }

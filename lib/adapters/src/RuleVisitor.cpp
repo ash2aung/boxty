@@ -2,19 +2,39 @@
 #include "GameSpecification.h"
 #include <iostream>
 
+
+
 struct MockControlStructures{
     MockControlStructures(MockGameState& state) : context(state){};
 
-    void ForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list, ControlVarName key){
-        auto map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    /*Making the forEach loop take a list of statements
+    as a paramater + executing those statements is a TODO, 
+    the print stays in it's stead */
+    void ForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list, ControlVarName key){
+        auto& map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
         for(auto& item : list){
             map[key] = item;
-            std::string name = boost::variant2::get<std::string>(map[key].get()["name"].value);
-            std::cout<< name << std::endl;
+            printWeapons(key);
         }
     }
 
+    //only for testing purposes, print doesn't exist in the specification rules
+    void printWeapons(Variable key){
+        auto& map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+        ValueTypeWrapper& v = map[key].get();
+        std::string name = v["name"];
+        std::cout<< name << std::endl;
+    }
+
     MockGameState& context;
+};
+
+struct MockListOperations{
+    void Discard(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list, Integer int_expr){
+        for(int i = 0; i < int_expr; i++){
+            list.pop_back();
+        }
+    }
 };
 
 
@@ -34,3 +54,9 @@ void RuleExecuter::operator()(const ForEach& forEach){
     mock.ForEach(list, var_name);
 }
 
+void execute_statement(RuleStructure& structure, RuleExecuter& exec){
+    auto perform_visit = [&](auto& arg){
+        exec(arg);
+    };
+    std::visit(perform_visit, structure);
+}

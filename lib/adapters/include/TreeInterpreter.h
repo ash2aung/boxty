@@ -27,6 +27,7 @@ public:
     
     void interactWithTree(ts::Node node);
     TreeInterpreter();
+    
     GameSpecification createSpecification(std::string filename);
 
     ts::Tree parseGameSpec(std::string& path);
@@ -53,7 +54,7 @@ public:
 
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
-    
+    void handleExpressions(ts::Node expr_node);
    
 private:
 
