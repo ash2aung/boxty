@@ -350,13 +350,43 @@ std::unordered_map<std::string, std::string> TreeInterpreter::extractChoicesMap(
     return choices;
 }
 
-// ts::Node TreeInterpreter::findChildByFieldName(ts::Node parent, const std::string& fieldName) {
-//     // TODO: needs source parameter
-//     return ts::Node();
-// }
+ts::Node TreeInterpreter::findChildByNodeType(ts::Node parent, const std::string& nodeType) {
+    if (parent.isNull()) {
+        return ts::Node(TSNode{});
+    }
+    
+    int childCount = parent.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = parent.getNamedChild(i);
+        
+        if (std::string(child.getType()) == nodeType) {
+            return child;
+        }
+    }
+    return ts::Node(TSNode{});
+}
+
+ts::Node TreeInterpreter::findMapValueByKey(ts::Node parent, const std::string& keyName, std::string& source) {
+    if (parent.isNull()) {
+        return ts::Node(TSNode{});
+    }
+
+    int childCount = parent.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = parent.getNamedChild(i); 
+
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+
+            if (extractStringValue(keyNode, source) == keyName) {
+                return child.getNamedChild(1);
+            }
+        }
+    }
+    return ts::Node(TSNode{});
+}
 
 // type specific parsers
-
 IntegerConfig TreeInterpreter::parseIntegerConfig(ts::Node node, std::string& source) {
     IntegerConfig config;
     
@@ -437,31 +467,83 @@ StringConfig TreeInterpreter::parseStringConfig(ts::Node node, std::string& sour
 }
 
 
-// TODO: implement config types
+EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
+    EnumConfig config;
+    int childCount = node.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "choices") {
+                config.choices = extractChoicesMap(valueNode, source);
+            } else if (key == "default") {
+                config.defaultValue = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    return config;
+}
 
-// EnumConfig TreeInterpreter::parseEnumConfig(ts::Node node, std::string& source) {
-//     EnumConfig config;
-//     // TODO: implement
-//     return config;
-// }
+QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
+    QuestionAnswerConfig config;
+    int childCount = node.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "jsonFormat") {
+                config.jsonFormat = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    return config;
+}
 
-// QuestionAnswerConfig TreeInterpreter::parseQuestionAnswerConfig(ts::Node node, std::string& source) {
-//     QuestionAnswerConfig config;
-//     // TODO: implement
-//     return config;
-// }
+MultipleChoiceConfig TreeInterpreter::parseMultipleChoiceConfig(ts::Node node, std::string& source) {
+    MultipleChoiceConfig config;
+    int childCount = node.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "jsonFormat") {
+                config.jsonFormat = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    return config;
+}
 
-// MultipleChoiceConfig TreeInterpreter::parseMultipleChoiceConfig(ts::Node node, std::string& source) {
-//     MultipleChoiceConfig config;
-//     // TODO: implement
-//     return config;
-// }
-
-// JsonConfig TreeInterpreter::parseJsonConfig(ts::Node node, std::string& source) {
-//     JsonConfig config;
-//     // TODO: implement
-//     return config;
-// }
+JsonConfig TreeInterpreter::parseJsonConfig(ts::Node node, std::string& source) {
+    JsonConfig config;
+    int childCount = node.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = node.getNamedChild(i);
+        if (std::string(child.getType()) == "map_entry" && child.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = child.getNamedChild(0);
+            ts::Node valueNode = child.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            if (key == "prompt") {
+                config.prompt = extractStringValue(valueNode, source);
+            } else if (key == "jsonFormat") {
+                config.jsonFormat = extractStringValue(valueNode, source);
+            }
+        }
+    }
+    return config;
+}
 
 ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& source) {
     std::string kind = "";
@@ -487,19 +569,57 @@ ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& s
         return parseBooleanConfig(itemNode, source);
     } else if (kind == "string") {
         return parseStringConfig(itemNode, source);
-    // TODO: implement the rest of the types 
+    } else if (kind == "enum") {
+        return parseEnumConfig(itemNode, source);
+    } else if (kind == "question-answer") {
+        return parseQuestionAnswerConfig(itemNode, source);
+    } else if (kind == "multiple-choice") {
+        return parseMultipleChoiceConfig(itemNode, source);
+    } else if (kind == "json") {
+        return parseJsonConfig(itemNode, source);
     } else {
         std::cerr << "Warning: Unknown config kind '" << kind << "', defaulting to string" << std::endl;
         return StringConfig();
     }
 }
 
-// TODO: implement integration with GameSpecification
-// void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source) {}
-// void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source) {}
+void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source) {
+    if (setupNode.isNull() || std::string(setupNode.getType()) != "value_map") {
+        return;
+    }
+    int childCount = setupNode.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node entry = setupNode.getNamedChild(i);
+        if (std::string(entry.getType()) == "map_entry" && entry.getNumNamedChildren() >= 2) {
+            ts::Node keyNode = entry.getNamedChild(0);
+            ts::Node valueNode = entry.getNamedChild(1);
+            std::string key = extractStringValue(keyNode, source);
+            specs.setupConfigs[key] = parseConfigItem(valueNode, source);
+        }
+    }
+}
 
-/*
--------------------------------------------------------*/
+void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source) {
+    if (configNode.isNull() || std::string(configNode.getType()) != "value_map") {
+        return;
+    }
+    ts::Node nameNode = findMapValueByKey(configNode, "name", source_code);
+    if (!nameNode.isNull()) {
+        specs.name = extractStringValue(nameNode, source);
+    }
+    ts::Node playerRangeNode = findMapValueByKey(configNode, "player range", source_code);
+    if (!playerRangeNode.isNull()) {
+        specs.player_range = extractRangeTuple(playerRangeNode, source);
+    }
+    ts::Node audienceNode = findMapValueByKey(configNode, "audience", source_code);
+    if (!audienceNode.isNull()) {
+        specs.audience = extractBoolValue(audienceNode, source);
+    }
+    ts::Node setupNode = findMapValueByKey(configNode, "setup", source_code);
+    if (!setupNode.isNull()) {
+        parseSetupSection(specs, setupNode, source);
+    }
+}
 
 std::string TreeInterpreter::getGameSpecPath(std::string filename){
     int length, dirname_length;
