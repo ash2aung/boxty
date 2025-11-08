@@ -22,6 +22,8 @@ add_executable(AllTests
     ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
     ControlStructuresTest.cpp
+    ${CMAKE_SOURCE_DIR}/lib/core/src/GameState.cpp
+    GameStateTest.cpp
 )
 
 
