@@ -110,6 +110,8 @@ struct GameSpecification{
     bool public_voting;
     ValueTypeWrapper variables;
     ValueTypeWrapper constants;
+    ValueTypeWrapper perPlayer;
+    ValueTypeWrapper perAudience;
     
     // maps config name to its definition
     std::unordered_map<std::string, ConfigVariant> setupConfigs;
