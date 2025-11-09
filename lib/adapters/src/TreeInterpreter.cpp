@@ -67,9 +67,7 @@ ValueTypeWrapper &ValueTypeWrapper::operator[](int index)
     }
     else
     {
-        std::cout << "failed to get value from vector" << std::endl;
-        static ValueTypeWrapper err;
-        return err;
+        throw std::runtime_error("failed to get value from vector");
     }
 }
 
@@ -79,9 +77,7 @@ ValueTypeWrapper &ValueTypeWrapper::operator[](std::string key)
         return (*values)[key].get();
     else
     {
-        std::cout << "failed to get value from unordered map" << std::endl;
-        static ValueTypeWrapper err;
-        return err;
+        throw std::runtime_error("failed to get value from unordered map");
     }
 }
 
@@ -93,9 +89,7 @@ ValueTypeWrapper::operator std::string()
     }
     else
     {
-        std::cout << "implicit conversion to std::string failed" << std::endl;
-        std::string err;
-        return err;
+        throw std::runtime_error("implicit conversion to std::string failed");
     }
 }
 
@@ -106,9 +100,7 @@ ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper
     }
     else
     {
-        std::cout << "implicit conversion to vector failed" << std::endl;
-        std::vector<boost::recursive_wrapper<ValueTypeWrapper>> err;
-        return err;
+        throw std::runtime_error("implicit conversion to vector failed");
     }
 }
 
@@ -167,8 +159,7 @@ std::vector<ValueTypeWrapper> &children){
     ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
     ValueTypeWrapper vtr = vt;
 
-    ValueType v = children[1].value;
-    ValueTypeWrapper val = v;
+    ValueTypeWrapper val(children[1].value);
 
     vtr[key] = val;
     return vtr;
@@ -194,8 +185,7 @@ ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type,
 std::vector<ValueTypeWrapper> &children){ 
     std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
     for(size_t i = 0; i < children.size(); i++){  
-        boost::recursive_wrapper<ValueTypeWrapper> child = children[i];
-        list.push_back(child);
+        list.emplace_back(ValueTypeWrapper(children[i]));
     }
     ValueType vt = list;
     ValueTypeWrapper vtr = vt;
