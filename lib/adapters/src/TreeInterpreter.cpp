@@ -493,30 +493,51 @@ ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& s
 -------------------------------------------------------*/
 
 std::string TreeInterpreter::getGameSpecPath(std::string filename){
-    int length, dirname_length;
-    length = wai_getExecutablePath(NULL, 0, &dirname_length);
-    if (length > 0)
-    {
-        std::vector<char> path(length + 1);
-        wai_getExecutablePath(path.data(), length, &dirname_length);
-        path[length] = '\0';
-        path[dirname_length] = '\0';
-        std::string newpath(path.data());
+    int length = 0;
+    int dirname_length = 0;
 
-        size_t pos = newpath.find("bin/");
-        if (pos != std::string::npos)
-        {
-            newpath = newpath.substr(pos);
-        }
-
-        newpath.append("/resources/specs/");
-        newpath.append(filename);
-        return newpath;
-    }
-    else
-    {
+    length = wai_getExecutablePath(nullptr, 0, &dirname_length);
+    if (length <= 0) {
+        std::cout << "[TreeInterpreter][ERROR] wai_getExecutablePath returned <= 0\n";
         return "";
     }
+
+    std::vector<char> path(static_cast<size_t>(length) + 1, '\0');
+    dirname_length = 0;
+    int written = wai_getExecutablePath(path.data(), length + 1, &dirname_length);
+
+    if (written >= 0 && written <= length)
+        path[written] = '\0';
+    else
+        path.back() = '\0';
+
+    if (dirname_length < 0) dirname_length = 0;
+    if (dirname_length > written) dirname_length = written;
+
+    std::string exePath(path.data());
+    std::string dirPart(path.data(), path.data() + dirname_length);
+
+    std::cout << "[TreeInterpreter] full executable path = " << exePath << "\n";
+    std::cout << "[TreeInterpreter] dirname_length = " << dirname_length
+              << ", dirname part = " << dirPart << "\n";
+
+    std::string base = exePath;
+    size_t pos = base.rfind("/bin/");
+    if (pos == std::string::npos) {
+        if (base.size() >= 4 && base.compare(base.size()-4, 4, "/bin") == 0) {
+            pos = base.size() - 4;
+        }
+    }
+
+    if (pos != std::string::npos) {
+        base = base.substr(0, pos + 4);
+    } else {
+        base = dirPart.empty() ? exePath : dirPart;
+    }
+
+    std::string out = base + "/resources/specs/" + filename;
+    std::cout << "[TreeInterpreter] resolved spec path = " << out << "\n";
+    return out;
 }
 
 TreeInterpreter::TreeInterpreter() {};
