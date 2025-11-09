@@ -2,23 +2,37 @@
 #include <algorithm>
 #include <charconv>
 #include <sstream>
+#include <boost/variant2/variant.hpp>
+#include <unordered_map>
+#include <vector>
 
 // At the moment, the GameEngine code is only for testing and contains some hard-coded logic. 
 // It will be updated once the parser and rule are implemented.
+using Vec = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>;
+using Map = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
 
 bool GameEngine::tryGetString(const ValueTypeWrapper& v, std::string& out) {
-    try { out = static_cast<std::string>(const_cast<ValueTypeWrapper&>(v)); return true; }
-    catch (...) { return false; }
+    if (auto p = boost::variant2::get_if<std::string>(&v.value)) { out = *p; return true; }
+    return false;
 }
 
 bool GameEngine::tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out) {
-    try { out = const_cast<ValueTypeWrapper&>(v)[i]; return true; }
-    catch (...) { return false; }
+    if (auto p = boost::variant2::get_if<Vec>(&v.value)) {
+        if (i >= p->size()) return false;
+        out = (*p)[i].get();
+        return true;
+    }
+    return false;
 }
 
 bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out) {
-    try { out = const_cast<ValueTypeWrapper&>(v)[key]; return true; }
-    catch (...) { return false; }
+    if (auto p = boost::variant2::get_if<Map>(&v.value)) {
+        auto it = p->find(key);
+        if (it == p->end()) return false;
+        out = it->second.get();
+        return true;
+    }
+    return false;
 }
 
 GameEngine::GameEngine(const GameSpecification& spec, int maxRounds) {
