@@ -67,9 +67,7 @@ ValueTypeWrapper &ValueTypeWrapper::operator[](int index)
     }
     else
     {
-        std::cout << "failed to get value from vector" << std::endl;
-        static ValueTypeWrapper err;
-        return err;
+        throw std::runtime_error("failed to get value from vector");
     }
 }
 
@@ -79,9 +77,7 @@ ValueTypeWrapper &ValueTypeWrapper::operator[](std::string key)
         return (*values)[key].get();
     else
     {
-        std::cout << "failed to get value from unordered map" << std::endl;
-        static ValueTypeWrapper err;
-        return err;
+        throw std::runtime_error("failed to get value from unordered map");
     }
 }
 
@@ -93,9 +89,7 @@ ValueTypeWrapper::operator std::string()
     }
     else
     {
-        std::cout << "implicit conversion to std::string failed" << std::endl;
-        std::string err;
-        return err;
+        throw std::runtime_error("implicit conversion to std::string failed");
     }
 }
 
@@ -106,9 +100,7 @@ ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper
     }
     else
     {
-        std::cout << "implicit conversion to vector failed" << std::endl;
-        std::vector<boost::recursive_wrapper<ValueTypeWrapper>> err;
-        return err;
+        throw std::runtime_error("implicit conversion to vector failed");
     }
 }
 
@@ -167,8 +159,7 @@ std::vector<ValueTypeWrapper> &children){
     ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
     ValueTypeWrapper vtr = vt;
 
-    ValueType v = children[1].value;
-    ValueTypeWrapper val = v;
+    ValueTypeWrapper val(children[1].value);
 
     vtr[key] = val;
     return vtr;
@@ -190,15 +181,15 @@ std::vector<ValueTypeWrapper> &children){
 }
 
 
-ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type, 
-std::vector<ValueTypeWrapper> &children){ 
-    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
-    for(size_t i = 0; i < children.size(); i++){  
-        boost::recursive_wrapper<ValueTypeWrapper> child = children[i];
-        list.push_back(child);
+ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type,
+                                          std::vector<ValueTypeWrapper>& children) {
+    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list;
+    list.reserve(children.size());
+    for (size_t i = 0; i < children.size(); ++i) {
+        list.emplace_back(children[i]);
     }
-    ValueType vt = list;
-    ValueTypeWrapper vtr = vt;
+    ValueType vt = std::move(list);
+    ValueTypeWrapper vtr = std::move(vt);
     return vtr;
 }
 
@@ -622,30 +613,51 @@ void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node conf
 }
 
 std::string TreeInterpreter::getGameSpecPath(std::string filename){
-    int length, dirname_length;
-    length = wai_getExecutablePath(NULL, 0, &dirname_length);
-    if (length > 0)
-    {
-        std::vector<char> path(length + 1);
-        wai_getExecutablePath(path.data(), length, &dirname_length);
-        path[length] = '\0';
-        path[dirname_length] = '\0';
-        std::string newpath(path.data());
+    int length = 0;
+    int dirname_length = 0;
 
-        size_t pos = newpath.find("bin/");
-        if (pos != std::string::npos)
-        {
-            newpath = newpath.substr(pos);
-        }
-
-        newpath.append("/resources/specs/");
-        newpath.append(filename);
-        return newpath;
-    }
-    else
-    {
+    length = wai_getExecutablePath(nullptr, 0, &dirname_length);
+    if (length <= 0) {
+        std::cout << "[TreeInterpreter][ERROR] wai_getExecutablePath returned <= 0\n";
         return "";
     }
+
+    std::vector<char> path(static_cast<size_t>(length) + 1, '\0');
+    dirname_length = 0;
+    int written = wai_getExecutablePath(path.data(), length + 1, &dirname_length);
+
+    if (written >= 0 && written <= length)
+        path[written] = '\0';
+    else
+        path.back() = '\0';
+
+    if (dirname_length < 0) dirname_length = 0;
+    if (dirname_length > written) dirname_length = written;
+
+    std::string exePath(path.data());
+    std::string dirPart(path.data(), path.data() + dirname_length);
+
+    std::cout << "[TreeInterpreter] full executable path = " << exePath << "\n";
+    std::cout << "[TreeInterpreter] dirname_length = " << dirname_length
+              << ", dirname part = " << dirPart << "\n";
+
+    std::string base = exePath;
+    size_t pos = base.rfind("/bin/");
+    if (pos == std::string::npos) {
+        if (base.size() >= 4 && base.compare(base.size()-4, 4, "/bin") == 0) {
+            pos = base.size() - 4;
+        }
+    }
+
+    if (pos != std::string::npos) {
+        base = base.substr(0, pos + 4);
+    } else {
+        base = dirPart.empty() ? exePath : dirPart;
+    }
+
+    std::string out = base + "/resources/specs/" + filename;
+    std::cout << "[TreeInterpreter] resolved spec path = " << out << "\n";
+    return out;
 }
 
 TreeInterpreter::TreeInterpreter() {};
@@ -749,7 +761,7 @@ GameSpecification TreeInterpreter::createSpecification(std::string filename)
 void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_node)
 {
     game_spec.name = "Rock_Paper_Scissors";
-    game_spec.num_rounds = std::pair(0, 5);
+    game_spec.num_rounds = std::pair(1, 5);
     game_spec.player_range = std::pair(2, 4);
     game_spec.audience = false;
     game_spec.public_voting = false;

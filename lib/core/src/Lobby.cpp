@@ -181,7 +181,11 @@ Lobby::onMessage(Connection c, const std::string& text) {
 
     if (!unnamedConnections_.count(c)) {
         if (gem_.isCreating(c)) { // If the user is currently creating a game room
-            gem_.continueCreateFlow(c, text);
+            gem_.handleCreateFlow(c, text);
+            return true;
+        }
+        if (gem_.isJoining(c)) { // If the user is currently joining a game room
+            gem_.handleJoinFlow(c, text);
             return true;
         }
 
