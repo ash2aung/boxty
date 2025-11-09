@@ -181,14 +181,15 @@ std::vector<ValueTypeWrapper> &children){
 }
 
 
-ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type, 
-std::vector<ValueTypeWrapper> &children){ 
-    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
-    for(size_t i = 0; i < children.size(); i++){  
-        list.emplace_back(ValueTypeWrapper(children[i]));
+ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type,
+                                          std::vector<ValueTypeWrapper>& children) {
+    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list;
+    list.reserve(children.size());
+    for (size_t i = 0; i < children.size(); ++i) {
+        list.emplace_back(children[i]);
     }
-    ValueType vt = list;
-    ValueTypeWrapper vtr = vt;
+    ValueType vt = std::move(list);
+    ValueTypeWrapper vtr = std::move(vt);
     return vtr;
 }
 
