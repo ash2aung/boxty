@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Server.h"
-#include "GameState.h"
+#include "hardcodedRSP_GameState.h"
 #include "RoomVisibility.h"
 
 #include <unordered_set>
