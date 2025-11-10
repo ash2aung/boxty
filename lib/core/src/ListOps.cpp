@@ -1,4 +1,5 @@
 #include "ListOps.h"
+#include <spdlog/spdlog.h>
 
 using Value = ValueType::Value;
 
@@ -62,11 +63,99 @@ void ListOperations::discard(int count, List& list) {
     list.erase(list.begin(), list.begin() + toRemove);
 }
 
-/*NOTE: Could not figure out how to get the below code to compile after updating the rest of the code, so it's commeted out*/
-void ListOperations::printList(const List& list) {
+// List Attributes //
+size_t ListOperations::size(const List& list) {
+    return list.size();
+}
+
+// TODO: I don't think elements HAVE to be maps, so I will need to update this to handle both
+List ListOperations::elements(const List& list) {
+    List result;
+
+    for (const auto& element : list) {
+        if (std::holds_alternative<ValueType::MapType>(element)) {
+            result.push_back(element);
+        } else {
+            spdlog::debug("ListOperations::elements(): element is not a map, excluding it from result");
+        }
+    }
+
+    return result;
+}
+
+List ListOperations::elementsByKey(const List& list, const std::string& key) {
+    List result;
+
+    for (const auto& element : list) {
+        if (std::holds_alternative<ValueType::MapType>(element)) {
+            const auto& map = std::get<ValueType::MapType>(element);
+            auto it = map.find(key);
+
+            if (it != map.end()) {
+                result.push_back(std::visit([] (auto&& inner) -> ValueType::Value {
+                    return inner;
+                }, it->second));
+            } else {
+                spdlog::warn("ListOperations::elementsByKey(): Key '{}' not found in element", key);
+            }
+
+        } else {
+            spdlog::debug("ListOperations::elementsByKey(): element is not a map, excluding it from result");
+        }
+    }
+
+    return result;
+}
+
+bool ListOperations::contains(const List& list, const ValueType::Value& value) {
+    return std::ranges::any_of(list, [&](const auto& element) {
+        if (!ValueType::compareValues(element, value) && !ValueType::compareValues(value, element)) {
+            return true;
+        }
+
+        //TODO: Need to figure out of contains should be able to handle maps
+        if (std::holds_alternative<ValueType::MapType>(element)) {
+            const auto& map = std::get<ValueType::MapType>(element);
+
+            for (const auto& [key, val] : map) {
+                ValueType::Value wrappedVal = std::visit([] (auto&& inner) -> ValueType::Value {
+                    return inner;
+                }, val);
+
+                if (!ValueType::compareValues(wrappedVal, value) && !ValueType::compareValues(value, wrappedVal)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    });
+}
+
+List ListOperations::collect(const List& list, const std::function<bool(const ValueType::Value&)>& predicate) {
+    List result;
+    
+    // TODO: Decide if this should return entire list or an empty one
+    if (!predicate) {
+        spdlog::warn("ListOperations::collect(): No predicate function, returning entire list.");
+        return list;
+    }
+
+    // TODO: Look to see if there's an algorithm that can replace this loop
+    for (const auto& element : list) {
+        if (predicate(element)) {
+            result.push_back(element);
+        } 
+    }
+
+    return result;
+}
+
+/*NOTE: Could not figure out how to get the below code to compile after updating the rest of the code, so it's commented out*/
+// void ListOperations::printList(const List& list) {
 //     std::cout << "[ ";
 //     for (const auto& v : list) {
 //         std::cout << toString(v) << " ";
 //     }
 //     std::cout << "]\n";
-}
+// }

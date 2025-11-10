@@ -11,6 +11,10 @@
 #include <string>
 #include <optional>
 
+// Forward declarations
+class IOManager;
+//class GameEngineManager;
+
 // The Lobby class is responsible for managing the overall lobby logic:
 // - Tracks connected users (named / unnamed)
 // - Receives and processes messages (chat / commands)
@@ -38,6 +42,12 @@ public:
     std::vector<std::string> listActiveSessionCodes() const; // Returns a list of all active GameSession invite codes
     std::vector<std::string> listActivePublicSessionCodes() const; // Returns a list of usernames currently in the process of creating a game session
 
+    // Commands
+	// Work in Progress - implemented in Sprint 4
+    //void executeCmdHelp(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdName(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdList(IOManager& io, networking::Connection c, const std::string& args);
+
 private:
     std::string getOnlineUsersList() const; // Get online users list
     void addPendingMessage(networking::Connection c, const std::string& text); // Adds a pending message to a specific connection (adds to the pending_ queue)
@@ -52,7 +62,8 @@ private:
     
     bool isNameTaken(const std::string& name) const; // Checks whether a username is already taken
     bool isNameValid(const std::string& name) const; // unified username validation
-    GameEngineManager gsm_; // Controller that manages all game sessions
+    //GameEngineManager* gem_; // will be created as a pointer when implementing IOManager
+	GameEngineManager gem_;
     bool handleLocalCommand(networking::Connection c, const std::string& text);
 
     // makes public call for testing

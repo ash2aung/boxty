@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -21,6 +22,13 @@ public:
     // TODO: Still not sure if I want deal to be void or return something.
     static void deal(std::map<std::string, List>& lists, int count, const std::vector<std::string>& players, const List& expression);
     static void discard(int count, List& list);
+
+    // List Attributes
+    static size_t size(const List& list);
+    static List elements(const List& list);
+    static List elementsByKey(const List& list, const std::string& key);
+    static bool contains(const List& list, const ValueType::Value& value);
+    static List collect(const List& list, const std::function<bool(const ValueType::Value&)>& predicate);
 
     // For debugging
     static void printList(const List& list);

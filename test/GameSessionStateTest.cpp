@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 #include "GameSession.h"
-#include "GameState.h"
+#include "hardcodedRSP_GameState.h"
 #include <memory>
 #include <string>
 #include <variant>

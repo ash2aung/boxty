@@ -45,6 +45,23 @@ FetchContent_Declare(
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
+include(FetchContent)
+
+# Logger
+FetchContent_Declare(
+    spdlog
+    GIT_REPOSITORY https://github.com/gabime/spdlog.git
+    GIT_TAG v1.16.0    # Latest version as of 10/29/25
+)
+FetchContent_MakeAvailable(spdlog)
+
+include(FetchContent)
+FetchContent_Declare(
+  fmt
+  GIT_REPOSITORY https://github.com/fmtlib/fmt.git
+  GIT_TAG 12.1.0    # Latest version as of 10/29/25
+)
+FetchContent_MakeAvailable(fmt)
 
 file(
   COPY 
