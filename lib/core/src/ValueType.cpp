@@ -1,7 +1,7 @@
 /*NOTICE: All CREDIT GOES TO FIONA - fca*/
 #include "ValueType.h"
 
-bool ValueType::compareValues(const Value& a, const Value& b) {
+bool OldValueType::compareValues(const Value& a, const Value& b) {
         if (a.index() == b.index()) {
             if (std::holds_alternative<int>(a)) {
                 return std::get<int>(a) < std::get<int>(b);
@@ -20,7 +20,7 @@ bool ValueType::compareValues(const Value& a, const Value& b) {
         return a.index() < b.index();
     }
 
-bool ValueType::compareByKey(const Value& a, const Value& b, const std::string& key) {
+bool OldValueType::compareByKey(const Value& a, const Value& b, const std::string& key) {
 
     if (!std::holds_alternative<MapType>(a) || !std::holds_alternative<MapType>(b)) {
         throw std::runtime_error("Not a supported map type. Cannot sort by key.");
@@ -37,7 +37,7 @@ bool ValueType::compareByKey(const Value& a, const Value& b, const std::string& 
     }
 
     return std::visit([](auto&& valA, auto&& valB) {
-        return ValueType::compareValues(Value{valA}, Value{valB});
+        return OldValueType::compareValues(Value{valA}, Value{valB});
     }, itA->second, itB->second);
 }
 

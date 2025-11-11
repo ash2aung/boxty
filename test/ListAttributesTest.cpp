@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "ListOps.h"
 
-using List = ValueType::List;
-using Value = ValueType::Value;
-using MapType = ValueType::MapType;
+using List = OldValueType::List;
+using Value = OldValueType::Value;
+using MapType = OldValueType::MapType;
 
 class ListAttributesTest : public ::testing::Test {
 protected:
