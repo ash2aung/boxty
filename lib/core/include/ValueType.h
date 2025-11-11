@@ -1,4 +1,3 @@
-/*NOTICE: All CREDIT GOES TO FIONA - fca*/
 #pragma once
 #include <vector>
 #include <string>

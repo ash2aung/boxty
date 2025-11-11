@@ -1,6 +1,62 @@
-/*NOTICE: All CREDIT GOES TO FIONA - fca*/
 #include "ValueType.h"
 
+ValueTypeWrapper &ValueTypeWrapper::operator[](int index)
+{
+    if (auto values = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+    {
+        return (*values).at(index).get();
+    }
+    else
+    {
+        throw std::runtime_error("failed to get value from vector");
+    }
+}
+
+ValueTypeWrapper &ValueTypeWrapper::operator[](std::string key)
+{
+    if (auto values = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+        return (*values)[key].get();
+    else
+    {
+        throw std::runtime_error("failed to get value from unordered map");
+    }
+}
+
+ValueTypeWrapper::operator std::string()
+{
+    if (const std::string *val = boost::variant2::get_if<std::string>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to std::string failed");
+    }
+}
+
+ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>(){
+     if (const std::vector<boost::recursive_wrapper<ValueTypeWrapper>> *val = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to vector failed");
+    }
+}
+
+ValueTypeWrapper &ValueTypeWrapper::operator=(ValueType other_value)
+{
+    value = other_value;
+    return *this;
+}
+
+ValueTypeWrapper::ValueTypeWrapper(ValueType value_type)
+{
+    value = value_type;
+}
+
+// Old Implementation
 bool OldValueType::compareValues(const Value& a, const Value& b) {
         if (a.index() == b.index()) {
             if (std::holds_alternative<int>(a)) {
