@@ -7,11 +7,12 @@
 #include <random>
 #include <ranges>
 #include <string>
-#include <variant>
 #include <vector>
 #include "ValueType.h"
 
-using List = OldValueType::List;
+using List = ValueTypeWrapper::List;
+using Map = ValueTypeWrapper::Map;
+
 class ListOperations {
 public:
     // Main operations
@@ -27,8 +28,8 @@ public:
     static size_t size(const List& list);
     static List elements(const List& list);
     static List elementsByKey(const List& list, const std::string& key);
-    static bool contains(const List& list, const OldValueType::Value& value);
-    static List collect(const List& list, const std::function<bool(const OldValueType::Value&)>& predicate);
+    static bool contains(const List& list, const ValueTypeWrapper& value);
+    static List collect(const List& list, const std::function<bool(const ValueTypeWrapper&)>& predicate);
 
     // For debugging
     static void printList(const List& list);

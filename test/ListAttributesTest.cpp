@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "ListOps.h"
 
-using List = OldValueType::List;
-using Value = OldValueType::Value;
-using MapType = OldValueType::MapType;
+using List = ValueTypeWrapper::List;
+using Value = ValueType;
+using Map = ValueTypeWrapper::Map;
 
 class ListAttributesTest : public ::testing::Test {
 protected:
@@ -12,15 +12,15 @@ protected:
     List strings;
 
     void SetUp() override {
-        weapons = {
-            MapType{{"name", std::string("Rock")}, {"beats", std::string("Scissors")}},
-            MapType{{"name", std::string("Paper")}, {"beats", std::string("Rock")}},
-            MapType{{"name", std::string("Scissors")}, {"beats", std::string("Paper")}}
-        };
+        weapons = WrapList(
+            Map{{"name", Wrap("Rock")}, {"beats", Wrap("Scissors")}},
+            Map{{"name", Wrap("Paper")}, {"beats", Wrap("Rock")}},
+            Map{{"name", Wrap("Scissors")}, {"beats", Wrap("Paper")}}
+        );
 
-        numbers = {1,2,3,4};
+        numbers = WrapList(1,2,3,4);
 
-        strings = {"apple", "banana", "coconut"};
+        strings = WrapList("apple", "banana", "coconut");
     }
 };
 
@@ -36,8 +36,8 @@ TEST_F(ListAttributesTest, ElementsReturnsListElements) {
     auto elements = ListOperations::elements(weapons);
     ASSERT_EQ(elements.size(), 3);
 
-    const auto& firstMap = std::get<MapType>(elements[0]);
-    EXPECT_EQ(std::get<std::string>(firstMap.at("name")), "Rock");
+    const auto& firstMap = boost::variant2::get<Map>(elements[0].get().value);
+    EXPECT_EQ(boost::variant2::get<std::string>(firstMap.at("name").get().value), "Rock");
 }
 
 // Elements By Key //
@@ -45,9 +45,9 @@ TEST_F(ListAttributesTest, ElementsByKeyReturnsSublist) {
     List names = ListOperations::elementsByKey(weapons, "name");
 
     ASSERT_EQ(names.size(), 3);
-    EXPECT_EQ(std::get<std::string>(names[0]), "Rock");
-    EXPECT_EQ(std::get<std::string>(names[1]), "Paper");
-    EXPECT_EQ(std::get<std::string>(names[2]), "Scissors");
+    EXPECT_EQ(boost::variant2::get<std::string>(names[0].get().value), "Rock");
+    EXPECT_EQ(boost::variant2::get<std::string>(names[1].get().value), "Paper");
+    EXPECT_EQ(boost::variant2::get<std::string>(names[2].get().value), "Scissors");
 }
 
 TEST_F(ListAttributesTest, ElementsByKeyReturnsEmptyListIfKeyNotFound) {
