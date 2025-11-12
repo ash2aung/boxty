@@ -21,6 +21,7 @@ add_executable(AllTests
     ControlStructuresTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameState.cpp
     GameStateTest.cpp
+    GameStateIntegrationTest.cpp 
 )
 
 
