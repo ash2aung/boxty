@@ -62,6 +62,7 @@ TEST_F(TreeInterpreterTests, parseGameSpecs)
     EXPECT_EQ(end, 1294);
     //the above EXPECT_EQ just checks if the tree was properly parsed based off the root node's byte range
 }
+
 TEST_F(TreeInterpreterTests, parsingOfConstants)
 {
     std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
@@ -84,4 +85,36 @@ TEST_F(TreeInterpreterTests, parsingOfConstants)
         std::string beats = constants["weapons"][i]["beats"];
         EXPECT_EQ(beats, validationListBeats[i]);
     }
+}
+
+TEST_F(TreeInterpreterTests, parsePerPlayer)
+{
+    std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos){
+        newpath = newpath.substr(pos);
+    }
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree3->parseGameSpec(newpath);
+    ts::Node node = tree.getRootNode();
+    std::string source = tree3->retrieveFileContent(newpath);
+    ValueTypeWrapper perPlayer = tree3->parsePerPlayer(node.getNamedChild(3));
+   std::string wins = static_cast<std::string>(perPlayer["wins"]);
+   EXPECT_EQ(wins, "0"); // initially 0 for each player
+}
+
+TEST_F(TreeInterpreterTests, parsePerAudience)
+{
+    std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos){
+        newpath = newpath.substr(pos);
+    }
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree3->parseGameSpec(newpath);
+    ts::Node node = tree.getRootNode();
+    std::string source = tree3->retrieveFileContent(newpath);
+    ValueTypeWrapper perAudience = tree3->parsePerAudience(node.getNamedChild(4));
+    // in rps it is empty
+    EXPECT_TRUE(perAudience.isEmptyMap());
 }

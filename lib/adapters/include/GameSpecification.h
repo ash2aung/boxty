@@ -35,6 +35,7 @@ struct ValueTypeWrapper{
     operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
     ValueTypeWrapper() : value(std::string{}) {}
     ValueTypeWrapper(ValueType value);
+    bool isEmptyMap() const; // per audience is empty
 };
 
 // Base configuration item

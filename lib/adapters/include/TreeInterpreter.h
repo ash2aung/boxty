@@ -53,6 +53,9 @@ public:
     
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
+    ValueTypeWrapper parseVariables(ts::Node variables_node);
+    ValueTypeWrapper parsePerPlayer(ts::Node per_player_node);
+    ValueTypeWrapper parsePerAudience(ts::Node per_audience_node);
 
     
    
