@@ -239,9 +239,13 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
         }
         pc.rounds = val;
 
+        std::shared_ptr<const GameSpecification> specPtr = 
+            std::make_shared<GameSpecification>(pc.spec);
         std::string code = generateSessionCode();
-        GameSession gs{code, c, pc.maxPlayers, pc.rounds};
-        sessions_.emplace(code, std::move(gs));
+        GameSession gs{code, c,specPtr, pc.maxPlayers, pc.rounds};
+        
+        auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
+        sessionIt->second.gameState().initializeFromSpec();
         inSessionOf_[c] = code;
         lobbyMuted_.insert(c);
         std::string ownerName = "A user";
@@ -319,9 +323,10 @@ void GameEngineManager::joinSession(networking::Connection c, const std::string&
         }
         inSessionOf_[c] = code;
         session_it->second.addPlayer(c);
-
+        
         std::string name = "A user";
         if (getUserName) { if (auto n = getUserName(c)) { name = *n; } }
+        session_it->second.gameState().addPlayer(User(name));
 
         if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
             GameOutput out; itE->second->addPlayer(name, out);
@@ -338,9 +343,10 @@ void GameEngineManager::joinSession(networking::Connection c, const std::string&
     } else {
         inSessionOf_[c] = code;
         session_it->second.addAudience(c);
-
+        
         std::string name = "A user";
         if (getUserName) { if (auto n = getUserName(c)) { name = *n; } }
+        session_it->second.gameState().addAudience(User(name));
 
         if (addPendingMessage)
             addPendingMessage(c, "[JOIN] Joined " + code + ". (role audience, you cannot play game but watch)");
@@ -370,6 +376,7 @@ void GameEngineManager::leaveSession(networking::Connection c) {
 
         if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
             GameOutput out; itE->second->removePlayer(name, out);
+            it->second.gameState().removePlayer(name);
             for (auto& line : out.lines) sendToSession(it->second, "[ROOM " + code + "] " + line);
         }
 
