@@ -28,6 +28,16 @@ class IOManager;
 
 class Lobby {
 public:
+
+    std::optional<std::string> validateNameRequest(const std::string& name) const; // Checks validation of name choice
+    bool isNameTaken(const std::string& name) const; // Checks whether a username is already taken
+    bool isNameValid(const std::string& name) const; // unified username validation
+
+    bool setUserName(networking::Connection c, const std::string& name);
+    void addUser(networking::Connection c, const std::string& name);
+
+    bool executeCommand(networking::Connection c, const std::string& comd, const std::string& arg);
+
     void onConnect(networking::Connection c); // Called when a new client connects: sets the welcome message and requests a username
     void onDisconnect(networking::Connection c); // Called when a client disconnects: cleans up user data and broadcasts a leave message
     bool onMessage(networking::Connection c, const std::string& text); // Called when a message is received from a client (username setup, chat, commands, etc.), returns true if the message has been handled
@@ -47,6 +57,10 @@ public:
     //void executeCmdHelp(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdName(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdList(IOManager& io, networking::Connection c, const std::string& args);
+    void executeCmdHelp(networking::Connection c);
+    void executeCmdName(networking::Connection c, const std::string& arg);
+    void executeCmdWho(networking::Connection c);
+    //void executeLobbyChat(networking::Connection c, const std::string& msg);
 
 private:
     std::string getOnlineUsersList() const; // Get online users list
@@ -59,9 +73,7 @@ private:
 
     // Utility function: removes leading and trailing whitespace from a string, so if user input [bob  ], their name will be set as [bob], while not [bob  ]
     static std::string trimWhitespace(std::string s); 
-    
-    bool isNameTaken(const std::string& name) const; // Checks whether a username is already taken
-    bool isNameValid(const std::string& name) const; // unified username validation
+
     //GameEngineManager* gem_; // will be created as a pointer when implementing IOManager
 	GameEngineManager gem_;
     bool handleLocalCommand(networking::Connection c, const std::string& text);
