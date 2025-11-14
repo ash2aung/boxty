@@ -52,6 +52,10 @@ public:
     BooleanConfig parseBooleanConfig(ts::Node node, std::string& source);
     StringConfig parseStringConfig(ts::Node node, std::string& source);
     ConfigVariant parseConfigItem(ts::Node itemNode, std::string& source);
+    EnumConfig parseEnumConfig(ts::Node node, std::string& source);
+    QuestionAnswerConfig parseQuestionAnswerConfig(ts::Node node, std::string& source);
+    MultipleChoiceConfig parseMultipleChoiceConfig(ts::Node node, std::string& source);
+    JsonConfig parseJsonConfig(ts::Node node, std::string& source);
     
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
@@ -81,11 +85,9 @@ private:
 
     void parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source);
     void parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source);
-    
-    EnumConfig parseEnumConfig(ts::Node node, std::string& source);
-    QuestionAnswerConfig parseQuestionAnswerConfig(ts::Node node, std::string& source);
-    MultipleChoiceConfig parseMultipleChoiceConfig(ts::Node node, std::string& source);
-    JsonConfig parseJsonConfig(ts::Node node, std::string& source);
-    
+
+    ts::Node findChildByNodeType(ts::Node parent, const std::string& nodeType);
+    ts::Node findMapValueByKey(ts::Node parent, const std::string& keyName, std::string& source);
+
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
 };
