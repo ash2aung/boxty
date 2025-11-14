@@ -1,248 +1,133 @@
 #include "GameState.h"
-#include "GameEngine.h"
 #include <sstream>
+#include <cassert>
+#include <iostream>
 
-namespace game {
+GameState::GameState() = default;
 
-GameState::GameState(std::string_view gameName)
-    : name_(gameName) {
-    initializeDefaultState();
+GameState::GameState(std::shared_ptr<const GameSpecification> spec)
+    : spec_(std::move(spec)) {
+    assert(spec_ && "spec is null");
+    initializeFromSpec();
 }
 
-void GameState::initializeDefaultState() noexcept {
-    constants_.clear();
-    variables_.clear();
-    perPlayer_.clear();
-    enforceRules_.clear();
-    currentRound_ = 0;
-}
-
-// Constants Management 
-void GameState::setConstant(std::string_view key, const ConstantValue& value) {
-    constants_[std::string(key)] = value;
-}
-
-void GameState::setConstant(std::string_view key, ConstantValue&& value) {
-    constants_[std::string(key)] = std::move(value);
-}
-
-std::optional<ConstantValue> GameState::getConstant(std::string_view key) const {
-    if (auto it = constants_.find(std::string(key)); it != constants_.end()) {
-        return it->second;
-    }
-    return std::nullopt;
-}
-
-bool GameState::hasConstant(std::string_view key) const noexcept {
-    return constants_.contains(std::string(key));
-}
-
-
-// Variables Management
-void GameState::setVariable(std::string_view key, const VariableValue& value) {
-    variables_[std::string(key)] = value;
-}
-
-void GameState::setVariable(std::string_view key, VariableValue&& value) {
-    variables_[std::string(key)] = std::move(value);
-}
-
-std::optional<VariableValue> GameState::getVariable(std::string_view key) const {
-    if (auto it = variables_.find(std::string(key)); it != variables_.end()) {
-        return it->second;
-    }
-    return std::nullopt;
-}
-
-bool GameState::hasVariable(std::string_view key) const noexcept {
-    return variables_.contains(std::string(key));
-}
-
-// Per-Player State
-void GameState::initializePlayer(std::string_view playerName) {
-    perPlayer_[std::string(playerName)] = {};
-}
-
-void GameState::removePlayer(std::string_view playerName) {
-    perPlayer_.erase(std::string(playerName));
-}
-
-void GameState::setPlayerState(std::string_view playerName, std::string_view key, int value) {
-    if (auto it = perPlayer_.find(std::string(playerName)); it != perPlayer_.end()) {
-        it->second[std::string(key)] = value;
-    }
-}
-
-std::optional<int> GameState::getPlayerState(std::string_view playerName, std::string_view key) const {
-    if (auto it = perPlayer_.find(std::string(playerName)); it != perPlayer_.end()) {
-        if (auto val_it = it->second.find(std::string(key)); val_it != it->second.end()) {
-            return val_it->second;
+void GameState::initializeFromSpec() {
+    assert(spec_ && "GameState must be attached to a GameSpecification before initialization");
+    // this is for the case when spec has empty vars, perPlayer, perAudience
+    auto ensureMap = [](ValueTypeWrapper& v){
+        using Map = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
+        if (!boost::variant2::holds_alternative<Map>(v.value)) {
+            v.value = Map{};
         }
-    }
-    return std::nullopt;
+    };
+    ValueTypeWrapper vars = spec_->variables;
+    ValueTypeWrapper perP = spec_->perPlayer;
+    ValueTypeWrapper perA = spec_->perAudience;
+
+    ensureMap(vars);
+    ensureMap(perP);
+    ensureMap(perA);
+
+    // Deep copy mutables from spec
+    variables_     = copyMutables(vars);
+    perPlayer_     = ValueTypeWrapper(std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{});
+    perAudience_   = ValueTypeWrapper(std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{});
+
+    // Stores immutable for perplayer peraudience state
+    perPlayerDefaults_   = perP;
+    perAudienceDefaults_ = perA;
 }
 
-std::vector<std::string> GameState::players() const {
-    std::vector<std::string> playerNames;
-    playerNames.reserve(perPlayer_.size());
-    for (const auto& kv : perPlayer_) {
-        playerNames.push_back(kv.first);
-    }
-    return playerNames;
+bool GameState::hasSpec() const noexcept {
+    return spec_ != nullptr;
 }
 
-std::optional<std::reference_wrapper<const std::unordered_map<std::string, int>>>
-    GameState::getPlayerMap(std::string_view playerName) const {
-    if (auto it = perPlayer_.find(std::string(playerName)); it != perPlayer_.end()) {
-        return it->second;
-    }
-    return std::nullopt;
+const GameSpecification& GameState::getSpec() const noexcept {
+    assert(spec_ && "GameState not attached to a GameSpecification");
+    return *spec_;
 }
 
-void GameState::clearPlayerVariable(std::string_view key) {
-    for (auto& player_kv : perPlayer_) {
-        player_kv.second.erase(std::string(key));
-    }
+void GameState::addPlayer(const User& user) {
+    assert(!user.getName().empty() && "User must have a valid name");
+    auto& playerMap = getOrCreateMap(perPlayer_);
+    playerMap[user.getName()] = copyMutables(perPlayerDefaults_);
 }
 
-// Rule Enforcement
-void GameState::registerRule(std::string_view ruleName,
-                     std::function<GameStateResponse(GameState&)> ruleFunc) {
-    enforceRules_[std::string(ruleName)] = std::move(ruleFunc);
+void GameState::removePlayer(const std::string& playerName) {
+    auto& playerMap = getOrCreateMap(perPlayer_);
+    playerMap.erase(playerName);
 }
 
-GameStateResponse GameState::enforceRule(std::string_view ruleName) {
-    if (auto it = enforceRules_.find(std::string(ruleName)); it != enforceRules_.end()) {
-        return it->second(*this);
-    }
-    return GameStateResponse::error(std::format("Rule '{}' not found.", ruleName));
+void GameState::addAudience(const User& user) {
+    assert(!user.getName().empty() && "Audience member must have a valid name");
+    auto& audienceMap = getOrCreateMap(perAudience_);
+    audienceMap[user.getName()] = copyMutables(perAudienceDefaults_);
 }
 
-bool GameState::hasRule(std::string_view ruleName) const noexcept {
-    return enforceRules_.contains(std::string(ruleName));
+void GameState::removeAudience(const std::string& audienceName) {
+    auto& audienceMap = getOrCreateMap(perAudience_);
+    audienceMap.erase(audienceName);
 }
 
-std::vector<std::string> GameState::ruleNames() const {
-    std::vector<std::string> names;
-    names.reserve(enforceRules_.size());
-    for (const auto& kv : enforceRules_) {
-        names.push_back(kv.first);
+
+ValueTypeWrapper GameState::copyMutables(const ValueTypeWrapper& src) {
+    using Wrapper = boost::recursive_wrapper<ValueTypeWrapper>;
+
+    if (auto i = boost::variant2::get_if<int>(&src.value)) return ValueTypeWrapper(*i);
+    if (auto d = boost::variant2::get_if<double>(&src.value)) return ValueTypeWrapper(*d);
+    if (auto b = boost::variant2::get_if<bool>(&src.value)) return ValueTypeWrapper(*b);
+    if (auto s = boost::variant2::get_if<std::string>(&src.value)) return ValueTypeWrapper(*s);
+
+    if (auto list = boost::variant2::get_if<std::vector<Wrapper>>(&src.value)) {
+        std::vector<Wrapper> newList;
+        newList.reserve(list->size());
+        for (const auto& item : *list)
+            newList.emplace_back(copyMutables(item.get()));
+        return ValueTypeWrapper(newList);
     }
-    return names;
+
+    if (auto map = boost::variant2::get_if<std::unordered_map<std::string, Wrapper>>(&src.value)) {
+        std::unordered_map<std::string, Wrapper> newMap;
+        for (const auto& [key, val] : *map)
+            newMap[key] = copyMutables(val.get());
+        return ValueTypeWrapper(newMap);
+    }
+
+    return ValueTypeWrapper{};
 }
 
-// Utility Methods
-void GameState::reset() noexcept {
-    initializeDefaultState();
+
+std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>&
+GameState::getOrCreateMap(ValueTypeWrapper& wrapper) {
+    using MapType = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
+    if (auto* map = boost::variant2::get_if<MapType>(&wrapper.value)) {
+        return *map;
+    }
+    wrapper.value = MapType{};
+    return *boost::variant2::get_if<MapType>(&wrapper.value);
 }
 
-std::string GameState::toString() const {
-    std::stringstream ss;
-    ss << "Game: " << name_ << ", Round: " << currentRound_ << "/" << totalRounds_ << "\n";
-    ss << "Players: " << playerCount() << "\n";
-    for (const auto& player_name : players()) {
-        ss << "  - " << player_name;
-        if (auto map_ref = getPlayerMap(player_name)) {
-            const auto& map = map_ref->get();
-            if (auto it = map.find("score"); it != map.end()) {
-                ss << " (Score: " << it->second << ")";
-            }
-        }
-        ss << "\n";
-    }
-    return ss.str();
+ValueTypeWrapper& GameState::getVariables() noexcept { 
+    return variables_; 
 }
 
-// rps helpers
-namespace rps {
+const ValueTypeWrapper& GameState::getVariables() const noexcept { 
+    return variables_; 
+}
 
-    GameState createRPSGameState(int numRounds) {
-        GameState state("RockPaperScissors");
-        state.setTotalRounds(numRounds);
-        state.setPlayerRange(2, 2);
-        return state;
-    }
+ValueTypeWrapper& GameState::getPerPlayer() noexcept { 
+    return perPlayer_; 
+}
 
-    void registerRPSRules(GameState& state) {
-        state.registerRule("tallyScores", tallyScores);
-        state.registerRule("checkWinner", checkWinner);
-    }
+const ValueTypeWrapper& GameState::getPerPlayer() const noexcept { 
+    return perPlayer_; 
+}
 
-    GameStateResponse tallyScores(GameState& state) {
-        auto players = state.players();
-        if (players.size() != 2) {
-            return GameStateResponse::error("Tallying scores requires exactly 2 players.");
-        }
+ValueTypeWrapper& GameState::getPerAudience() noexcept { 
+    return perAudience_; 
+}
 
-        auto p1_name = players[0];
-        auto p2_name = players[1];
+const ValueTypeWrapper& GameState::getPerAudience() const noexcept { 
+    return perAudience_; 
+}
 
-        auto p1_choice_opt = state.getPlayerState(p1_name, "choice");
-        auto p2_choice_opt = state.getPlayerState(p2_name, "choice");
-
-        if (!p1_choice_opt || !p2_choice_opt) {
-            return GameStateResponse::error("One or more players have not made a choice.");
-        }
-
-        int p1_choice = *p1_choice_opt;
-        int p2_choice = *p2_choice_opt;
-
-        // 0: rock, 1: paper, 2: scissors
-        if (p1_choice == p2_choice) {
-            return GameStateResponse::ok("It's a tie!");
-        }
-
-        std::string winner;
-        if ((p1_choice == 0 && p2_choice == 2) ||
-            (p1_choice == 1 && p2_choice == 0) ||
-            (p1_choice == 2 && p2_choice == 1)) {
-            winner = p1_name;
-        } else {
-            winner = p2_name;
-        }
-        
-        auto score_opt = state.getPlayerState(winner, "score");
-        int current_score = score_opt.value_or(0);
-        state.setPlayerState(winner, "score", current_score + 1);
-
-        return GameStateResponse::ok(winner + " wins the round!");
-    }
-
-    GameStateResponse checkWinner(GameState& state) {
-        if (!state.isGameOver()) {
-            return GameStateResponse::ok("Game is not over yet.");
-        }
-
-        auto players = state.players();
-        if (players.size() != 2) {
-            return GameStateResponse::error("Cannot determine winner without 2 players.");
-        }
-
-        auto p1_name = players[0];
-        auto p2_name = players[1];
-
-        int p1_score = state.getPlayerState(p1_name, "score").value_or(0);
-        int p2_score = state.getPlayerState(p2_name, "score").value_or(0);
-
-        std::string message;
-        if (p1_score == p2_score) {
-            message = "The game is a draw!";
-        } else if (p1_score > p2_score) {
-            message = "The winner is " + p1_name + "!";
-        } else {
-            message = "The winner is " + p2_name + "!";
-        }
-        
-        auto response = GameStateResponse::withEvent("winner_determined", message);
-        response.metadata["winner"] = (p1_score > p2_score) ? p1_name : p2_name;
-        if (p1_score == p2_score) response.metadata["winner"] = "draw";
-        
-        return response;
-    }
-
-    std::vector<Weapon> getWeapons() {
-        return {{"Rock", "Scissors"}, {"Paper", "Rock"}, {"Scissors", "Paper"}};
-    }
-
-} // namespace rps
-} // namespace game
