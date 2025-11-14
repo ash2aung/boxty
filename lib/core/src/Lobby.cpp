@@ -189,7 +189,6 @@ Lobby::broadcastMessage(const std::string& text) {
 
 // TODO IOMANAGER HYBRID
 void
-
 Lobby::onConnect(Connection c) {
     // connect GameSessionManager to namedUsers_
     //gem_.setNamedUsers(&namedUsers_);
