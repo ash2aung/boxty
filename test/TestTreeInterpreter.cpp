@@ -90,31 +90,27 @@ TEST_F(TreeInterpreterTests, parsingOfConstants)
     }
 }
 
-TEST_F(TreeInterpreterTests, RuleExecution){
+/*
+A call expression any expression structured
+like winners.size() -> where the base expression is winners,
+size is the builtIn method name, and the list of arguments inside ().
+*/
 
-    /*TODO: Need More Implementation on RuleExecution first*/
+TEST_F(TreeInterpreterTests, buildingCallExpression){
+    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node discardExpr = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(0).getNamedChild(0).getNamedChild(0);
 
-    // std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
-    // size_t pos = newpath.find("bin/");
-    // if (pos != std::string::npos)
-    // {
-    //     newpath = newpath.substr(pos);
-    // }
-    // EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
-    // ts::Tree tree = tree4->parseGameSpec(newpath);
-    // ts::Node root_node = tree.getRootNode();
-    // std::string source = tree4->retrieveFileContent(newpath);
-    // ValueTypeWrapper constants = tree4->parseConstants(root_node);
-
-    // ts::Node rule_node = root_node.getChild(5).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(3);
-
-    // RuleStructure s = tree4->InterpretRules(rule_node, false);
-    // ForEach loop = std::get<ForEach>(s);
-    // ValueTypeWrapper constants = tree4->parseConstants(root_node);
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(constants.value);
-    // ValueTypeWrapper& wrapper = map["weapons"].get();
-    // std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list = boost::variant2::get<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(wrapper.value);
-    // RuleExecuter re{constants};
-    // re(loop);
+    Expression expr = tree4->buildExpression(discardExpr);
+    ExpressionType exprType = expr.type;
+    EXPECT_EQ(exprType.index(), 1);
+    CallingExpression ce = std::get<CallingExpression>(exprType);
+    EXPECT_EQ(ce.method_name, "size");
     
+    std::shared_ptr<Expression> base_expr = ce.base_expr;
+    Expression baseExpression = *base_expr;
+    IdentifierExpression listName = std::get<IdentifierExpression>(baseExpression.type);
+    EXPECT_EQ(listName, "winners");
 }

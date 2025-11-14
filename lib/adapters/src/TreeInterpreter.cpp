@@ -4,11 +4,11 @@
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
-// #include <bits/stdc++.h>
 #include <cassert>
 
 using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
 using TypeHandlerMap = std::unordered_map<std::string_view, TypeHandler>;
+
 
 /*Methods used for my own debugging of the AST/Methods
  related to getting values from AST
@@ -568,6 +568,16 @@ std::vector<std::string_view> TreeInterpreter::nodesToTypes(std::vector<ts::Node
     auto return_list = corresponding_types | std::ranges::to<std::vector<std::string_view>>();
     return return_list;
 }
+std::vector<std::string> TreeInterpreter::nodesToLex(std::vector<ts::Node> &list)
+{
+    std::vector<std::string> newlist;
+    newlist.reserve(list.size());
+    for(int i = 0; i < list.size(); i++){
+        newlist.emplace_back(lexicalLeafRetrieval(list[i], source_code));
+    }
+    return newlist;
+}
+
 std::vector<ts::Node> getChildrenNodes(ts::Node parent){
     std::vector<ts::Node> children_nodes;
     children_nodes.reserve(parent.getNumNamedChildren());
@@ -578,10 +588,125 @@ std::vector<ts::Node> getChildrenNodes(ts::Node parent){
     return children_nodes;
 }   
 
-void TreeInterpreter::handleExpressions(ts::Node expr_node){
-    /*TODO STILL*/
-    // std::vector<ts::Node> children = getChildrenNodes(expr_node);
-    // std::vector<std::string_view> corresponding_types = nodesToTypes(children);
+//expression handlers
+// Expression
+ExpressionType 
+TreeInterpreter::handleArgumentListExpression(ts::Node parent){
+    std::vector<ts::Node> children = getChildrenNodes(parent);
+    ArgumentListExpression expression;
+    if(children.size() == 0){
+        expression.empty = true;
+        return expression;
+    }
+    expression.empty = false;
+
+    return expression;
+}
+
+ExpressionType
+TreeInterpreter::handleCompoundExpression(ts::Node parent){
+    std::vector<ts::Node> children = getChildrenNodes(parent);
+    assert(children.size() > 1);
+
+    
+    CompoundExpression expression;
+    std::vector<IdentifierExpression> exprs = handleHelperCompoundExpression(parent);
+    expression.exprs = exprs;
+    return expression;
+}
+
+std::vector<IdentifierExpression> TreeInterpreter::handleHelperCompoundExpression(ts::Node expressionNode){
+    if(expressionNode.getNumNamedChildren() == 1){
+        std::vector<IdentifierExpression> list;
+        ExpressionType newExpression = handleIdentifierExpression(expressionNode);
+        IdentifierExpression newIdentifierExpression = std::get<IdentifierExpression>(newExpression);
+        list.emplace_back(newIdentifierExpression);
+        return list;
+    }
+
+    auto list = handleHelperCompoundExpression(expressionNode.getNamedChild(0));
+    IdentifierExpression newIdentifierExpression = lexicalLeafRetrieval(expressionNode.getNamedChild(1), source_code);
+    list.emplace_back(newIdentifierExpression);
+    return list;
+}
+
+/* e.g. of CallExpression: winners.size() */
+ExpressionType 
+TreeInterpreter::handleCallExpression(ts::Node parent){
+    std::vector<ts::Node> children = getChildrenNodes(parent);
+    assert(children.size() == 3);
+    CallingExpression expression;
+
+
+    Expression base_expr = buildExpression(children[0]);
+    BuiltIn method_name = lexicalLeafRetrieval(children[1], source_code);
+
+    expression.base_expr = std::make_shared<Expression>(base_expr);
+    expression.method_name = method_name;
+    // std::cout << "DEBUG: " << method_name
+    return expression;
+}
+
+ExpressionType 
+TreeInterpreter::handleIdentifierExpression(ts::Node parent){
+    std::vector<ts::Node> children = getChildrenNodes(parent);
+    assert(children.size() == 1);
+    IdentifierExpression expression = lexicalLeafRetrieval(children[0], source_code);
+    return expression;
+}
+
+ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
+    std::vector<ts::Node> children = getChildrenNodes(expressionNode);
+    std::vector<std::string_view> expressionNodeComposition = nodesToTypes(children);
+
+    std::vector<std::string_view> callingExprComposition = {"expression", "builtin", "argument_list"};
+    std::vector<std::string_view> identifierExprComposition = {"identifier"};
+    std::vector<std::string_view> compoundExprComposition = {"expression", "identifier"};
+    if(expressionNodeComposition == callingExprComposition){
+        return CALLING_EXPR;
+    }else if(expressionNodeComposition == identifierExprComposition){
+        return IDENTIFIER_EXPR;
+    }else if(expressionNodeComposition == compoundExprComposition){
+        return COMPOUND_EXPR;
+    }else{
+        return NONE;
+    }
+}
+
+ExpressionType TreeInterpreter::handleExpressionType(ExprType exprType, ts::Node expressionNode){
+    std::vector<ts::Node> children = getChildrenNodes(expressionNode);
+    switch (exprType)
+    {
+        case CALLING_EXPR:
+            return handleCallExpression(expressionNode);
+            break;
+        case IDENTIFIER_EXPR:
+            return handleIdentifierExpression(expressionNode);
+            break;
+        case COMPOUND_EXPR:
+            return handleCompoundExpression(expressionNode);
+            break;
+        default:
+            return std::monostate();
+            break;
+    }
+}
+
+Expression TreeInterpreter::buildExpression(ts::Node expressionNode){
+   ExprType expressionType = getExpressionType(expressionNode);
+   Expression expression = handleExpressionType(expressionType, expressionNode);
+   return expression;
+}
+
+
+
+void TreeInterpreter::showExpression(ts::Node expr_node){
+    std::vector<ts::Node> children = getChildrenNodes(expr_node);
+    std::vector<std::string> corresponding_names = nodesToLex(children);
+    std::vector<std::string_view> corresponding_types = nodesToTypes(children);
+    for(size_t i = 0; i < children.size(); i++){
+        std::cout << corresponding_names[i] << " : " << corresponding_types[i] << std::endl;
+    }
 }
 
 

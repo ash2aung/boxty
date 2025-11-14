@@ -12,22 +12,58 @@ struct ForEach;
 struct Match;
 struct Extend;
 
-//expression structs
-struct BuiltIn;
-struct DiscardExpression;
+/*expression nodes to be visited*/
+enum ExprType {
+  CALLING_EXPR,
+  IDENTIFIER_EXPR,
+  COMPOUND_EXPR,
+  NONE
+};
+
+struct Expression; 
+using BuiltIn = std::string;
+
+
+
+struct ArgumentListExpression{
+    std::vector<std::shared_ptr<Expression>> base_expr;
+    bool empty;
+};
+
+struct CallingExpression{
+    std::shared_ptr<Expression> base_expr;
+    BuiltIn method_name;
+    ArgumentListExpression list;
+};
+
+
+using IdentifierExpression = std::string;
+
+struct CompoundExpression{
+    std::vector<IdentifierExpression> exprs;
+};
+
 
 using RuleStructure = std::variant<
     std::monostate,
-    ForEach,
-    Match,
-    Extend
+    ForEach
 >; //to be visited by RuleExecuter
 
-using Expression = std::variant<
+
+
+using ExpressionType = std::variant<
     std::monostate,
-    DiscardExpression,
-    BuiltIn
+    CallingExpression,
+    IdentifierExpression,
+    CompoundExpression,
+    ArgumentListExpression
 >; //to be visited by ExpressionEvaluator
+
+struct Expression{
+    ExpressionType type;
+    Expression() = default;
+    Expression(ExpressionType t) : type(t){}
+};
 
 using Integer = int;
 using ListName = std::string;
@@ -41,16 +77,6 @@ using MatchPair = std::pair<MatchCandidate, StatementList>;
 using IntegerExpression = std::string;
 
 
-/*expression nodes to be visited*/
-struct DiscardExpression{
-    IntegerExpression expr;
-    DiscardExpression(IntegerExpression new_expr) : expr(new_expr){}
-};
-
-struct BuiltIn{
-    std::unique_ptr<Expression> base;
-    std::string method;
-};
 
 
 
@@ -75,33 +101,45 @@ struct Extend{
 
 struct Discard{
     ListName list_name;
-    DiscardExpression expr;
+    Expression expr;
+    Discard(Expression new_expr, ListName new_name) : expr(new_expr), list_name(new_name){}
 };
 
 
 
 struct MockGameState{
-    MockGameState(ValueTypeWrapper c) : constants(c){}
+    MockGameState(const ValueTypeWrapper& c);
     ValueTypeWrapper constants;
-    ValueTypeWrapper variables;
     ValueTypeWrapper state;
+    ValueTypeWrapper& operator[](std::string key);
 };
+
+
 //Visitor pattern to be used here
 struct RuleExecuter{
-    // ExpressionEvaluator evaluator;
+    ExpressionEvaluator* evaluator;
     MockGameState context;
     RuleExecuter(ValueTypeWrapper new_context) : context(new_context){}
-    void operator()(const ForEach& structure);
-    void operator()(const Match& structure);
-    void operator()(const Extend& structure);
     void operator()(std::monostate mono);
+    void operator()(const ForEach& structure);
+    // void operator()(const Match& structure);
+    // void operator()(const Extend& structure);
+    
 };
 
 
 
 
-// struct ExpressionEvaluator{
-//     MockGameState& context;
-// };
+struct ExpressionEvaluator{
+    // ExpressionEvaluator
+    std::shared_ptr<MockGameState> context;
+    ExpressionEvaluator(MockGameState& gs);
+    ValueTypeWrapper operator()(const CallingExpression& structure);
+    ValueTypeWrapper operator()(const IdentifierExpression& structure);
+    ValueTypeWrapper operator()(const CompoundExpression& structure);
+    ValueTypeWrapper operator()(const ArgumentListExpression& structure);
+    ValueTypeWrapper operator()(std::monostate mono);
+};
 
 void execute_statement(RuleStructure& structure, RuleExecuter& exec);
+ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec);
