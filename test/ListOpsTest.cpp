@@ -141,26 +141,26 @@ TEST_F(ListOperationsTest, SortByKeyInt) {
 }
 
 // Deal //
-// TEST_F(ListOperationsTest, DealDistributesCardsToPlayers) {
-//     List aExpected = WrapList("Ace", "Queen");
-//     List bExpected = WrapList("King", "Jack");
-//     std::vector<std::string> players = {"Alice", "Bob"};
-//     std::map<std::string, List> lists;
+TEST_F(ListOperationsTest, DealDistributesCardsToPlayers) {
+    List aExpected = WrapList("Ace", "Queen");
+    List bExpected = WrapList("King", "Jack");
+    std::vector<std::string> players = {"Alice", "Bob"};
+    std::map<std::string, List> lists;
 
-//     ListOperations::deal(lists, 2, players, deck);
+    ListOperations::deal(lists, 2, players, deck);
 
-//     EXPECT_EQ(lists["Alice"].get().value.size(), 2);
-//     EXPECT_EQ(lists["Bob"].get().value.size(), 2);
-//     EXPECT_EQ(lists["Alice"].get().value, aExpected);
-//     EXPECT_EQ(lists["Bob"].get().value, bExpected);
-// }
+    EXPECT_EQ(lists["Alice"].size(), 2);
+    EXPECT_EQ(lists["Bob"].size(), 2);
+    EXPECT_EQ(lists["Alice"], aExpected);
+    EXPECT_EQ(lists["Bob"], bExpected);
+}
 
-// TEST_F(ListOperationsTest, DealThrowsOnNegativeCount) {
-//     std::vector<std::string> players = {"Alice", "Bob"};
-//     std::map<std::string, List> lists;
+TEST_F(ListOperationsTest, DealThrowsOnNegativeCount) {
+    std::vector<std::string> players = {"Alice", "Bob"};
+    std::map<std::string, List> lists;
 
-//     EXPECT_THROW(ListOperations::deal(lists, -1, players, deck), std::invalid_argument);
-// }
+    EXPECT_THROW(ListOperations::deal(lists, -1, players, deck), std::invalid_argument);
+}
 
 // Discard //
 TEST_F(ListOperationsTest, DiscardRemovesItemsFromFront) {

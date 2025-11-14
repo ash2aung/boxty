@@ -10,6 +10,7 @@ protected:
     List weapons;
     List numbers;
     List strings;
+    List cakes;
 
     void SetUp() override {
         weapons = WrapList(
@@ -21,6 +22,8 @@ protected:
         numbers = WrapList(1,2,3,4);
 
         strings = WrapList("apple", "banana", "coconut");
+
+        cakes = WrapList("vanilla", "chocolate", "red velvet", "cookies and cream");
     }
 };
 
@@ -72,4 +75,48 @@ TEST_F(ListAttributesTest, ContainsMapListReturnsTrueIfKeyValuePresent) {
 }
 
 // Collect //
-// TODO: Add test cases for collect
+TEST_F(ListAttributesTest, CollectFiltersInts) {
+    auto result = ListOperations::collect(numbers, [](const ValueTypeWrapper& value) {
+        return (boost::variant2::get<int>(value.value)%2) == 0;
+    });
+
+    ASSERT_EQ(result.size(), 2);
+    EXPECT_EQ(boost::variant2::get<int>(result[0].get().value), 2);
+    EXPECT_EQ(boost::variant2::get<int>(result[1].get().value), 4);
+
+}
+
+TEST_F(ListAttributesTest, CollectFiltersStrings) {
+    auto result = ListOperations::collect(cakes, [](const ValueTypeWrapper& value) {
+        const auto& string = boost::variant2::get<std::string>(value.value);
+        return string.starts_with("c");
+    });
+
+    ASSERT_EQ(result.size(), 2);
+    EXPECT_EQ(boost::variant2::get<std::string>(result[0].get().value), "chocolate");
+    EXPECT_EQ(boost::variant2::get<std::string>(result[1].get().value), "cookies and cream");
+
+}
+
+TEST_F(ListAttributesTest, CollectOnEmptyListReturnsEmpty) {
+    List empty;
+    auto result = ListOperations::collect(empty, [](const ValueTypeWrapper&) {
+        return true;
+    });
+
+    EXPECT_TRUE(result.empty());
+}
+
+TEST_F(ListAttributesTest, CollectReturnsEmptyListIfPredicateIsNull) {
+    auto result = ListOperations::collect(numbers, nullptr);
+
+    EXPECT_TRUE(result.empty());
+}
+
+TEST_F(ListAttributesTest, CollectReturnsEmptyListIfPredicateFiltersEverythingOut) {
+    auto result = ListOperations::collect(numbers, [](const ValueTypeWrapper& value) {
+        return boost::variant2::get<int>(value.value) == 0;
+    });
+
+    EXPECT_TRUE(result.empty());
+}

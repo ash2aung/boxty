@@ -151,8 +151,8 @@ List ListOperations::collect(const List& list, const std::function<bool(const Va
     
     // TODO: Decide if this should return entire list or an empty one
     if (!predicate) {
-        spdlog::warn("ListOperations::collect(): No predicate function, returning entire list.");
-        return list;
+        spdlog::warn("ListOperations::collect(): No predicate function, returning empty list.");
+        return result;
     }
 
     std::ranges::copy_if(list, std::back_inserter(result), [&](const auto& element) {
