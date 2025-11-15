@@ -5,7 +5,6 @@ add_library(core
   src/GameSession.cpp
   src/User.cpp
   src/Lobby.cpp
-  src/hardcodedRSP_GameState.cpp
   src/InputChoice.cpp
   src/InputText.cpp
   src/InputRange.cpp
