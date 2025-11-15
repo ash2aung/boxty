@@ -35,6 +35,11 @@ struct ValueTypeWrapper{
     operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
     ValueTypeWrapper() : value(std::string{}) {}
     ValueTypeWrapper(ValueType value);
+    ValueTypeWrapper(const ValueTypeWrapper& other) = default;
+    ValueTypeWrapper(ValueTypeWrapper&& other) noexcept = default;
+    ValueTypeWrapper& operator=(const ValueTypeWrapper& other) = default;
+    ValueTypeWrapper& operator=(ValueTypeWrapper&& other) noexcept = default;
+    
 };
 
 
