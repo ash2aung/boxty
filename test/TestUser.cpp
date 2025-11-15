@@ -54,3 +54,4 @@ TEST(User, CopyAndMoveSemantics) {
     User b = a; // copy
     EXPECT_EQ(a.getName(), b.getName());
 }
+*/
