@@ -690,9 +690,6 @@ ts::Tree TreeInterpreter::parseGameSpec(std::string &path)
 }
 
 
-
-
-
 std::vector<std::string_view> TreeInterpreter::nodesToTypes(std::vector<ts::Node> &list)
 {
     auto corresponding_types = list | std::views::transform([](ts::Node node)

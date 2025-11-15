@@ -41,7 +41,7 @@ struct MockListOperations{
 
 ValueTypeWrapper& MockGameState::operator[](std::string key){
     try{
-        ValueType stateMap = state.value;
+        ValueType& stateMap = state.value;
         auto actualizedStateMap = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&stateMap);
         if(actualizedStateMap->contains(key)){
             // ValueTypeWrapper& wrapper = actualizedStateMap[key].get();
@@ -100,7 +100,7 @@ std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrap
 ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& structure){
     std::cout << "IdentifierExpression visited! " << std::endl;
     std::string key = structure;
-    MockGameState c = *context;
+    MockGameState& c = *context;
     ValueTypeWrapper& v = c[key];
     return v;
 
@@ -109,7 +109,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& str
 ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& structure){
     std::vector<IdentifierExpression> list = structure.exprs;
     assert(list.size() > 1);
-    MockGameState gameContext = *context;
+    MockGameState& gameContext = *context;
     ValueTypeWrapper curr;
     bool hasValue = false;
     for(IdentifierExpression identifier : list){

@@ -96,7 +96,26 @@ like winners.size() -> where the base expression is winners,
 size is the builtIn method name, and the list of arguments inside ().
 */
 
-TEST_F(TreeInterpreterTests, buildingCallExpression){
+// TEST_F(TreeInterpreterTests, buildingCallExpression){
+//     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+//     ts::Tree tree = tree4->parseGameSpec(newpath);
+//     ts::Node root_node = tree.getRootNode();
+//     ts::Node rulesNode = root_node.getChildByFieldName("rules");
+//     ts::Node discardExpr = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(0).getNamedChild(0).getNamedChild(0);
+
+//     Expression expr = tree4->buildExpression(discardExpr);
+//     ExpressionType exprType = expr.type;
+//     EXPECT_EQ(exprType.index(), 1);
+//     CallingExpression ce = std::get<CallingExpression>(exprType);
+//     EXPECT_EQ(ce.method_name, "size");
+    
+//     std::shared_ptr<Expression> base_expr = ce.base_expr;
+//     Expression baseExpression = *base_expr;
+//     IdentifierExpression listName = std::get<IdentifierExpression>(baseExpression.type);
+//     EXPECT_EQ(listName, "winners");
+// }
+
+TEST_F(TreeInterpreterTests, evaluatingCallExpression){
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     ts::Tree tree = tree4->parseGameSpec(newpath);
     ts::Node root_node = tree.getRootNode();
@@ -113,4 +132,26 @@ TEST_F(TreeInterpreterTests, buildingCallExpression){
     Expression baseExpression = *base_expr;
     IdentifierExpression listName = std::get<IdentifierExpression>(baseExpression.type);
     EXPECT_EQ(listName, "winners");
+
+    ValueTypeWrapper constants = tree4->parseConstants(root_node);
+    MockGameState gs(constants);
+
+    ValueTypeWrapper v1;
+    v1.value = std::string("dog");
+    ValueTypeWrapper v2;
+    v2.value = std::string("cat");
+
+    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> winners;
+    winners.reserve(2);
+    winners.emplace_back(v1);
+    winners.emplace_back(v2);
+
+    // ValueTypeWrapper state;
+    // std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> map;
+    // state.value = map;
+    // gs.state = state;
+    // gs.state["winners"] = winners;
+    // ExpressionEvaluator eval(gs);
+    // ValueTypeWrapper v = evaluateExpression(expr, eval);
+
 }
