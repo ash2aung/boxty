@@ -143,3 +143,4 @@ TEST_F(LobbyEdgeCaseTest, RejectsBlankNameArgument) {
     ASSERT_TRUE(name.has_value());
     EXPECT_EQ(name.value(), "Bob"); // unchanged
 }
+*/
