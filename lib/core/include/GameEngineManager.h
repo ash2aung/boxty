@@ -53,6 +53,14 @@ struct ExitResult {
     std::vector<std::string> engineMessages;     // lines from GameEngine (if any)
 };
 
+struct JoinResult {
+    bool success = false;
+    std::string error;
+    std::string code;
+    std::string username;
+};
+
+
 // Not working atm
 // Placeholder
     struct PendingCreation {
@@ -77,12 +85,6 @@ struct ExitResult {
     std::function<void(const std::string&)> broadcastToLobby;
     std::function<std::optional<std::string>(networking::Connection)> getUserName;
     void handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt);
-    void handleJoinFlow(networking::Connection c, const std::string& text);
-    //void beginCreateFlow(networking::Connection c); // Begins the interactive "create session" process
-    //void continueCreateFlow(networking::Connection c, const std::string& input); // Continues the "create session" interactive flow
-    void joinSession(networking::Connection c, const std::string& code, const std::optional<std::string>& roleInput = std::nullopt); // Makes connection(user) join the session with the specified `code/ID`
-
-    std::string listSessionsText() const; // Generates a text list of all active sessions (/list)
 
     // Parses and handles user command inputs
     // (/help, /create, /list, /join, /leave, /close, /start, /mute)
@@ -93,8 +95,12 @@ struct ExitResult {
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
     std::string sessionOf(const std::string& code) const; // retrieves the invite code / ID of the session that connection(user) is currently in
     bool sessionExists(const std::string code) const;
+
+    // '/list' handling
+    std::string listSessionsText() const; // Generates a text list of all active sessions (/list)
 	std::vector<std::string> listActiveSessionsCodes() const; // returns a sorted list of invite codes for all active sessions
-    std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions 
+    std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions
+    void executeCmdList(networking::Connection c);
 
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
     bool isJoining(networking::Connection c) const;
@@ -122,6 +128,10 @@ struct ExitResult {
     void closeSession(ExitResult& r); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
 	void executeCmdLeave(networking::Connection c);
 
+    // '/join' handling
+    JoinResult joinSession(networking::Connection c, const std::string& code, bool asPlayer);
+    void executeCmdJoin(networking::Connection c, const std::string& arg);
+
 	void executeCmdStart(networking::Connection c);
 
 	// TODO IO Command Handling
@@ -146,5 +156,5 @@ private:
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinAwaitingRole_;
+    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_;
 };

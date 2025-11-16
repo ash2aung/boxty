@@ -173,7 +173,7 @@ GameEngineManager::isCreating(networking::Connection c) const {
 
 bool
 GameEngineManager::isJoining(networking::Connection c) const {
-    return joinAwaitingRole_.contains(c);
+    return joining_.contains(c);
 }
 
 std::vector<std::string>
@@ -360,89 +360,33 @@ GameEngineManager::handleCreateFlow(networking::Connection c, const std::optiona
     }
 }
 
-// Join a session, if user uses /join in one room to join another room, they will exit the current room and then rejoin the corresponding room.
-void GameEngineManager::joinSession(networking::Connection c, const std::string& code, const std::optional<std::string>& roleInput) {
-    auto session_it = sessions_.find(code);
-    if (session_it == sessions_.end()) {
-        addPendingMessage(c, "[JOIN] Session not found: " + code);
-        return;
+GameEngineManager::JoinResult
+GameEngineManager::joinSession(networking::Connection c, const std::string& code, bool asPlayer) {
+    JoinResult r;
+    r.code = code;
+    r.username = getUserNameOrDefault(c);
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) {
+        r.error = "[JOIN] Session not found.";
+        return r;
     }
-
-    if (isInSession(c)) leaveSession(c);
-
-    if (!roleInput.has_value()) {
-        addPendingMessage(c, "[JOIN] Choose your role: 1 = player, 2 = audience");
-        joinAwaitingRole_[c] = code;
-        return;
+    if (asPlayer && it->second.playersCount() >= static_cast<size_t>(it->second.maxPlayers())) {
+        r.error = "[JOIN] Session is full. You may join as audience.";
+        return r;
     }
-
-    auto trimWhitespace = [](const std::string& s) -> std::string {
-        auto l = s.begin(), r = s.end();
-        while (l != r && std::isspace(static_cast<unsigned char>(*l))) ++l;
-        while (r != l && std::isspace(static_cast<unsigned char>(*(r-1)))) --r;
-        return std::string(l, r);
-    };
-
-    std::string t = trimWhitespace(*roleInput);
-    if (t.empty() || !std::all_of(t.begin(), t.end(),
-                                  [](unsigned char ch){ return std::isdigit(ch); })) {
-        addPendingMessage(c, "[JOIN] Invalid selection. Enter 1 or 2.");
-        return;
+    userCurrentSession_[c] = code;
+    if (asPlayer)
+        it->second.addPlayer(c);
+    else
+        it->second.addAudience(c);
+    if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
+        GameOutput out;
+        itE->second->addPlayer(r.username, out);
     }
-
-    const std::size_t idx = std::stoul(t);
-    if (idx == 0 || idx > 2) {
-        addPendingMessage(c, "[JOIN] Out of range. Enter 1 or 2.");
-        return;
-    }
-
-	std::string name = getUserNameOrDefault(c);
-
-    if (idx == 1) {
-	if (session_it->second.playersCount() >= static_cast<size_t>(session_it->second.maxPlayers())) {
-        addPendingMessage(c, "[JOIN] Session is full. Please /join again if you want to enter as audience.");
-        joinAwaitingRole_.erase(c);
-        return;
-    }
-        userCurrentSession_[c] = code;
-        session_it->second.addPlayer(c);
-
-        if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
-            GameOutput out; itE->second->addPlayer(name, out);
-            for (auto& line : out.lines) addPendingMessage(c, "[TEST] " + line);
-        }
-
-        if (addPendingMessage)
-            addPendingMessage(c, "[JOIN] Joined " + code + ". (role player)");
-        TIMESTAMP_OUT("[ROOM] User:" << name << " | Join Session | Session Code:" << code);
-        sendToSession(code, "[ROOM " + code + "] " + name + " has joined the room as player.");
-        lobbyMuted_.insert(c);
-        joinAwaitingRole_.erase(c);
-
-    } else {
-        userCurrentSession_[c] = code;
-        session_it->second.addAudience(c);
-
-		// Handled outside of if/else
-        //std::string name = "A user";
-        //if (getUserName) { if (auto n = getUserName(c)) { name = *n; } }
-
-        if (addPendingMessage)
-            addPendingMessage(c, "[JOIN] Joined " + code + ". (role audience, you cannot play game but watch)");
-        TIMESTAMP_OUT("[ROOM] User:" << name << " | Join Session | Session Code:" << code);
-        sendToSession(code, "[ROOM " + code + "] " + name + " has joined the room as audience.");
-        lobbyMuted_.insert(c);
-        joinAwaitingRole_.erase(c);
-    }
+    r.success = true;
+    return r;
 }
 
-void GameEngineManager::handleJoinFlow(networking::Connection c, const std::string& text) {
-    auto it = joinAwaitingRole_.find(c);
-    if (it == joinAwaitingRole_.end()) return;
-    const std::string& code = it->second;
-    joinSession(c, code, text);
-    setUserRoom(c, code);
-}
 
 // leave the session by /leave
 GameEngineManager::ExitResult
@@ -561,16 +505,13 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
 
     if (text == "/join") {
         std::string code; iss >> code;
-        if (code.empty()) {
-            addPendingMessage(c, "[JOIN] Usage：/join <Session Code>");
-        } else {
-            joinSession(c, code, std::nullopt);
-        }
+        executeCmdJoin(c, code);
         return;
     }
 
     if (text == "/leave") {
         executeCmdLeave(c);
+        return;
     }
 
     if (text == "/close") { 
@@ -660,6 +601,53 @@ GameEngineManager::setNamedUsers(std::unordered_map<networking::Connection, User
 //		`/help` will call Lobby::executeCmdHelp() which uses IOManager to output the help list
 //		'/create' will call GameEngineManager::executeCmdCreate() which progresses through creating a Game Session
 // ============================================================================
+
+void
+GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& arg) {
+    if (arg.empty()) {
+        addPendingMessage(c, "[JOIN] Usage: /join <SessionCode>");
+        return;
+    }
+    auto waiting = joining_.find(c);
+    if (waiting != joining_.end()) {
+        std::string code = waiting->second;
+        std::string t = trimWhitespace(arg);
+        if (t != "1" && t != "2") {
+            addPendingMessage(c, "[JOIN] Invalid selection. Enter 1 or 2.");
+            return;
+        }
+        bool asPlayer = (t == "1");
+        auto result = joinSession(c, code, asPlayer);
+        joining_.erase(c);
+        if (!result.success) {
+            addPendingMessage(c, result.error);
+            return;
+        }
+        setUserRoom(c, code);
+        lobbyMuted_.insert(c);
+        if (asPlayer)
+            addPendingMessage(c, "[JOIN] Joined " + code + " as player.");
+        else
+            addPendingMessage(c, "[JOIN] Joined " + code + " as audience.");
+
+        sendToSession(code, "[ROOM " + code + "] " + result.username +
+                                 " has joined as " + (asPlayer ? "player." : "audience."));
+        return;
+    }
+    std::string code = arg;
+    if (!sessionExists(code)) {
+        addPendingMessage(c, "[JOIN] Session not found: " + code);
+        return;
+    }
+    if (isInSession(c)) {
+        // TODO Add confirmation
+        leaveSession(c);
+    }
+    addPendingMessage(c, "[JOIN] Choose role: 1 = player, 2 = audience");
+    joining_[c] = code;
+}
+
+
 void
 GameEngineManager::executeCmdLeave(networking::Connection c) {
     ExitResult r = leaveSession(c);

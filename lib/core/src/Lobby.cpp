@@ -238,7 +238,7 @@ Lobby::onMessage(Connection c, const std::string& text) {
     }
     // If in Joining state
     if (gem_.isJoining(c)) { // If the user is currently joining a game room
-        gem_.handleJoinFlow(c, text);
+        gem_.executeCmdJoin(c, text);
         return true;
     }
 
