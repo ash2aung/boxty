@@ -60,6 +60,14 @@ struct JoinResult {
     std::string username;
 };
 
+struct StartResult {
+    bool success = false;
+    std::string error;
+    std::string code;
+    std::vector<std::string> engineLines;
+};
+
+
 
 // Not working atm
 // Placeholder
@@ -95,49 +103,52 @@ struct JoinResult {
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
     std::string sessionOf(const std::string& code) const; // retrieves the invite code / ID of the session that connection(user) is currently in
     bool sessionExists(const std::string code) const;
+    bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
 
     // '/list' handling
-    std::string listSessionsText() const; // Generates a text list of all active sessions (/list)
-	std::vector<std::string> listActiveSessionsCodes() const; // returns a sorted list of invite codes for all active sessions
     std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions
     void executeCmdList(networking::Connection c);
-
-    bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
-    bool isJoining(networking::Connection c) const;
-    void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
+    void executeCmdDebugList(networking::Connection c);
 
     // '/mute' handling
     bool isLobbyMuted(networking::Connection c) const;
     void setLobbyMute(networking::Connection c, bool m);
     void executeCmdMute(networking::Connection c, const std::string& arg);
 
-    //parsing of the SocialGaming files into abstract syntax tree
-    void parseSocialGamingFile(std::string filename);
-
-    void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
-
-
-	bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
-
-	void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r);
-
-	void removeUserFromSessionMaps(networking::Connection c);
-
 	// '/leave' handling
 	ExitResult leaveSession(networking::Connection c); // Makes connection(user) leave the current session
     void closeSession(ExitResult& r); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
 	void executeCmdLeave(networking::Connection c);
+	void removeUserFromSessionMaps(networking::Connection c);
+    void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r);
 
     // '/join' handling
     JoinResult joinSession(networking::Connection c, const std::string& code, bool asPlayer);
     void executeCmdJoin(networking::Connection c, const std::string& arg);
 
+    // '/start' handling
+    StartResult startSession(networking::Connection c);
 	void executeCmdStart(networking::Connection c);
+
+    //parsing of the SocialGaming files into abstract syntax tree
+    void parseSocialGamingFile(std::string filename);
+
+    void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
+
+    bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
+    bool isJoining(networking::Connection c) const;
+    void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
+
+
 
 	// TODO IO Command Handling
 	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
-
+    //void executeCmdLeave(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdClose(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdStart(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdGame(IOManager& io, networking::Connection c, const std::string& args);
+    //void executeCmdList(IOManager& io, networking::Connection c, const std::string& args);
 
 private:
     // Private Helpers

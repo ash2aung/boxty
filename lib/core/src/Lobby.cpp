@@ -155,13 +155,8 @@ void Lobby::announceUserJoined(const std::string& name) {
 }
 
 // ============================================================================
-//  TODO GAME ENGINE MANAGER
+//  TODO GAME ENGINE MANAGER - Currently both feed back all session codes, public or not
 // ============================================================================
-std::vector<std::string>
-Lobby::listActiveSessionCodes() const {
-    return gem_.listActiveSessionsCodes();
-}
-
 std::vector<std::string>
 Lobby::listActivePublicSessionCodes() const {
     return gem_.listActivePublicSessionCodes();

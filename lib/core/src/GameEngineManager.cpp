@@ -28,10 +28,10 @@ namespace {
     std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
 }
 
-
 // ===========================================================
 // Helper Functions (refactored repeated code blocks)
 // ===========================================================
+
 std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
     std::string name = "A user";
@@ -55,10 +55,10 @@ GameEngineManager::sessionExists(const std::string code) const {
 	return true;
 }
 
-
 // ===========================================================
 // Helper Functions for Game Engine
 // ===========================================================
+
 GameEngine*
 GameEngineManager::getGameEngine(const std::string& code) {
     auto it = g_sessionEngines.find(code);
@@ -96,17 +96,37 @@ GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
 }
 
 // ===========================================================
-// GEM User Updates
+// GEM User Related Things
 // ===========================================================
 
 void
 GameEngineManager::setUserRoom(networking::Connection c, const std::string& roomID) {
     if (!namedUsers_) return;
     auto it = namedUsers_->find(c);
-    if (it != namedUsers_->end()) {
+    if (it != namedUsers_->end())
         it->second.setRoomID(roomID);
-    }
 }
+
+void
+GameEngineManager::setNamedUsers(std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users) {
+    namedUsers_ = users;
+}
+
+bool
+GameEngineManager::isInSession(networking::Connection c) const {
+    return userCurrentSession_.contains(c);
+}
+
+bool
+GameEngineManager::isCreating(networking::Connection c) const {
+    return creating_.contains(c);
+}
+
+bool
+GameEngineManager::isJoining(networking::Connection c) const {
+    return joining_.contains(c);
+}
+
 
 // ===========================================================
 // IO for GameEngine
@@ -120,6 +140,9 @@ std::string trimWhitespace(std::string s) {
     return s;
 }
 
+// ===========================================================
+// TODO Temporary - for development purposes
+// ===========================================================
 struct
 GameCatalogEntry { std::string displayName; std::string filename; };
 
@@ -160,44 +183,11 @@ discoverGamesViaParser() {
               });
     return out;
 }
+// TODO End of temp
 
-bool
-GameEngineManager::isInSession(networking::Connection c) const {
-    return userCurrentSession_.contains(c);
-}
-
-bool
-GameEngineManager::isCreating(networking::Connection c) const {
-    return creating_.contains(c);
-}
-
-bool
-GameEngineManager::isJoining(networking::Connection c) const {
-    return joining_.contains(c);
-}
-
-std::vector<std::string>
-GameEngineManager::listActiveSessionsCodes() const {
-    std::vector<std::string> out;
-    out.reserve(sessions_.size());
-    for (auto& kv : sessions_) out.push_back(kv.first);
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
-std::vector<std::string>
-GameEngineManager::listActivePublicSessionCodes() const {
-    std::vector<std::string> out;
-    out.reserve(sessions_.size());
-    for (auto& kv : sessions_) {
-        if (kv.second.visibility() == RoomVisibility::PUBLIC) {
-            out.push_back(kv.first);
-        }
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
+// ===========================================================
+// '/create' Commands
+// ===========================================================
 std::string
 GameEngineManager::generateSessionCode() const {
     static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -211,6 +201,9 @@ GameEngineManager::generateSessionCode() const {
     return code;
 }
 
+// ===========================================================
+// TODO - IO
+// ===========================================================
 void
 GameEngineManager::sendToSession(const std::string& code, const std::string& text) {
     auto it = sessions_.find(code);
@@ -227,6 +220,7 @@ GameEngineManager::sendToSession(const GameSession& gs, const std::string& text)
         }
     }
 }
+// TODO END
 
 void
 GameEngineManager::handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt) {
@@ -360,6 +354,10 @@ GameEngineManager::handleCreateFlow(networking::Connection c, const std::optiona
     }
 }
 
+// =====================================
+// Join Command
+// =====================================
+
 GameEngineManager::JoinResult
 GameEngineManager::joinSession(networking::Connection c, const std::string& code, bool asPlayer) {
     JoinResult r;
@@ -387,6 +385,9 @@ GameEngineManager::joinSession(networking::Connection c, const std::string& code
     return r;
 }
 
+// =====================================
+// Leave and Close Commands
+// =====================================
 
 // leave the session by /leave
 GameEngineManager::ExitResult
@@ -460,18 +461,25 @@ void GameEngineManager::closeSession(ExitResult& r) {
 	    removeUserFromSessionMaps(cc);
 }
 
-// /list
-std::string GameEngineManager::listSessionsText() const {
-    std::ostringstream oss;
-    oss << "[LIST] Active sessions：" << (sessions_.empty() ? " (none)" : "") << "\n";
-    for (const auto& kv : sessions_) {
-        oss << "  - " << kv.first << " (Players = " << kv.second.playersCount()
-            << ", Audiences = " << kv.second.audiencesCount() << ")\n";
+// ======================================
+// List Commands
+// ======================================
+
+std::vector<std::string>
+GameEngineManager::listActivePublicSessionCodes() const {
+    std::vector<std::string> out;
+    out.reserve(sessions_.size());
+    for (auto& kv : sessions_) {
+        if (kv.second.visibility() == RoomVisibility::PUBLIC)
+             out.push_back(kv.first);
     }
-    return oss.str();
+    std::sort(out.begin(), out.end());
+    return out;
 }
 
-// Lobby mute query and setting
+// ======================================
+// Mute Commands
+// ======================================
 bool GameEngineManager::isLobbyMuted(networking::Connection c) const {
     return lobbyMuted_.count(c) > 0;
 }
@@ -499,8 +507,13 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
     }
 
     if (text == "/list")   {
-        addPendingMessage(c, listSessionsText());
+        executeCmdList(c);
         return; 
+    }
+
+    if (text == "/debuglist") {
+        executeCmdDebugList(c);
+        return;
     }
 
     if (text == "/join") {
@@ -520,7 +533,11 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
     }
 
     if (text == "/start") {
-		// TODO Add safeguarding for PlayerCount > MinPlayers and
+        executeCmdStart(c);
+        return;
+
+
+// TODO Add safeguarding for PlayerCount > MinPlayers and
         if (!isInSession(c)) {
             addPendingMessage(c, "[ERROR] You are not in a session.");
             return;
@@ -576,8 +593,6 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
         }
 
 		std::string playerName = getUserNameOrDefault(c);
-        //std::string playerName = "A user";
-        //if (getUserName) { if (auto n = getUserName(c)) playerName = *n; }
 
         GameOutput out;
         itE->second->applyMove(playerName, move, out);
@@ -589,10 +604,38 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
     addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
 }
 
-void
-GameEngineManager::setNamedUsers(std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users) {
-    namedUsers_ = users;
+// ===========================================================
+// '/start' Command
+// ===========================================================
+GameEngineManager::StartResult
+GameEngineManager::startSession(networking::Connection c) {
+    StartResult r;
+    if (!isInSession(c)) {
+        r.error = "[ERROR] You are not in a session.";
+        return r;
+    }
+    r.code = userCurrentSession_[c];
+    auto it = sessions_.find(r.code);
+    if (it == sessions_.end()) {
+        r.error = "[ERROR] Session not found.";
+        return r;
+    }
+    // Only owner can start
+    if (it->second.owner() != c) {
+        r.error = "[ERROR] Only the Owner can start the session.";
+        return r;
+    }
+    // Try to start the engine
+    if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
+        GameOutput out;
+        itE->second->start(out);
+        r.engineLines = std::move(out.lines);
+    }
+
+    r.success = true;
+    return r;
 }
+
 
 
 // ============================================================================
@@ -647,7 +690,6 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
     joining_[c] = code;
 }
 
-
 void
 GameEngineManager::executeCmdLeave(networking::Connection c) {
     ExitResult r = leaveSession(c);
@@ -677,32 +719,18 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
 
 void
 GameEngineManager::executeCmdStart(networking::Connection c) {
-	// TODO Add safeguarding for PlayerCount > MinPlayers
-    if (!isInSession(c)) {
-        addPendingMessage(c, "[ERROR] You are not in a session.");
+    auto r = startSession(c);
+    if (!r.success) {
+        addPendingMessage(c, r.error);
         return;
     }
-	const std::string code = userCurrentSession_[c];
-	if (!sessionExists(code)) {
-		addPendingMessage(c, "[ERROR] Session not found.");
-		return;
-	}
-	if (!isOwnerOfSession(c, code)) {
-		addPendingMessage(c, "[ERROR] Only the Owner can start the game.");
-		return;
-	}
-	std::string ownerName = getUserNameOrDefault(c);
-    if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
-        GameOutput out;
-        itE->second->start(out);
-        for (auto& line : out.lines)
-			sendToSession(code, "[ROOM " + code + "] " + line);
+    for (const auto& line : r.engineLines) {
+        sendToSession(r.code, "[ROOM " + r.code + "] " + line);
     }
-    return;
 }
 
-
-void GameEngineManager::executeCmdMute(networking::Connection c, const std::string& arg) {
+void
+GameEngineManager::executeCmdMute(networking::Connection c, const std::string& arg) {
     if (!isInSession(c)) {
         addPendingMessage(c, "[MUTE] You are not in a room.");
         return;
@@ -718,6 +746,39 @@ void GameEngineManager::executeCmdMute(networking::Connection c, const std::stri
     else {
         addPendingMessage(c, "[MUTE] Usage: /mute on || off");
     }
+}
+
+void
+GameEngineManager::executeCmdList(networking::Connection c) {
+    auto codes = listActivePublicSessionCodes();
+
+    std::ostringstream oss;
+    oss << "[LIST] Public sessions:" << (codes.empty() ? " (none)" : "") << "\n";
+
+    for (const auto& code : codes) {
+        const auto& sess = sessions_.at(code);
+        oss << "  - " << code
+            << " (Players=" << sess.playersCount()
+            << ", Audience=" << sess.audiencesCount() << ")\n";
+    }
+
+    addPendingMessage(c, oss.str());
+}
+
+void
+GameEngineManager::executeCmdDebugList(networking::Connection c) {
+    std::ostringstream oss;
+    oss << "[DEBUGLIST] All sessions:" << (sessions_.empty() ? " (none)" : "") << "\n";
+    for (const auto& kv : sessions_) {
+        const auto& code = kv.first;
+        const auto& sess = kv.second;
+        bool isPublic = (sess.visibility() == RoomVisibility::PUBLIC);
+        oss << "  - " << code
+            << " (Players=" << sess.playersCount()
+            << ", Audience=" << sess.audiencesCount() << ") "
+            << (isPublic ? "[PUBLIC]" : "[PRIVATE]") << "\n";
+    }
+    addPendingMessage(c, oss.str());
 }
 
 /*
