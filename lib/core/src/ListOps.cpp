@@ -1,7 +1,7 @@
 #include "ListOps.h"
 #include <spdlog/spdlog.h>
 
-using Value = ValueType::Value;
+using Value = OldValueType::Value;
 
 void ListOperations::extend(List& list, const List& expression) {
     list.insert(list.end(), expression.begin(), expression.end());
@@ -27,11 +27,11 @@ void ListOperations::shuffle(List& list, std::optional<unsigned> seed) {
 void ListOperations::sort(List& list, std::optional<std::string> key) {
     if (!key) {
         std::ranges::sort(list, [](const Value& a, const Value& b) {
-            return ValueType::compareValues(a, b);
+            return OldValueType::compareValues(a, b);
         });
     } else {
         std::ranges::sort(list, [&](const Value& a, const Value& b) {
-            return ValueType::compareByKey(a, b, *key);
+            return OldValueType::compareByKey(a, b, *key);
         });
     }
 }
@@ -73,7 +73,7 @@ List ListOperations::elements(const List& list) {
     List result;
 
     for (const auto& element : list) {
-        if (std::holds_alternative<ValueType::MapType>(element)) {
+        if (std::holds_alternative<OldValueType::MapType>(element)) {
             result.push_back(element);
         } else {
             spdlog::debug("ListOperations::elements(): element is not a map, excluding it from result");
@@ -87,12 +87,12 @@ List ListOperations::elementsByKey(const List& list, const std::string& key) {
     List result;
 
     for (const auto& element : list) {
-        if (std::holds_alternative<ValueType::MapType>(element)) {
-            const auto& map = std::get<ValueType::MapType>(element);
+        if (std::holds_alternative<OldValueType::MapType>(element)) {
+            const auto& map = std::get<OldValueType::MapType>(element);
             auto it = map.find(key);
 
             if (it != map.end()) {
-                result.push_back(std::visit([] (auto&& inner) -> ValueType::Value {
+                result.push_back(std::visit([] (auto&& inner) -> OldValueType::Value {
                     return inner;
                 }, it->second));
             } else {
@@ -107,22 +107,22 @@ List ListOperations::elementsByKey(const List& list, const std::string& key) {
     return result;
 }
 
-bool ListOperations::contains(const List& list, const ValueType::Value& value) {
+bool ListOperations::contains(const List& list, const OldValueType::Value& value) {
     return std::ranges::any_of(list, [&](const auto& element) {
-        if (!ValueType::compareValues(element, value) && !ValueType::compareValues(value, element)) {
+        if (!OldValueType::compareValues(element, value) && !OldValueType::compareValues(value, element)) {
             return true;
         }
 
         //TODO: Need to figure out of contains should be able to handle maps
-        if (std::holds_alternative<ValueType::MapType>(element)) {
-            const auto& map = std::get<ValueType::MapType>(element);
+        if (std::holds_alternative<OldValueType::MapType>(element)) {
+            const auto& map = std::get<OldValueType::MapType>(element);
 
             for (const auto& [key, val] : map) {
-                ValueType::Value wrappedVal = std::visit([] (auto&& inner) -> ValueType::Value {
+                OldValueType::Value wrappedVal = std::visit([] (auto&& inner) -> OldValueType::Value {
                     return inner;
                 }, val);
 
-                if (!ValueType::compareValues(wrappedVal, value) && !ValueType::compareValues(value, wrappedVal)) {
+                if (!OldValueType::compareValues(wrappedVal, value) && !OldValueType::compareValues(value, wrappedVal)) {
                     return true;
                 }
             }
@@ -132,7 +132,7 @@ bool ListOperations::contains(const List& list, const ValueType::Value& value) {
     });
 }
 
-List ListOperations::collect(const List& list, const std::function<bool(const ValueType::Value&)>& predicate) {
+List ListOperations::collect(const List& list, const std::function<bool(const OldValueType::Value&)>& predicate) {
     List result;
     
     // TODO: Decide if this should return entire list or an empty one

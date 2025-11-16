@@ -25,6 +25,8 @@ target_include_directories(core
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${boost_variant_SOURCE_DIR}/include
+    ${boost_variant2_SOURCE_DIR}/include
 )
 
 
