@@ -66,6 +66,22 @@ const GameEngine* GameEngineManager::getGameEngine(const std::string& code) cons
     return nullptr;
 }
 
+void GameEngineManager::collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r) {
+    if (auto* engine = getGameEngine(code)) {
+        GameOutput out;
+        for (auto& name : playerNames)
+            engine->removePlayer(name, out);
+        for (auto& line : out.lines)
+            r.engineMessages.push_back(std::move(line));
+    }
+}
+
+void GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
+    userCurrentSession_.erase(c);
+    lobbyMuted_.erase(c);
+}
+
+
 // ===========================================================
 // IO for GameEngine
 // ===========================================================
@@ -410,9 +426,9 @@ void GameEngineManager::handleJoinFlow(networking::Connection c, const std::stri
 }
 
 // leave the session by /leave
-GameEngineManager::LeaveResult
+GameEngineManager::ExitResult
 GameEngineManager::leaveSession(networking::Connection c) {
-    LeaveResult r;
+    ExitResult r;
     if (!isInSession(c))
         return r;
     r.wasInSession = true;
@@ -429,16 +445,12 @@ GameEngineManager::leaveSession(networking::Connection c) {
     // Owner -> delegate
     if (isOwnerOfSession(c, r.code)) {
         r.wasOwnerOfSession = true;
-        closeSessionIfOwner(c, r);
+        closeSession(r);
         return r;
     }
     // Remove from GameEngine
-    if (auto* engine = getGameEngine(r.code)) {
-        GameOutput out;
-        engine->removePlayer(r.leaveCaller, out);
-        for (auto& line : out.lines)
-            r.engineMessages.push_back(std::move(line));
-    }
+    collectForEngineRemoval(r.code, {r.leaveCaller}, r);
+
     // Remove from session
     it->second.remove(c);
     // Session now empty?
@@ -448,13 +460,12 @@ GameEngineManager::leaveSession(networking::Connection c) {
         g_sessionEngines.erase(r.code);
     }
     // Clean up mapping
-    userCurrentSession_.erase(c);
-    lobbyMuted_.erase(c);
+    removeUserFromSessionMaps(c);
     return r;
 }
 
 // If the user is the owner, close the session and return all members to the lobby.
-void GameEngineManager::closeSessionIfOwner(networking::Connection owner, LeaveResult& r) {
+void GameEngineManager::closeSession(ExitResult& r) {
     r.wasOwnerOfSession = true;
     r.sessionClosed = true;
     auto it = sessions_.find(r.code);
@@ -471,24 +482,19 @@ void GameEngineManager::closeSessionIfOwner(networking::Connection owner, LeaveR
             toRemove.push_back(kv.first);
     }
     // Remove players from GameEngine
-    if (auto* engine = getGameEngine(r.code)) {
-        GameOutput out;
-        for (auto cc : toRemove) {
-            auto pname = getUserNameOrDefault(cc);
-            engine->removePlayer(pname, out);
-            r.removedPlayers.push_back(std::move(pname));
-        }
-        for (auto& line : out.lines)
-            r.engineMessages.push_back(std::move(line));
-    }
+
+	std::vector<std::string> names;
+	names.reserve(toRemove.size());
+	for (auto cc : toRemove)
+    	names.push_back(getUserNameOrDefault(cc));
+	r.removedPlayers = names;
+	collectForEngineRemoval(r.code, names, r);
     // Remove session + engine
     sessions_.erase(it);
     g_sessionEngines.erase(r.code);
     // Remove mappings
-    for (auto cc : toRemove) {
-        userCurrentSession_.erase(cc);
-        lobbyMuted_.erase(cc);
-    }
+    for (auto cc : toRemove)
+	    removeUserFromSessionMaps(cc);
 }
 
 // /list
@@ -653,7 +659,7 @@ void GameEngineManager::setNamedUsers(std::unordered_map<networking::Connection,
 //}
 
 void GameEngineManager::executeCmdLeave(networking::Connection c) {
-    LeaveResult r = leaveSession(c);
+    ExitResult r = leaveSession(c);
     if (!r.wasInSession) {
         addPendingMessage(c, "[LEAVE] You are not in a session.");
         return;

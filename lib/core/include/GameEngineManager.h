@@ -35,7 +35,7 @@ class GameEngineManager {
 public:
 
 // IO Structs
-struct LeaveResult {
+struct ExitResult {
     bool wasInSession = false;
     bool wasOwnerOfSession = false;
     bool sessionClosed = false;
@@ -100,13 +100,16 @@ struct LeaveResult {
 
     void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
 
-	std::string getUserNameOrDefault(networking::Connection c); // Get User name or default "A user"
+
 	bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
 
+	void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r);
+
+	void removeUserFromSessionMaps(networking::Connection c);
 
 	// Leave
-	LeaveResult leaveSession(networking::Connection c); // Makes connection(user) leave the current session
-    void closeSessionIfOwner(networking::Connection c, LeaveResult& r); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
+	ExitResult leaveSession(networking::Connection c); // Makes connection(user) leave the current session
+    void closeSession(ExitResult& r); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
 
 
     // Commands
@@ -117,6 +120,9 @@ struct LeaveResult {
 
 
 private:
+
+	std::string getUserNameOrDefault(networking::Connection c); // Get User name or default "A user"
+
 	// Game Engine
 	GameEngine* getGameEngine(const std::string& code);
 	const GameEngine* getGameEngine(const std::string& code) const;
