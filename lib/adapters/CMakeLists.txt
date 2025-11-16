@@ -17,6 +17,7 @@ add_library(adapters
   src/Client.cpp
   src/GameSpecification.cpp
   src/Rule.cpp
+  src/RuleVisitor.cpp
 )
 
 
