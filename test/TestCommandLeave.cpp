@@ -7,8 +7,39 @@ static networking::Connection C(int id) {
     return networking::Connection(static_cast<uintptr_t>(id));
 }
 
-TEST(GameEngineManagerLeaveTest, LeaveWhenNotInSession) {
-    GameEngineManager gem;
+struct TestEngineManager : GameEngineManager {
+    TestEngineManager() {
+        broadcastToLobby = [](const std::string&) {};
+        addPendingMessage = [](networking::Connection, const std::string&) {};
+    }
+
+    // Helper: inject a bare session + user mapping
+    void forceAddSession(networking::Connection c,
+                         const std::string& code,
+                         bool asOwner = true) {
+        // Create the session if it doesn't exist yet
+        if (!sessions_.count(code)) {
+            GameSession session{code, c, /*maxPlayers*/ 10, /*rounds*/ 1};
+            sessions_.emplace(code, std::move(session));
+        }
+
+        // Put this user in that session
+        userCurrentSession_[c] = code;
+        lobbyMuted_.insert(c);
+
+        // If not owner, just add as player; do not change owner
+        if (!asOwner) {
+            sessions_.at(code).addPlayer(c);
+        }
+    }
+};
+
+// =============================================================
+// TESTS
+// =============================================================
+
+TEST(TestEngineManager, LeaveWhenNotInSession) {
+    TestEngineManager gem;
     auto r = gem.leaveSession(C(1));
 
     EXPECT_FALSE(r.wasInSession);
@@ -16,10 +47,10 @@ TEST(GameEngineManagerLeaveTest, LeaveWhenNotInSession) {
     EXPECT_TRUE(r.code.empty());
 }
 
-TEST(GameEngineManagerLeaveTest, LeaveWhenSessionMissing) {
-    GameEngineManager gem;
+TEST(TestEngineManager, LeaveWhenSessionMissing) {
+    TestEngineManager gem;
 
-    gem.joinSession(C(1), "ABC", std::nullopt);
+    gem.forceAddSession(C(1), "ABC");
     auto r1 = gem.leaveSession(C(1));
     EXPECT_TRUE(r1.wasInSession);
 
@@ -29,11 +60,14 @@ TEST(GameEngineManagerLeaveTest, LeaveWhenSessionMissing) {
     EXPECT_TRUE(r2.code.empty());
 }
 
-TEST(GameEngineManagerLeaveTest, NormalLeaveDoesNotCloseSession) {
-    GameEngineManager gem;
+TEST(TestEngineManager, NormalLeaveDoesNotCloseSession) {
+    TestEngineManager gem;
 
-    gem.joinSession(C(10), "ROOM", std::nullopt); // owner
-    gem.joinSession(C(20), "ROOM", std::nullopt); // second user
+    // Owner C10
+    gem.forceAddSession(C(10), "ROOM", true);
+
+    // Second player C20
+    gem.forceAddSession(C(20), "ROOM", false);
 
     auto r = gem.leaveSession(C(20));
 
@@ -45,10 +79,11 @@ TEST(GameEngineManagerLeaveTest, NormalLeaveDoesNotCloseSession) {
     EXPECT_FALSE(gem.isInSession(C(20)));
 }
 
-TEST(GameEngineManagerLeaveTest, LastPlayerLeavingClosesSession) {
-    GameEngineManager gem;
+TEST(TestEngineManager, LastPlayerLeavingClosesSession) {
+    TestEngineManager gem;
 
-    gem.joinSession(C(99), "SOLO", std::nullopt);
+    // Single player/owner
+    gem.forceAddSession(C(99), "SOLO", true);
 
     auto r = gem.leaveSession(C(99));
 
@@ -58,11 +93,14 @@ TEST(GameEngineManagerLeaveTest, LastPlayerLeavingClosesSession) {
     EXPECT_FALSE(gem.isInSession(C(99)));
 }
 
-TEST(GameEngineManagerLeaveTest, OwnerLeavingClosesSessionAndAllPlayers) {
-    GameEngineManager gem;
+TEST(TestEngineManager, OwnerLeavingClosesSessionAndAllPlayers) {
+    TestEngineManager gem;
 
-    gem.joinSession(C(1), "S", std::nullopt);
-    gem.joinSession(C(2), "S", std::nullopt);
+    // Owner
+    gem.forceAddSession(C(1), "S", true);
+
+    // Second player
+    gem.forceAddSession(C(2), "S", false);
 
     auto r = gem.leaveSession(C(1));
 
@@ -73,17 +111,20 @@ TEST(GameEngineManagerLeaveTest, OwnerLeavingClosesSessionAndAllPlayers) {
     EXPECT_FALSE(gem.isInSession(C(2)));
 }
 
-TEST(GameEngineManagerLeaveTest, OwnerCloseWorksWithoutEngine) {
-    GameEngineManager gem;
+TEST(TestEngineManager, OwnerCloseWorksWithoutEngine) {
+    TestEngineManager gem;
 
-    gem.joinSession(C(10), "G", std::nullopt);
-    gem.joinSession(C(11), "G", std::nullopt);
+    // Owner
+    gem.forceAddSession(C(10), "G", true);
+
+    // Second player
+    gem.forceAddSession(C(11), "G", false);
 
     auto r = gem.leaveSession(C(10));
 
     EXPECT_TRUE(r.wasOwnerOfSession);
     EXPECT_TRUE(r.sessionClosed);
 
-    // No engine, so no messages is correct
+    // No engine attached => no engine messages
     EXPECT_TRUE(r.engineMessages.empty());
 }
