@@ -55,6 +55,8 @@ struct ExitResult {
 
 struct JoinResult {
     bool success = false;
+    bool alreadyInSession = false;
+    bool needsRoleChoice = false;
     std::string error;
     std::string code;
     std::string username;
@@ -67,43 +69,61 @@ struct StartResult {
     std::vector<std::string> engineLines;
 };
 
+struct CreateResult {
+    enum class Status {
+        Continue,     // still creating
+        Prompt,       // send a prompt to user
+        Error,        // bad input
+        Complete      // session created
+    } status;
 
+    std::string prompt;   // for Prompt or Error
+    std::string error;    // if status == Error
+    std::string code;     // filled when Complete
+};
 
-// Not working atm
-// Placeholder
-    struct PendingCreation {
-        enum class Step {
-            ChooseType,
-            ChooseMaxPlayers,
-            ChooseRounds,
-        };
-
-        Step step = Step::ChooseType;
-
-        std::vector<std::string> catalog;
-
-        std::string gameType;
-        GameSpecification spec;
-        int maxPlayers = 0;
-        int rounds = 0;
-    };
+struct PendingCreation {
+    enum class Step {
+        ChooseGame,
+        ChooseMinMax,
+        ChooseRounds,
+        ChooseAudience,
+        ChooseVisibility
+    } step;
+    std::vector<std::string> catalog; // filenames
+    std::string gameType;
+    GameSpecification spec;
+    int minPlayers = 0;
+    int maxPlayers = 0;
+    int rounds = 0;
+    bool audienceAllowed = true;
+    RoomVisibility visibility = RoomVisibility::PUBLIC;
+};
 
     // Callbacks: bound by the Lobby, used for sending messages, broadcasting, or querying usernames
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
     std::function<void(const std::string&)> broadcastToLobby;
     std::function<std::optional<std::string>(networking::Connection)> getUserName;
 
-    // TODO - Needs refactoring still
-    void handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt);
+    void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
 
     //parsing of the SocialGaming files into abstract syntax tree
     void parseSocialGamingFile(std::string filename);
 
-    // Session Checking
+    // Session References
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
     std::string sessionOf(const std::string& code) const; // retrieves the invite code / ID of the session that connection(user) is currently in
     bool sessionExists(const std::string code) const;
     bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
+
+    // '/create' handling
+    CreateResult handleChooseGame(PendingCreation& pc, const std::string& t);
+    CreateResult handleChooseMinMax(PendingCreation& pc, const std::string& t);
+    CreateResult handleChooseRounds(PendingCreation& pc, const std::string& t);
+    CreateResult handleChooseAudience(PendingCreation& pc, const std::string& t);
+    CreateResult handleChooseVisibility(PendingCreation& pc, const std::string& t);
+    std::string finalizeCreation(networking::Connection c, PendingCreation& pc);
+    void executeCmdCreate(networking::Connection c, const std::string& input);
 
     // '/list' handling
     std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions
@@ -123,8 +143,8 @@ struct StartResult {
     void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r);
 
     // '/join' handling
-    JoinResult joinSession(networking::Connection c, const std::string& code, bool asPlayer);
-    void executeCmdJoin(networking::Connection c, const std::string& arg);
+    JoinResult joinSession(networking::Connection c, const std::string& code, std::optional<bool> asPlayer = std::nullopt);
+    void executeCmdJoin(networking::Connection c, const std::string& input);
 
     // '/start' handling
     StartResult startSession(networking::Connection c);
@@ -133,25 +153,19 @@ struct StartResult {
     // room chat
     void executeCmdRoomChat(networking::Connection c, const std::string& message);
 
-    // game actions
+    // '/<action>'
     void executeCmdGameAction(networking::Connection c, const std::string& move);
 
-
-
+    // Flow checks
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
     bool isJoining(networking::Connection c) const;
 
 
-
-	// TODO IO Command Handling
-
     // TODO Remove
-    // Parses and handles user command inputs
-    // (/help, /create, /list, /join, /leave, /close, /start, /mute)
     void handleCommand(networking::Connection c, const std::string& cmdline);
     void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
 
-
+    // TODO Implement
 	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdLeave(IOManager& io, networking::Connection c, const std::string& args);
@@ -167,7 +181,6 @@ private:
 	GameEngine* getGameEngine(const std::string& code);
 	const GameEngine* getGameEngine(const std::string& code) const;
     std::string generateSessionCode() const; // Generates a unique 6-character invite code (A-Z, 0-9)
-     void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
 
     void sendToSession(const GameSession& gs, const std::string& text); // broadcast to all members using a GameSession object directly
 
@@ -177,5 +190,6 @@ private:
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_;
+    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_; // Connections currently in the joining flow
+    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_; // Users who are currently trying to join a game from within a game
 };

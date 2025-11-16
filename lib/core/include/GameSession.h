@@ -36,6 +36,9 @@ class GameSession {
 public:
     using Connection = networking::Connection;
 
+    void setAudienceAllowed(bool allowed) { audienceAllowed_ = allowed; }
+    bool audienceAllowed() const { return audienceAllowed_; }
+
     GameSession() = default;
 
     // Creates a session with the specified `code` and `owner`;
@@ -82,4 +85,6 @@ private:
     RoomVisibility visibility_ = RoomVisibility::PUBLIC;
     int maxPlayers_ = 0;
     int maxRounds_ = 0;
+
+    bool audienceAllowed_ = true;
 };

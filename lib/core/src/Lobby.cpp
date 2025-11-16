@@ -228,7 +228,7 @@ Lobby::onMessage(Connection c, const std::string& text) {
     }
     // If in Create state
     if (gem_.isCreating(c)) { // If the user is currently creating a game room
-        gem_.handleCreateFlow(c, text);
+        gem_.executeCmdCreate(c, text);
         return true;
     }
     // If in Joining state
