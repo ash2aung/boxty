@@ -92,12 +92,12 @@ struct StartResult {
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
     std::function<void(const std::string&)> broadcastToLobby;
     std::function<std::optional<std::string>(networking::Connection)> getUserName;
+
+    // TODO - Needs refactoring still
     void handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt);
 
-    // Parses and handles user command inputs
-    // (/help, /create, /list, /join, /leave, /close, /start, /mute)
-    void handleCommand(networking::Connection c, const std::string& cmdline);
-
+    //parsing of the SocialGaming files into abstract syntax tree
+    void parseSocialGamingFile(std::string filename);
 
     // Session Checking
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
@@ -130,18 +130,28 @@ struct StartResult {
     StartResult startSession(networking::Connection c);
 	void executeCmdStart(networking::Connection c);
 
-    //parsing of the SocialGaming files into abstract syntax tree
-    void parseSocialGamingFile(std::string filename);
+    // room chat
+    void executeCmdRoomChat(networking::Connection c, const std::string& message);
 
-    void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
+    // game actions
+    void executeCmdGameAction(networking::Connection c, const std::string& move);
+
+
 
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
     bool isJoining(networking::Connection c) const;
-    void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
 
 
 
 	// TODO IO Command Handling
+
+    // TODO Remove
+    // Parses and handles user command inputs
+    // (/help, /create, /list, /join, /leave, /close, /start, /mute)
+    void handleCommand(networking::Connection c, const std::string& cmdline);
+    void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
+
+
 	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdLeave(IOManager& io, networking::Connection c, const std::string& args);
@@ -157,7 +167,7 @@ private:
 	GameEngine* getGameEngine(const std::string& code);
 	const GameEngine* getGameEngine(const std::string& code) const;
     std::string generateSessionCode() const; // Generates a unique 6-character invite code (A-Z, 0-9)
-
+     void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
 
     void sendToSession(const GameSession& gs, const std::string& text); // broadcast to all members using a GameSession object directly
 
