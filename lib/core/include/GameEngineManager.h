@@ -127,14 +127,11 @@ private:
 	GameEngine* getGameEngine(const std::string& code);
 	const GameEngine* getGameEngine(const std::string& code) const;
 
-    // Generates a unique 6-character invite code (A–Z, 0–9)
-    // Ensures no conflict with existing sessions
-    std::string generateSessionCode() const;
+    std::string generateSessionCode() const; // Generates a unique 6-character invite code (A-Z, 0-9)
     void sendToSession(const GameSession& gs, const std::string& text); // broadcast to all members using a GameSession object directly
 
     // The reason for using unordered_map here is to enable lookup by key rather than sequential traversal
     std::unordered_map<std::string, GameSession> sessions_; // Map of all sessions
-    //std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> inSessionOf_; // Mapping of each connection(user) to its current session
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_; // Mapping of each connection(user) to its current session
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts

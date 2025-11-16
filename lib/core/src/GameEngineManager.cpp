@@ -86,7 +86,6 @@ void GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
 // IO for GameEngine
 // ===========================================================
 
-
 static std::string trimWhitespace(std::string s) {
     auto not_space = [](unsigned char ch){ return !std::isspace(ch); };
     s.erase(s.begin(), std::find_if(s.begin(), s.end(), not_space));
@@ -144,12 +143,6 @@ bool GameEngineManager::isCreating(networking::Connection c) const {
 bool GameEngineManager::isJoining(networking::Connection c) const {
     return joinAwaitingRole_.contains(c);
 }
-
-// Not used?
-//std::string GameEngineManager::sessionOf(networking::Connection c) const {
-//    if (auto it = userCurrentSession_.find(c); it != userCurrentSession_.end()) return it->second;
-//    return {};
-//}
 
 std::vector<std::string> GameEngineManager::listActiveSessionsCodes() const {
     std::vector<std::string> out;
@@ -374,13 +367,11 @@ void GameEngineManager::joinSession(networking::Connection c, const std::string&
 	std::string name = getUserNameOrDefault(c);
 
     if (idx == 1) {
-        if (session_it->second.playersCount() >= session_it->second.maxPlayers()) {
-            {
-                addPendingMessage(c, "[JOIN] Session is full. Please /join again if you want to enter as audience.");
-            }
-            joinAwaitingRole_.erase(c);
-            return;
-        }
+	if (session_it->second.playersCount() >= static_cast<size_t>(session_it->second.maxPlayers())) {
+        addPendingMessage(c, "[JOIN] Session is full. Please /join again if you want to enter as audience.");
+        joinAwaitingRole_.erase(c);
+        return;
+    }
         userCurrentSession_[c] = code;
         session_it->second.addPlayer(c);
 
@@ -566,6 +557,7 @@ void GameEngineManager::handleCommand(networking::Connection c, const std::strin
     }
 
     if (text == "/start") {
+		// TODO Add safeguarding for PlayerCount > MinPlayers and
         if (!isInSession(c)) {
             addPendingMessage(c, "[ERROR] You are not in a session.");
             return;
@@ -577,13 +569,7 @@ void GameEngineManager::handleCommand(networking::Connection c, const std::strin
             return;
         }
         if (it->second.owner() == c) {
-            //TIMESTAMP_OUT("User:" << name << " | Use command | /start"); // Server side output
 			std::string ownerName = getUserNameOrDefault(c);
-            //std::string ownerName = "A user";
-            //if (getUserName) {
-            //    if (auto n = getUserName(c)) ownerName = *n;
-            //}
-            //TIMESTAMP_OUT("[ROOM] User:" << ownerName << " | Start Session | Session Code:" << code); // Server side output
 
             if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
                 GameOutput out;
@@ -653,10 +639,6 @@ void GameEngineManager::handleCommand(networking::Connection c, const std::strin
 void GameEngineManager::setNamedUsers(std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users) {
     namedUsers_ = users;
 }
-
-//void GameEngineManager::executeCmdCreate(networking::Connection c, const std::string& input) {
-	//
-//}
 
 void GameEngineManager::executeCmdLeave(networking::Connection c) {
     ExitResult r = leaveSession(c);
