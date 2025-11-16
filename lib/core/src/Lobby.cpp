@@ -210,7 +210,6 @@ Lobby::onDisconnect(Connection c) {
     // This technically triggers an error message "[ERROR] Only Owner can close the current session" if user is not owning any session,
     // but since the user has already disconnected, they will not receive it.
     // The purpose is to ensure, in a simple way, that any session owned by a disconnected user is properly closed and destroyed.
-    gem_.closeSessionIfOwner(c);
     // Similarly, when a user disconnects, they automatically leave the session.
     gem_.leaveSession(c);
 

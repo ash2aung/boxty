@@ -16,6 +16,7 @@
 
 //class IOManager; // forward declaration
 
+class GameEngine;
 
 namespace networking { struct Message; }
 
@@ -32,6 +33,20 @@ namespace networking { struct Message; }
 
 class GameEngineManager {
 public:
+
+// IO Structs
+struct LeaveResult {
+    bool wasInSession = false;
+    bool wasOwnerOfSession = false;
+    bool sessionClosed = false;
+
+    std::string code;
+    std::string leaveCaller; // User who used /leave command
+
+    std::vector<std::string> removedPlayers;     // players disconnected because session closed
+    std::vector<std::string> engineMessages;     // lines from GameEngine (if any)
+};
+
 // Not working atm
 // Placeholder
     struct PendingCreation {
@@ -60,8 +75,6 @@ public:
     //void beginCreateFlow(networking::Connection c); // Begins the interactive "create session" process
     //void continueCreateFlow(networking::Connection c, const std::string& input); // Continues the "create session" interactive flow
     void joinSession(networking::Connection c, const std::string& code, const std::optional<std::string>& roleInput = std::nullopt); // Makes connection(user) join the session with the specified `code/ID`
-    void leaveSession(networking::Connection c); // Makes connection(user) leave the current session
-    void closeSessionIfOwner(networking::Connection c); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
 
     std::string listSessionsText() const; // Generates a text list of all active sessions (/list)
 
@@ -85,16 +98,29 @@ public:
     //parsing of the SocialGaming files into abstract syntax tree
     void parseSocialGamingFile(std::string filename);
 
-    // network session adapter for each session that takes the room id code
-    //std::shared_ptr<NetworkSessionAdapter> getAdapterForSession(const std::string& room_id);
     void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);
 
+	std::string getUserNameOrDefault(networking::Connection c); // Get User name or default "A user"
+	bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
+
+
+	// Leave
+	LeaveResult leaveSession(networking::Connection c); // Makes connection(user) leave the current session
+    void closeSessionIfOwner(networking::Connection c, LeaveResult& r); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
+
+
     // Commands
+	void executeCmdLeave(networking::Connection c);
 	// Work in Progress - implemented in Sprint 4
 	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
 
+
 private:
+	// Game Engine
+	GameEngine* getGameEngine(const std::string& code);
+	const GameEngine* getGameEngine(const std::string& code) const;
+
     // Generates a unique 6-character invite code (A–Z, 0–9)
     // Ensures no conflict with existing sessions
     std::string generateSessionCode() const;
@@ -102,11 +128,11 @@ private:
 
     // The reason for using unordered_map here is to enable lookup by key rather than sequential traversal
     std::unordered_map<std::string, GameSession> sessions_; // Map of all sessions
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> inSessionOf_; // Mapping of each connection(user) to its current session
+    //std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> inSessionOf_; // Mapping of each connection(user) to its current session
+    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_; // Mapping of each connection(user) to its current session
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
-    // store one adapter per game session, using the session code as the key.
-    //std::unordered_map<std::string, std::shared_ptr<NetworkSessionAdapter>> sessionAdapters_;
+
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinAwaitingRole_;
 };
