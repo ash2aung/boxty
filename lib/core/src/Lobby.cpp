@@ -35,6 +35,7 @@ void Lobby::bindGemCallbacks() {
             return it->second.getName();
         return std::nullopt;
     };
+    gem_.setNamedUsers(&registeredConnections_);
 }
 
 // ============================================================================

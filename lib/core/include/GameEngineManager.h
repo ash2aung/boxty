@@ -18,6 +18,9 @@
 
 class GameEngine;
 
+
+
+
 namespace networking { struct Message; }
 
 // Responsible for managing the lifecycle and routing of all game sessions (GameSession):
@@ -33,6 +36,9 @@ namespace networking { struct Message; }
 
 class GameEngineManager {
 public:
+
+// For testing
+friend struct TestEngineManager;
 
 // IO Structs
 struct ExitResult {
@@ -82,18 +88,22 @@ struct ExitResult {
     // (/help, /create, /list, /join, /leave, /close, /start, /mute)
     void handleCommand(networking::Connection c, const std::string& cmdline);
 
+
+    // Session Checking
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
-    std::string sessionOf(networking::Connection c) const; // retrieves the invite code / ID of the session that connection(user) is currently in
-    std::vector<std::string> listActiveSessionsCodes() const; // returns a sorted list of invite codes for all active sessions
+    std::string sessionOf(const std::string& code) const; // retrieves the invite code / ID of the session that connection(user) is currently in
+    bool sessionExists(const std::string code) const;
+	std::vector<std::string> listActiveSessionsCodes() const; // returns a sorted list of invite codes for all active sessions
     std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions 
 
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
     bool isJoining(networking::Connection c) const;
     void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
 
-    // Lobby mute control: determines whether a connection(user) in a session receives lobby broadcasts (/mute on|off)
+    // '/mute' handling
     bool isLobbyMuted(networking::Connection c) const;
     void setLobbyMute(networking::Connection c, bool m);
+    void executeCmdMute(networking::Connection c, const std::string& arg);
 
     //parsing of the SocialGaming files into abstract syntax tree
     void parseSocialGamingFile(std::string filename);
@@ -107,35 +117,34 @@ struct ExitResult {
 
 	void removeUserFromSessionMaps(networking::Connection c);
 
-	// Leave
+	// '/leave' handling
 	ExitResult leaveSession(networking::Connection c); // Makes connection(user) leave the current session
     void closeSession(ExitResult& r); // If connection(user) is the owner of its current session, close the session and return all members to the lobby
-
-
-    // Commands
 	void executeCmdLeave(networking::Connection c);
-	// Work in Progress - implemented in Sprint 4
+
+	void executeCmdStart(networking::Connection c);
+
+	// TODO IO Command Handling
 	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
     //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
 
 
 private:
-
+    // Private Helpers
 	std::string getUserNameOrDefault(networking::Connection c); // Get User name or default "A user"
-
-	// Game Engine
+    void setUserRoom(networking::Connection c, const std::string& roomID);
 	GameEngine* getGameEngine(const std::string& code);
 	const GameEngine* getGameEngine(const std::string& code) const;
-
     std::string generateSessionCode() const; // Generates a unique 6-character invite code (A-Z, 0-9)
+
+
     void sendToSession(const GameSession& gs, const std::string& text); // broadcast to all members using a GameSession object directly
 
-    // The reason for using unordered_map here is to enable lookup by key rather than sequential traversal
+    // Data Members
     std::unordered_map<std::string, GameSession> sessions_; // Map of all sessions
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_; // Mapping of each connection(user) to its current session
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
-
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinAwaitingRole_;
 };
