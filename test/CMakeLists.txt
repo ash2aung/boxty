@@ -40,6 +40,8 @@ target_include_directories(AllTests
         ${CMAKE_SOURCE_DIR}/lib/core/include
         ${CMAKE_SOURCE_DIR}/lib/adapters/include
         ${CMAKE_SOURCE_DIR}/lib/networking/include
+        ${boost_variant_SOURCE_DIR}/include
+        ${boost_variant2_SOURCE_DIR}/include
 )
 
 
