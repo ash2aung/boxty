@@ -31,6 +31,7 @@ struct ValueTypeWrapper{
     ValueTypeWrapper& operator[](int index);
     ValueTypeWrapper& operator[](std::string key);
     ValueTypeWrapper& operator=(ValueType other_value);
+    explicit operator int();
     operator std::string();
     operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
     ValueTypeWrapper() : value(std::string{}) {}

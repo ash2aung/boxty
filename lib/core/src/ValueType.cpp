@@ -34,6 +34,18 @@ ValueTypeWrapper::operator std::string()
     }
 }
 
+ValueTypeWrapper::operator int()
+{
+    if (const int *val = boost::variant2::get_if<int>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to int failed");
+    }
+}
+
 ValueTypeWrapper::operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>(){
      if (const std::vector<boost::recursive_wrapper<ValueTypeWrapper>> *val = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&value))
     {
