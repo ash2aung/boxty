@@ -75,6 +75,7 @@ private:
     std::optional<std::string> validateNameRequest(const std::string& name) const;
     bool isNameValid(const std::string& name) const;
     bool isNameTaken(const std::string& name) const;
+    bool isRenaming(networking::Connection c) const; // in renaming process
 
     // -----------------------------------------------------------------------------
     //  GEM integration
@@ -97,6 +98,7 @@ private:
     // -----------------------------------------------------------------------------
     std::unordered_map<networking::Connection, User, networking::ConnectionHash> registeredConnections_;
     std::unordered_set<networking::Connection, networking::ConnectionHash> unregisteredConnections_;
+    std::unordered_set<networking::Connection, networking::ConnectionHash> renaming_; // for those in the name change process flow
     std::deque<networking::Message> pending_;
 
     //GameEngineManager* gem_; // will be created as a pointer when implementing IOManager

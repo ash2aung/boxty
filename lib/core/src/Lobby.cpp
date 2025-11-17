@@ -23,6 +23,11 @@ std::string Lobby::trimWhitespace(std::string s) {
     return s;
 }
 
+bool
+Lobby::isRenaming(networking::Connection c) const {
+    return renaming_.contains(c);
+}
+
 void Lobby::bindGemCallbacks() {
     gem_.addPendingMessage = [this](Connection c, const std::string& s) {
         addPendingMessage(c, s);
@@ -106,8 +111,10 @@ bool Lobby::removeRegisteredUser(Connection c) {
 
 Lobby::NameChangeResult
 Lobby::applyUserName(Connection c, const std::string& name) {
-    if (setUserName(c, name))
+    if (setUserName(c, name)) {
+        renaming_.erase(c);
         return NameChangeResult::Renamed;
+    }
     addRegisteredUser(c, name);
     return NameChangeResult::NewlyRegistered;
 }
@@ -236,7 +243,11 @@ Lobby::onMessage(Connection c, const std::string& text) {
         gem_.executeCmdJoin(c, text);
         return true;
     }
-
+    if (isRenaming(c)) {
+        renaming_.erase(c);
+        executeCmdName(c, text);
+        return true;
+    }
     if (!text.empty() && text[0] == '/') {
         // Try to handle lobby-specific commands first
         if (handleLocalCommand(c, text)) {
@@ -247,7 +258,10 @@ Lobby::onMessage(Connection c, const std::string& text) {
         return true;
     }
     // TODO Split between Lobby and GEM chat
-    executeLobbyChat(c, text);
+    if (!gem_.isInSession(c))
+        executeLobbyChat(c, text);
+    //else
+        //executeRoomChat(c, text);
     return true;
 }
 
@@ -313,27 +327,23 @@ void Lobby::executeCmdHelp(networking::Connection c) {
 // -----------------------------------------------------------------------------
 // /name
 // -----------------------------------------------------------------------------
-void Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate) {
-    // This will be called by any unregistered users who send a message to guide them through the naming process
-    // 0. Name must have at least one character
+void
+Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate) {
+    // If user typed "/name" with no args, we ask them for the new name
     if (nameCandidate.empty()) {
-        addPendingMessage(c, "[LOBBY] Please enter a username.");
+        renaming_.insert(c);
+        addPendingMessage(c, "[NAME] Please enter your new username:");
         return;
     }
-    // 1. Validate username
     if (auto err = validateNameRequest(nameCandidate)) {
-        // Tells User why it failed (invalid, empty, taken, etc)
         addPendingMessage(c, *err);
         return;
     }
-    //const bool wasUnregistered = (isUnregistered(c);
-    // 2. Update user state
     auto result = applyUserName(c, nameCandidate);
     if (result == Lobby::NameChangeResult::NewlyRegistered)
         announceUserJoined(nameCandidate);
-    // 3. Output messages
     if (result == Lobby::NameChangeResult::Renamed) {
-        addPendingMessage(c, "[NAME] Your username is set to: " + nameCandidate);
+        addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
         broadcastMessage(getOnlineUsersList());
     }
 }
