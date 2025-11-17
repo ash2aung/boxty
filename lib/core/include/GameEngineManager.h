@@ -160,7 +160,6 @@ struct PendingCreation {
     bool isCreating(networking::Connection c) const; // checks whether connection(user) is currently in the creation flow
     bool isJoining(networking::Connection c) const;
 
-
     // TODO Remove
     void handleCommand(networking::Connection c, const std::string& cmdline);
     void sendToSession(const std::string& code, const std::string& text); // Sends a text message to all members of the specified session (chat in room only)
