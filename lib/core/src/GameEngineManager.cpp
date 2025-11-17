@@ -1,28 +1,19 @@
-#include "GameEngineManager.h"
 #include <random>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
 #include <iostream>
-//#include "NetworkSessionAdapter.h"
-#include "TimeStamp.h"
-
 #include <dirent.h>
 #include <sys/types.h>
 #include <cstring>
 #include <optional>
 
+#include "GameEngineManager.h"
+#include "TimeStamp.h"
 #include "TreeInterpreter.h"
 #include "GameEngine.h"
 #include <unordered_map>
 #include <memory>
-// Updates:
-// Restrict use of the /create command within a game session room.
-// The room will be destroyed if the owner disconnects.
-// The room will be destroyed if the owner use /leave command.
-// Lobby chats are not displayed by default after user entering a room. Add a new command to toggle it on and off. /mute on|off
-// When a user uses /join in one room to join another, they will exit the current room and then rejoin the corresponding room.
-// The user's name will be displayed when they join a session (and also when they leave).
 
 namespace {
     std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
@@ -273,9 +264,17 @@ GameEngineManager::handleChooseRounds(PendingCreation& pc, const std::string& in
         return r;
     }
     pc.rounds = value;
-    pc.step = PendingCreation::Step::ChooseAudience;
-    r.status = CreateResult::Status::Prompt;
-    r.prompt = "[CREATE] Allow audience? (yes/no)";
+
+    // Bypasses Audience and Room Visibility for now
+    pc.audienceAllowed = true;
+    pc.visibility = RoomVisibility::PUBLIC;
+    r.status = CreateResult::Status::Complete;
+
+    // Uncomment this when active
+    //pc.step = PendingCreation::Step::ChooseAudience;
+    //r.status = CreateResult::Status::Prompt;
+    //r.prompt = "[CREATE] Allow audience? (yes/no)";
+
     return r;
 }
 
@@ -392,9 +391,8 @@ GameEngineManager::joinSession(networking::Connection c, const std::string& code
             return r;
         }
         sess.addPlayer(c);
-    } else {
+    } else
         sess.addAudience(c);
-    }
     userCurrentSession_[c] = code;
     lobbyMuted_.insert(c);
     if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
@@ -402,6 +400,7 @@ GameEngineManager::joinSession(networking::Connection c, const std::string& code
         itE->second->addPlayer(r.username, out);
     }
     r.success = true;
+	setUserRoom(c, code);
     return r;
 }
 
@@ -496,6 +495,7 @@ GameEngineManager::listActivePublicSessionCodes() const {
 bool GameEngineManager::isLobbyMuted(networking::Connection c) const {
     return lobbyMuted_.count(c) > 0;
 }
+
 void GameEngineManager::setLobbyMute(networking::Connection c, bool m) {
     if (m) lobbyMuted_.insert(c);
     else   lobbyMuted_.erase(c);
@@ -506,7 +506,6 @@ void
 GameEngineManager::handleCommand(networking::Connection c, const std::string& cmdline) {
     std::istringstream iss(cmdline);
     std::string text; iss >> text;
-
 	std::string name = getUserNameOrDefault(c);
 	TIMESTAMP_OUT("User:" << name << " | Use command | " << text); // Server side output
 
@@ -517,38 +516,31 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
         }
         executeCmdCreate(c, text);
     }
-
     if (text == "/list")   {
         executeCmdList(c);
         return; 
     }
-
     if (text == "/debuglist") {
         executeCmdDebugList(c);
         return;
     }
-
     if (text == "/join") {
         std::string code; iss >> code;
         executeCmdJoin(c, code);
         return;
     }
-
     if (text == "/leave") {
         executeCmdLeave(c);
         return;
     }
-
     if (text == "/close") { 
        	executeCmdLeave(c);
         return; 
     }
-
     if (text == "/start") {
         executeCmdStart(c);
         return;
     }
-
     if (text == "/mute") {
         std::string arg;
         iss >> arg;
@@ -562,7 +554,6 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
         executeCmdGameAction(c, move);
         return;
     }
-
     executeCmdRoomChat(c, cmdline);
 }
 
@@ -593,7 +584,6 @@ GameEngineManager::startSession(networking::Connection c) {
         itE->second->start(out);
         r.engineLines = std::move(out.lines);
     }
-
     r.success = true;
     return r;
 }
@@ -663,17 +653,14 @@ GameEngineManager::executeCmdMute(networking::Connection c, const std::string& a
 void
 GameEngineManager::executeCmdList(networking::Connection c) {
     auto codes = listActivePublicSessionCodes();
-
     std::ostringstream oss;
     oss << "[LIST] Public sessions:" << (codes.empty() ? " (none)" : "") << "\n";
-
     for (const auto& code : codes) {
         const auto& sess = sessions_.at(code);
         oss << "  - " << code
             << " (Players=" << sess.playersCount()
             << ", Audience=" << sess.audiencesCount() << ")\n";
     }
-
     addPendingMessage(c, oss.str());
 }
 
@@ -732,11 +719,10 @@ GameEngineManager::executeCmdGameAction( networking::Connection c, const std::st
     return;
 }
 
-
 void
 GameEngineManager::executeCmdCreate(networking::Connection c, const std::string& input) {
     if (isInSession(c)) {
-        addPendingMessage(c, "[ERROR] Return to LOBBY before creating a game.");
+        addPendingMessage(c, "[CREATE] You are already in a game. Please '/leave' to be able to create a game.");
         return;
     }
     if (!isCreating(c)) {
@@ -812,13 +798,13 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
     if (auto confirm = joinConfirm_.find(c); confirm != joinConfirm_.end()) {
         std::string reply = trimWhitespace(arg);
         std::string target = confirm->second;
-        if (reply == "yes") {
+        if (reply == "yes" || reply == "y") {
             joinConfirm_.erase(c);
             leaveSession(c);
             executeCmdJoin(c, target);
             return;
         }
-        if (reply == "no") {
+        if (reply == "no" || reply == "n") {
             joinConfirm_.erase(c);
             addPendingMessage(c, "[JOIN] Cancelled.");
             return;
@@ -837,7 +823,7 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
             "[JOIN] You are currently in session " + current +
             ". Leave and join " + r.code + "? (yes/no)"
         );
-        joinConfirm_[c] = r.code;
+       joinConfirm_[c] = r.code;
         return;
     }
     if (r.needsRoleChoice) {
@@ -851,14 +837,3 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
     }
     addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
 }
-
-/*
-void GameEngineManager::executeCmdCreate(IOManager& io, networking::Connection c, const std::string&) {
-    io.queueMessage(c, IOManager::Channel::Lobby, "Creating a new session...");
-    // TODO: actual create session logic
-}
-void GameEngineManager::executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args) {
-    io.queueMessage(c, IOManager::Channel::Lobby, "Joining session: " + args);
-    // TODO: actual join logic
-}
-*/
