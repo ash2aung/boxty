@@ -4,7 +4,6 @@ add_library(core
   src/GameSession.cpp
   src/User.cpp
   src/Lobby.cpp
-  src/hardcodedRSP_GameState.cpp
   src/InputChoice.cpp
   src/InputText.cpp
   src/InputRange.cpp
@@ -25,6 +24,8 @@ target_include_directories(core
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${boost_variant_SOURCE_DIR}/include
+    ${boost_variant2_SOURCE_DIR}/include
 )
 
 

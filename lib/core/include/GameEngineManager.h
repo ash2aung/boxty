@@ -23,7 +23,7 @@ class GameEngine;
 
 namespace networking { struct Message; }
 
-// Responsible for managing the lifecycle and routing of all game sessions (GameSession):
+// Responsible for managing the lifecycle and routing of all gams (GameSession):
 // 1. Create rooms (via command /create -> select type / player count / rounds)
 // 2. Join, leave, or close rooms (/join, /leave, /close)
 // 3. Handle in-session broadcasts, lobby broadcasts, and mute control (/mute on|off)

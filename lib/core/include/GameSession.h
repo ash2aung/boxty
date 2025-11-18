@@ -1,7 +1,8 @@
 #pragma once
 
 #include "Server.h"
-#include "hardcodedRSP_GameState.h"
+// #include "hardcodedRSP_GameState.h"
+#include "GameState.h"
 #include "RoomVisibility.h"
 
 #include <unordered_set>
@@ -43,7 +44,12 @@ public:
 
     // Creates a session with the specified `code` and `owner`;
     // at the same time, automatically adds the `owner` to the player set (players_) to ensure the owner is inside the room (Owner are also player).
-    GameSession(std::string code, Connection owner, int maxPlayers, int maxRounds, RoomVisibility visibility = RoomVisibility::PUBLIC);
+    GameSession(std::string code,
+        Connection owner, 
+        std::shared_ptr<const GameSpecification> spec,
+        int maxPlayers, 
+        int maxRounds, 
+        RoomVisibility visibility = RoomVisibility::PUBLIC);
 
     const std::string& code() const { return code_; } // Retrieves the session's invite code / ID (Currently are same).
     Connection owner() const { return owner_; } // Retrieves the session owner's connection.
@@ -67,8 +73,8 @@ public:
     std::size_t playersCount()   const { return players_.size(); } // Gets the number of players.
     std::size_t audiencesCount() const { return audiences_.size(); } // Gets the number of audiences.
 
-    game::GameState& gameState() { return gameState_; }
-    const game::GameState& gameState() const { return gameState_; }
+    GameState& gameState() { return gameState_; }
+    const GameState& gameState() const { return gameState_; }
 
     void setVisibility(RoomVisibility v);
     RoomVisibility visibility() const;
@@ -81,7 +87,8 @@ private:
     Connection owner_{}; // The connection of the session owner.
     std::unordered_set<Connection, networking::ConnectionHash> players_; // set of players
     std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
-    game::GameState gameState_;
+    std::shared_ptr<const GameSpecification> spec_; // immutable 
+    GameState gameState_;
     RoomVisibility visibility_ = RoomVisibility::PUBLIC;
     int maxPlayers_ = 0;
     int maxRounds_ = 0;
