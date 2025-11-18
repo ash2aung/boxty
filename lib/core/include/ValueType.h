@@ -6,9 +6,18 @@
 #include <map>
 #include <variant>
 #include <ranges>
+#include <sstream>
 #include <stdexcept>
 #include <boost/variant2/variant.hpp>
 #include <boost/variant/recursive_wrapper.hpp>
+
+template<typename... Ts>
+struct Overload : Ts... { 
+    using Ts::operator()...; 
+};
+
+template<typename... Ts>
+Overload(Ts...) -> Overload<Ts...>;
 
 //struct Value;
 struct ValueTypeWrapper;
@@ -30,13 +39,19 @@ struct ValueTypeWrapper{
     using Map = ValueMap;
 
     ValueType value;
-    ValueTypeWrapper& operator[](const int& index);
+
+    ValueTypeWrapper& operator[](const int index);
     ValueTypeWrapper& operator[](const std::string& key);
     ValueTypeWrapper& at(const std::string& key);
+
+    const ValueTypeWrapper& operator[](const int index) const;
+    const ValueTypeWrapper& operator[](const std::string& key) const;
+    const ValueTypeWrapper& at(const std::string& key) const;
+
     ValueTypeWrapper& operator=(ValueType other_value);
 
-    operator std::string();
-    operator List();
+    operator std::string() const;
+    operator List() const;
 
     bool operator==(const ValueTypeWrapper& value) const;
     bool operator!=(const ValueTypeWrapper& value) const;

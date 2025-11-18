@@ -1,17 +1,26 @@
 #include "ValueType.h"
 #include <spdlog/spdlog.h>
 
-ValueTypeWrapper& ValueTypeWrapper::operator[](const int& index) {
+const ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) const {
     if (!boost::variant2::holds_alternative<List>(value)) {
         throw std::runtime_error("ValueTypeWrapper: value is not a list");
     }
 
     auto& list = boost::variant2::get<List>(value);
     if (index < 0 || static_cast<size_t>(index) >= list.size()) {
-        throw std::runtime_error("ValueTypeWrapper: list index out of range");
+        throw std::runtime_error("ValueTypeWrapper: index " + std::to_string(index) 
+            + " out of range[0, " + std::to_string(list.size()) + "]");
     }
 
     return list[index].get();
+}
+
+ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) {
+    return const_cast<ValueTypeWrapper&> (static_cast<const ValueTypeWrapper&>(*this)[index]);
+}
+
+const ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) const {
+    return at(key);
 }
 
 ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) {
@@ -24,7 +33,7 @@ ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) {
     return map[key].get();
 }
 
-ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) {
+const ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) const {
     if (!boost::variant2::holds_alternative<Map>(value)) {
         throw std::runtime_error("ValueTypeWrapper: value is not a map");
     }
@@ -32,13 +41,17 @@ ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) {
     auto& map = boost::variant2::get<Map>(value);
     auto it = map.find(key);
     if (it == map.end()) {
-        throw std::runtime_error("ValueTypeWrapper: " + key + " does not exist in map");
+        throw std::runtime_error("ValueTypeWrapper: Key " + key + " does not exist in map");
     }
 
     return it->second.get();    
 }
 
-ValueTypeWrapper::operator std::string()
+ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) {
+    return const_cast<ValueTypeWrapper&> (static_cast<const ValueTypeWrapper&>(*this).at(key));
+}
+
+ValueTypeWrapper::operator std::string() const
 {
     if (const std::string *val = boost::variant2::get_if<std::string>(&value))
     {
@@ -50,7 +63,7 @@ ValueTypeWrapper::operator std::string()
     }
 }
 
-ValueTypeWrapper::operator List(){
+ValueTypeWrapper::operator List() const{
      if (const List *val = boost::variant2::get_if<List>(&value))
     {
         return *val;
@@ -91,57 +104,45 @@ bool ValueTypeWrapper::equals(const ValueTypeWrapper& a, const ValueTypeWrapper&
         return false;
     }
 
-    if (boost::variant2::holds_alternative<int>(valueA)) {
-        return boost::variant2::get<int>(valueA) == boost::variant2::get<int>(valueB);
-    }
-
-    if (boost::variant2::holds_alternative<double>(valueA)) {
-        return boost::variant2::get<double>(valueA) == boost::variant2::get<double>(valueB);
-    }
-
-    if (boost::variant2::holds_alternative<bool>(valueA)) {
-        return boost::variant2::get<bool>(valueA) == boost::variant2::get<bool>(valueB);
-    }
-
-    if (boost::variant2::holds_alternative<std::string>(valueA)) {
-        return boost::variant2::get<std::string>(valueA) == boost::variant2::get<std::string>(valueB);
-    }
-
-    if (boost::variant2::holds_alternative<List>(valueA)) {
-        const auto& listA = boost::variant2::get<List>(valueA);
-        const auto& listB = boost::variant2::get<List>(valueB);
-
-        if (listA.size() != listB.size()) {
-            return false;
-        }
-
-        for (auto [i, wrappedA] : listA | std::views::enumerate) {
-            const auto& wrappedB = listB[i];
-            if (!equals(wrappedA.get(), wrappedB.get())) {
+    return boost::variant2::visit(Overload{
+        [&](int valA) { 
+            return valA == boost::variant2::get<int>(valueB); 
+        },
+        [&](double valA) { 
+            return valA == boost::variant2::get<double>(valueB); 
+        },
+        [&](bool valA) { 
+            return valA == boost::variant2::get<bool>(valueB); 
+        },
+        [&](const std::string& valA) { 
+            return valA == boost::variant2::get<std::string>(valueB); 
+        },
+        [&](const List& listA) {
+            const auto& listB = boost::variant2::get<List>(valueB);
+            if (listA.size() != listB.size()) {
                 return false;
             }
-        }   
-        return true;
-    }
-
-    if (boost::variant2::holds_alternative<Map>(valueA)) {
-        const auto& mapA = boost::variant2::get<Map>(valueA);
-        const auto& mapB = boost::variant2::get<Map>(valueB);
-
-        if (mapA.size() != mapB.size()) {
-            return false;
-        }
-
-        for (const auto& [key, valueA] : mapA) {
-            auto it = mapB.find(key);
-            if (it == mapB.end() || !equals(valueA.get(), it->second.get())) {
+            for (const auto& [i, wrappedA] : listA | std::views::enumerate) {
+                if (!equals(wrappedA.get(), listB[i].get())) {
+                    return false;
+                }
+            }
+            return true;
+        },
+        [&](const Map& mapA) {
+            const auto& mapB = boost::variant2::get<Map>(valueB);
+            if (mapA.size() != mapB.size()) {
                 return false;
             }
-        }   
-        return true;
-    }
-
-    return false;
+            for (const auto& [key, valA] : mapA) {
+                auto it = mapB.find(key);
+                if (it == mapB.end() || !equals(valA.get(), it->second.get())) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }, valueA);
 }
 
 bool ValueTypeWrapper::lessThan(const ValueTypeWrapper& a, const ValueTypeWrapper& b) {
@@ -154,76 +155,102 @@ bool ValueTypeWrapper::lessThan(const ValueTypeWrapper& a, const ValueTypeWrappe
         return valueA.index() < valueB.index();
     }
 
-    if (boost::variant2::holds_alternative<int>(valueA)) {
-        return boost::variant2::get<int>(valueA) < boost::variant2::get<int>(valueB);
-    }
+    return boost::variant2::visit(Overload{
+        [&](int valA) { 
+            return valA < boost::variant2::get<int>(valueB); 
+        },
+        [&](double valA) { 
+            return valA < boost::variant2::get<double>(valueB); 
+        },
+        [&](bool valA) { 
+            return valA < boost::variant2::get<bool>(valueB); 
+        },
+        [&](const std::string& valA) { 
+            return valA < boost::variant2::get<std::string>(valueB); 
+        },
+        [&](const List& listA) {
+            const auto& listB = boost::variant2::get<List>(valueB);
+            size_t compareLength = std::min(listA.size(), listB.size());
 
-    if (boost::variant2::holds_alternative<double>(valueA)) {
-        return boost::variant2::get<double>(valueA) < boost::variant2::get<double>(valueB);
-    }
+            for (const auto& [i, wrappedA] : listA | std::views::enumerate) {
+                if (static_cast<size_t>(i) >= compareLength) {
+                    break;
+                }
+                const auto& wrappedB = listB[i];
+                
+                if (lessThan(wrappedA.get(), wrappedB.get())) {
+                    return true;
+                }
+                if (lessThan(wrappedB.get(), wrappedA.get())) {
+                    return false;
+                }
+            }
+            return listA.size() < listB.size();
+        },
+        [&](const Map& mapA) {
+            const auto& mapB = boost::variant2::get<Map>(valueB);
+            
+            auto itA = mapA.begin();
+            auto itB = mapB.begin();
 
-    if (boost::variant2::holds_alternative<bool>(valueA)) {
-        return boost::variant2::get<bool>(valueA) < boost::variant2::get<bool>(valueB);
-    }
+            while (itA != mapA.end() && itB != mapB.end()) {
+                if (itA->first != itB->first) {
+                    return itA->first < itB->first;
+                }
+                
+                if (lessThan(itA->second.get(), itB->second.get())) {
+                    return true;
+                }
+                if (lessThan(itB->second.get(), itA->second.get())) {
+                    return false;
+                }
 
-    if (boost::variant2::holds_alternative<std::string>(valueA)) {
-        return boost::variant2::get<std::string>(valueA) < boost::variant2::get<std::string>(valueB);
-    }
-
-    if (boost::variant2::holds_alternative<List>(valueA)) {
-        const auto& listA = boost::variant2::get<List>(valueA);
-        const auto& listB = boost::variant2::get<List>(valueB);
-        size_t compareLength = std::min(listA.size(), listB.size());
-
-        for (auto [i, wrappedA] : listA | std::views::enumerate) {
-            if (static_cast<size_t>(i) >= compareLength) {
-                break;
+                ++itA;
+                ++itB;
             }
 
-            const auto& wrappedB = listB[i];
-            if (lessThan(wrappedA.get(), wrappedB.get())) {
-                return true;
-            }
-
-            if (!lessThan(wrappedA.get(), wrappedB.get())) {
-                return false;
-            }
-        }   
-
-        return listA.size() < listB.size();
-    }
-
-    if (boost::variant2::holds_alternative<Map>(valueA)) {
-        const auto& mapA = boost::variant2::get<Map>(valueA);
-        const auto& mapB = boost::variant2::get<Map>(valueB);
-
-        auto itA = mapA.begin();
-        auto itB = mapB.begin();
-
-        while (itA != mapA.end() && itB != mapB.end()) {
-            if (itA->first != itB->first) {
-                return itA->first < itB->first;
-            }
-
-            if (lessThan(itA->second.get(), itB->second.get())) {
-                return true;
-            }
-            if (lessThan(itB->second.get(), itA->second.get())) {
-                return false;
-            }
-
-            ++itA;
-            ++itB;
+            return mapA.size() < mapB.size();
         }
-
-        return mapA.size() < mapB.size();
-    }
-
-    return false;
+    }, valueA);
 }
 
 std::string ValueTypeWrapper::toString(const ValueTypeWrapper& value) {
-    return static_cast<std::string>(const_cast<ValueTypeWrapper&>(value));
+    return boost::variant2::visit(Overload{
+        [](int v) -> std::string { 
+            return std::to_string(v); 
+        },
+        [](double v) -> std::string { 
+            return std::to_string(v); 
+        },
+        [](bool v) -> std::string { 
+            return v ? "true" : "false"; 
+        },
+        [](const std::string& v) -> std::string { 
+            return v; 
+        },
+        [](const List& list) -> std::string {
+            std::ostringstream oss;
+            oss << "[";
+            for (size_t i = 0; i < list.size(); ++i) {
+                if (i > 0) oss << ", ";
+                oss << toString(list[i].get());
+            }
+            oss << "]";
+            return oss.str();
+        },
+        [](const Map& map) -> std::string {
+            std::ostringstream oss;
+            oss << "{";
+            bool first = true;
+            for (const auto& [key, val] : map) {
+                if (!first) oss << ", ";
+                first = false;
+                oss << key << ": " << toString(val.get());
+            }
+            oss << "}";
+            return oss.str();
+        }
+    }, value.value);
 }
 
 // Old Implementation

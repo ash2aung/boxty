@@ -163,11 +163,12 @@ List ListOperations::collect(const List& list, const std::function<bool(const Va
 }
 
 void ListOperations::printList(const List& list) {
-    std::string output = "[";
+    std::ostringstream oss;
+    oss << "[";
     for (const auto& v : list) {
-        output += ValueTypeWrapper::toString(v.get()) + " ";
+        oss << ValueTypeWrapper::toString(v.get()) << " ";
     }
-    output += "]\n";
+    oss << "]\n";
 
-    spdlog::info("{}", output);
+    spdlog::info("{}", oss.str());
 }
