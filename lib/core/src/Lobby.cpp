@@ -48,17 +48,17 @@ void Lobby::bindGemCallbacks() {
 // ============================================================================
 void
 Lobby::rejectCommandBeforeNaming(Connection c) {
-    addPendingMessage(c, "[LOBBY] Please enter your username first (just type it, do not use commands).");
+    addPendingMessage(c, "[ERROR] Please enter your username first.");
 }
 
 std::optional<std::string>
 Lobby::validateNameRequest(const std::string& name) const {
     if (name.empty())
-        return "[LOBBY] Usage: /name <username>";
+        return "[NAME] Usage: /name <username>";
     if (!isNameValid(name))
-        return "[LOBBY] Invalid username. Only letters and numbers (A–Z, 0–9) are allowed.";
+        return "[NAME] Invalid username. Only letters and numbers (A–Z, 0–9) are allowed.";
     if (isNameTaken(name))
-        return "[LOBBY] Sorry, that name is taken.";
+        return "[NAME] Sorry, that name is taken.";
     return std::nullopt; // success
 }
 
@@ -103,7 +103,7 @@ bool Lobby::removeRegisteredUser(Connection c) {
     registeredConnections_.erase(it);
 
     // Broadcast that the user left
-    broadcastMessage("[LOBBY] " + name + " left the lobby.");
+    broadcastMessage("[INFO] " + name + " left the lobby.");
     broadcastMessage(getOnlineUsersList());
 
     return true;
@@ -132,7 +132,7 @@ Lobby::getName(networking::Connection c) const {
 
 std::string
  Lobby::getOnlineUsersList() const {
-    std::string list = "[LOBBY] Online: ";
+    std::string list = "[WHO] Online: ";
     bool first = true;
     for (const auto& [_, user] : registeredConnections_) {
         if (!first) list += ", ";
@@ -158,7 +158,7 @@ void Lobby::addRegisteredUser(networking::Connection c, const std::string& name)
 
 void Lobby::announceUserJoined(const std::string& name) {
     broadcastMessage("[LOBBY] " + name + " joined the lobby.");
-    broadcastMessage(getOnlineUsersList());
+    //broadcastMessage(getOnlineUsersList());
 }
 
 // ============================================================================
@@ -200,8 +200,8 @@ Lobby::onConnect(Connection c) {
     // (also used to display usernames when users enter or leave a room)
     bindGemCallbacks();
     unregisteredConnections_.insert(c);
-    addPendingMessage(c, "[LOBBY] Welcome!\nPlease enter your username:");
-    addPendingMessage(c, getOnlineUsersList());
+    addPendingMessage(c, "[INFO] Welcome!\n[INFO] Please enter your username:");
+    //addPendingMessage(c, getOnlineUsersList());
 }
 
 // TODO IOMANAGER HYBRID
@@ -313,7 +313,7 @@ Lobby::executeCommand(networking::Connection c, const std::string& cmd, const st
 // /help
 // -----------------------------------------------------------------------------
 void Lobby::executeCmdHelp(networking::Connection c) {
-    addPendingMessage(c, "[LOBBY] Use the following commands: \n"
+    addPendingMessage(c, "[HELP] Use the following commands: \n"
     "───────────────[ HELP ]───────────────\n"
     "  /name            - Change your user name\n"
     "  /create          - Create a new game )\n"
@@ -344,7 +344,7 @@ Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate
         announceUserJoined(nameCandidate);
     if (result == Lobby::NameChangeResult::Renamed) {
         addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
-        broadcastMessage(getOnlineUsersList());
+        //broadcastMessage(getOnlineUsersList());
     }
 }
 

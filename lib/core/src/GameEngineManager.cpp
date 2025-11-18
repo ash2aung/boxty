@@ -226,13 +226,13 @@ GameEngineManager::handleChooseMinMax(PendingCreation& pc, const std::string& in
     int lowerBound, upperBound;
     if (!(iss >> lowerBound >> upperBound)) {
         r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Format: <min> <max>";
+        r.error = "[ERROR] Format: <min> <max>";
         return r;
     }
     auto [minAllowed, maxAllowed] = pc.spec.player_range;
     if (lowerBound < minAllowed || upperBound > maxAllowed || lowerBound > upperBound) {
         r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Values out of range.";
+        r.error = "[ERROR] Values out of range.";
         return r;
     }
     pc.minPlayers = lowerBound;
@@ -251,14 +251,14 @@ GameEngineManager::handleChooseRounds(PendingCreation& pc, const std::string& in
     CreateResult r;
     if (input.empty() || !std::all_of(input.begin(), input.end(), ::isdigit)) {
         r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Enter a valid number.";
+        r.error = "[ERROR] Enter a valid number.";
         return r;
     }
     int value = std::stoi(input);
     auto [minRounds, maxRounds] = pc.spec.num_rounds;
     if (value < minRounds || value > maxRounds) {
         r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Out of range (" +
+        r.error = "[ERROR] Out of range (" +
                   std::to_string(minRounds) + "-" +
                   std::to_string(maxRounds) + ").";
         return r;
@@ -289,7 +289,7 @@ GameEngineManager::handleChooseAudience(PendingCreation& pc, const std::string& 
     }
     else {
         r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Please type 'yes' or 'no'.";
+        r.error = "[ERROR] Please type 'yes' or 'no'.";
         return r;
     }
     pc.step = PendingCreation::Step::ChooseVisibility;
@@ -309,7 +309,7 @@ GameEngineManager::handleChooseVisibility(PendingCreation& pc, const std::string
     }
     else {
         r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Enter 'public' or 'private'.";
+        r.error = "[ERROR] Please enter 'public' or 'private'.";
         return r;
     }
     r.status = CreateResult::Status::Complete;
@@ -333,7 +333,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     for (auto& line : out.lines)
         sendToSession(code, "[ROOM " + code + "] " + line);
     if (broadcastToLobby && pc.visibility == RoomVisibility::PUBLIC)
-        broadcastToLobby("[LOBBY] New PUBLIC session " + code + " created.");
+        broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
     return code;
 }
 
@@ -369,7 +369,7 @@ GameEngineManager::joinSession(networking::Connection c, const std::string& code
     r.code = code;
     r.username = getUserNameOrDefault(c);
     if (!sessionExists(code)) {
-        r.error = "[JOIN] Session not found.";
+        r.error = "[ERROR] Session not found.";
         return r;
     }
     if (isInSession(c)) {
@@ -387,7 +387,7 @@ GameEngineManager::joinSession(networking::Connection c, const std::string& code
     auto& sess = sessions_.at(code);
     if (*asPlayer) {
         if (sess.playersCount() >= (size_t)sess.maxPlayers()) {
-            r.error = "[JOIN] Session is full. You may join as audience.";
+            r.error = "[JOIN] Session is full. You may only join as audience.";
             return r;
         }
         sess.addPlayer(c);
@@ -515,6 +515,7 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
             return;
         }
         executeCmdCreate(c, text);
+        return;
     }
     if (text == "/list")   {
         executeCmdList(c);
@@ -606,17 +607,17 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
     if (r.wasOwnerOfSession && r.sessionClosed) {
         sendToSession(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
         if (broadcastToLobby)
-            broadcastToLobby("[LOBBY] " + r.leaveCaller + " closed session " + r.code + ".");
-        TIMESTAMP_OUT("[LOBBY] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
+            broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
+        TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
         return;
     }
     // Standard leave
     sendToSession(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
     addPendingMessage(c, "[LEAVE] Returned to lobby.");
-    TIMESTAMP_OUT("[LOBBY] User:" << r.leaveCaller << " | Left Session | Code:" << r.code);
+    TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Left Session | Code:" << r.code);
     // If session closed due to being last player
     if (r.sessionClosed && broadcastToLobby)
-        broadcastToLobby("[LOBBY] Session " + r.code + " has been closed.");
+        broadcastToLobby("[INFO] Session " + r.code + " has been closed.");
 }
 
 void
@@ -659,7 +660,7 @@ GameEngineManager::executeCmdList(networking::Connection c) {
         const auto& sess = sessions_.at(code);
         oss << "  - " << code
             << " (Players=" << sess.playersCount()
-            << ", Audience=" << sess.audiencesCount() << ")\n";
+            << ", Audience=" << sess.audiencesCount() << ")";
     }
     addPendingMessage(c, oss.str());
 }
@@ -667,7 +668,7 @@ GameEngineManager::executeCmdList(networking::Connection c) {
 void
 GameEngineManager::executeCmdDebugList(networking::Connection c) {
     std::ostringstream oss;
-    oss << "[DEBUGLIST] All sessions:" << (sessions_.empty() ? " (none)" : "") << "\n";
+    oss << "[DEBUG] All sessions:" << (sessions_.empty() ? " (none)" : "") << "\n";
     for (const auto& kv : sessions_) {
         const auto& code = kv.first;
         const auto& sess = kv.second;
