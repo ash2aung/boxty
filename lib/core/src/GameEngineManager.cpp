@@ -319,8 +319,15 @@ GameEngineManager::handleChooseVisibility(PendingCreation& pc, const std::string
 std::string
 GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& pc) {
     std::string code = generateSessionCode();
-    GameSession gs{code, c, pc.maxPlayers, pc.rounds};
-    gs.setVisibility(pc.visibility);
+    auto specPtr = std::make_shared<const GameSpecification>(pc.spec);
+    GameSession gs{
+        code,
+        c,
+        specPtr,
+        pc.maxPlayers,
+        pc.rounds,
+        pc.visibility
+    };
     gs.setAudienceAllowed(pc.audienceAllowed);
     sessions_.emplace(code, std::move(gs));
     userCurrentSession_[c] = code;
@@ -331,7 +338,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     GameOutput out;
     g_sessionEngines[code]->addPlayer(owner, out);
     for (auto& line : out.lines)
-        sendToGameSession(gs, "[ROOM " + code + "] " + line);
+        sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
     if (broadcastToLobby && pc.visibility == RoomVisibility::PUBLIC)
         broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
     return code;
