@@ -331,7 +331,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     GameOutput out;
     g_sessionEngines[code]->addPlayer(owner, out);
     for (auto& line : out.lines)
-        sendToSession(code, "[ROOM " + code + "] " + line);
+        sendToGameSession(gs, "[ROOM " + code + "] " + line);
     if (broadcastToLobby && pc.visibility == RoomVisibility::PUBLIC)
         broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
     return code;
@@ -340,22 +340,24 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
 // ===========================================================
 // TODO - IO
 // ===========================================================
-
 void
-GameEngineManager::sendToSession(const std::string& code, const std::string& text) {
-    auto it = sessions_.find(code);
-    if (it == sessions_.end() || !addPendingMessage) return;
-    sendToSession(it->second, text);
+GameEngineManager::deliverToSession(const GameSession& gs, const std::string& text) {
+    if (!addPendingMessage) return;
+    for (auto& kv : userCurrentSession_)
+        if (kv.second == gs.code())
+            addPendingMessage(kv.first, text);
 }
 
-void
-GameEngineManager::sendToSession(const GameSession& gs, const std::string& text) {
-    if (!addPendingMessage) return;
-    for (const auto& kv : userCurrentSession_) {
-        if (kv.second == gs.code()) {
-            addPendingMessage(kv.first, text);
-        }
-    }
+void  // Room Chat
+GameEngineManager::sendToRoom(const std::string& code, const std::string& text) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) return;
+    deliverToSession(it->second, text);
+}
+
+void // Game play
+GameEngineManager::sendToGameSession(const GameSession& gs, const std::string& text) {
+    deliverToSession(gs, text);
 }
 // TODO END
 
@@ -501,9 +503,8 @@ void GameEngineManager::setLobbyMute(networking::Connection c, bool m) {
     else   lobbyMuted_.erase(c);
 }
 
-// TODO Move into IO -> CommandRouter for all commands
-void
-GameEngineManager::handleCommand(networking::Connection c, const std::string& cmdline) {
+bool
+GameEngineManager::handleGEMCommand(networking::Connection c, const std::string& cmdline) {
     std::istringstream iss(cmdline);
     std::string text; iss >> text;
 	std::string name = getUserNameOrDefault(c);
@@ -512,50 +513,50 @@ GameEngineManager::handleCommand(networking::Connection c, const std::string& cm
     if (text == "/create") {
         if (isInSession(c)) {
             addPendingMessage(c, "[ERROR] You are already in a session. Please return to LOBBY before creating a new one.");
-            return;
+            return true;
         }
         executeCmdCreate(c, text);
-        return;
+        return true;
     }
     if (text == "/list")   {
         executeCmdList(c);
-        return; 
+        return true;
     }
     if (text == "/debuglist") {
         executeCmdDebugList(c);
-        return;
+        return true;
     }
     if (text == "/join") {
         std::string code; iss >> code;
         executeCmdJoin(c, code);
-        return;
+        return true;
     }
     if (text == "/leave") {
         executeCmdLeave(c);
-        return;
+        return true;
     }
     if (text == "/close") { 
        	executeCmdLeave(c);
-        return; 
+        return true;
     }
     if (text == "/start") {
         executeCmdStart(c);
-        return;
+        return true;
     }
     if (text == "/mute") {
         std::string arg;
         iss >> arg;
         executeCmdMute(c, arg);
-        return;
+        return true;
     }
     // If command begins with "/", treat as game move
     if (!cmdline.empty() && cmdline[0] == '/') {
         std::string move = cmdline.substr(1);
         move = trimWhitespace(move);
         executeCmdGameAction(c, move);
-        return;
+        return true;
     }
-    executeCmdRoomChat(c, cmdline);
+    return false;
 }
 
 // ===========================================================
@@ -602,17 +603,17 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
     }
     // Relay engine messages
     for (auto& line : r.engineMessages)
-        sendToSession(r.code, "[ROOM " + r.code + "] " + line);
+        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
     // Owner case — session is closed
     if (r.wasOwnerOfSession && r.sessionClosed) {
-        sendToSession(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
+        sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
         if (broadcastToLobby)
             broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
         TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
         return;
     }
     // Standard leave
-    sendToSession(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
+    sendToRoom(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
     addPendingMessage(c, "[LEAVE] Returned to lobby.");
     TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Left Session | Code:" << r.code);
     // If session closed due to being last player
@@ -628,7 +629,7 @@ GameEngineManager::executeCmdStart(networking::Connection c) {
         return;
     }
     for (const auto& line : r.engineLines) {
-        sendToSession(r.code, "[ROOM " + r.code + "] " + line);
+        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
     }
 }
 
@@ -693,11 +694,11 @@ GameEngineManager::executeCmdRoomChat(networking::Connection c, const std::strin
     }
     const std::string code = userCurrentSession_.at(c);
     std::string speaker = getUserNameOrDefault(c);
-    sendToSession(code, "[ROOM " + code + "] " + speaker + ": " + msg);
+    sendToRoom(code, "[ROOM " + code + "] " + speaker + ": " + msg);
 }
 
 void
-GameEngineManager::executeCmdGameAction( networking::Connection c, const std::string& move) {
+GameEngineManager::executeCmdGameAction(networking::Connection c, const std::string& move) {
     if (!isInSession(c)) {
         addPendingMessage(c, "[ERROR] Unknown command. Type /help to view help.");
         return;
@@ -715,9 +716,9 @@ GameEngineManager::executeCmdGameAction( networking::Connection c, const std::st
     std::string playerName = getUserNameOrDefault(c);
     GameOutput out;
     itE->second->applyMove(playerName, move, out);
+    auto& sess = sessions_.at(code);
     for (auto& line : out.lines)
-        sendToSession(code, "[ROOM " + code + "] " + line);
-    return;
+        sendToGameSession(sess, "[ROOM " + code + "] " + line);
 }
 
 void
@@ -790,7 +791,7 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
             addPendingMessage(c, r.error);
             return;
         }
-        sendToSession(r.code, "[ROOM " + r.code + "] " + r.username +
+        sendToRoom(r.code, "[ROOM " + r.code + "] " + r.username +
             " has joined as " + (trimWhitespace(arg) == "1" ? "player." : "audience."));
         addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
         return;

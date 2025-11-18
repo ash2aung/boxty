@@ -254,15 +254,20 @@ Lobby::onMessage(Connection c, const std::string& text) {
             return true;
         }
         // Otherwise, forward to GameSessionManager
-        gem_.handleCommand(c, text);
+        gem_.handleGEMCommand(c, text);
         return true;
     }
     // TODO Split between Lobby and GEM chat
-    if (!gem_.isInSession(c))
-        executeLobbyChat(c, text);
-    //else
-        //executeRoomChat(c, text);
-    return true;
+    if (gem_.isInSession(c)) {
+        gem_.executeCmdRoomChat(c, text);
+        return true;
+    }
+    if (!gem_.isInSession(c)) {
+        executeCmdLobbyChat(c, text);
+        return true;
+    }
+
+    return false;
 }
 
 // TODO IOMANAGER
@@ -358,24 +363,12 @@ void Lobby::executeCmdWho(networking::Connection c) {
 // -----------------------------------------------------------------------------
 // /lobby and chat
 // -----------------------------------------------------------------------------
-// TODO
 void
-Lobby::executeLobbyChat(networking::Connection c, const std::string& text) {
+Lobby::executeCmdLobbyChat(networking::Connection c, const std::string& text) {
     // In theory will never happen, but kept as a guard (race cases)
     User* user = getUser(c);
     if (!user)
         return;
-
-    const bool inRoom = gem_.isInSession(c);
-
-    // TODO Move to GEM
-    if (inRoom) {
-        // Room Chat
-        std::string roomID = user->getRealRoomID();
-        const std::string line = "[ROOM " + roomID + "] " + user->getName() + ": " + text;
-        gem_.sendToSession(roomID, line);
-        return;
-    }
     std::string userName = user->getName();
     const std::string line = "[LOBBY] " + userName + ": " + text;
     broadcastMessage(line);

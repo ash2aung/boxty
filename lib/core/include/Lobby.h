@@ -45,9 +45,9 @@ public:
     void executeCmdWho(networking::Connection c);
 
     // -----------------------------------------------------------------------------
-    //  Chat
+    //  Lobby Chat
     // -----------------------------------------------------------------------------
-    void executeLobbyChat(networking::Connection c, const std::string& text);
+    void executeCmdLobbyChat(networking::Connection c, const std::string& text);
 
     // -----------------------------------------------------------------------------
     //  GameEngineManager passthrough
