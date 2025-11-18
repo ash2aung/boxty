@@ -21,9 +21,8 @@ add_executable(AllTests
     ControlStructuresTest.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameState.cpp
     GameStateTest.cpp
+    GameStateIntegrationTest.cpp 
 )
-
-
 
 
 target_link_libraries(AllTests PRIVATE 
@@ -34,12 +33,13 @@ target_link_libraries(AllTests PRIVATE
     fmt::fmt
 )
 
-
 target_include_directories(AllTests
     PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/core/include
         ${CMAKE_SOURCE_DIR}/lib/adapters/include
         ${CMAKE_SOURCE_DIR}/lib/networking/include
+        ${boost_variant_SOURCE_DIR}/include
+        ${boost_variant2_SOURCE_DIR}/include
 )
 
 

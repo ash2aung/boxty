@@ -22,8 +22,8 @@ for weapon in weapons {
 
 struct Statement;
 
-using Value = ValueType::Value;
-using List = ValueType::List;
+using Value = OldValueType::Value;
+using List = OldValueType::List;
 using RefList = std::reference_wrapper<List>;
 using FuncReturn = std::variant<Value, std::monostate>;
 using Func = std::function<FuncReturn(List&)>;

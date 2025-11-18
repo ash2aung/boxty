@@ -11,7 +11,7 @@
 #include <vector>
 #include "ValueType.h"
 
-using List = ValueType::List;
+using List = OldValueType::List;
 class ListOperations {
 public:
     // Main operations
@@ -27,8 +27,8 @@ public:
     static size_t size(const List& list);
     static List elements(const List& list);
     static List elementsByKey(const List& list, const std::string& key);
-    static bool contains(const List& list, const ValueType::Value& value);
-    static List collect(const List& list, const std::function<bool(const ValueType::Value&)>& predicate);
+    static bool contains(const List& list, const OldValueType::Value& value);
+    static List collect(const List& list, const std::function<bool(const OldValueType::Value&)>& predicate);
 
     // For debugging
     static void printList(const List& list);

@@ -76,6 +76,21 @@ install(
 )
 
 include(cmake/CPM.cmake)
+
+CPMAddPackage(
+  NAME boost_variant
+  GITHUB_REPOSITORY boostorg/variant
+  GIT_TAG boost-1.85.0
+  DOWNLOAD_ONLY YES
+)
+
+CPMAddPackage(
+  NAME boost_variant2
+  GITHUB_REPOSITORY boostorg/variant2
+  GIT_TAG boost-1.85.0
+  DOWNLOAD_ONLY YES
+)
+
 include(CTest)
 add_subdirectory(lib)
 add_subdirectory(tools)

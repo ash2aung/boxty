@@ -29,7 +29,7 @@ void GameState::initializeFromSpec() {
     ensureMap(perA);
 
     // Deep copy mutables from spec
-    variables_     = copyMutables(vars);
+    variables_     = vars;
     perPlayer_     = ValueTypeWrapper(std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{});
     perAudience_   = ValueTypeWrapper(std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{});
 
@@ -50,7 +50,7 @@ const GameSpecification& GameState::getSpec() const noexcept {
 void GameState::addPlayer(const User& user) {
     assert(!user.getName().empty() && "User must have a valid name");
     auto& playerMap = getOrCreateMap(perPlayer_);
-    playerMap[user.getName()] = copyMutables(perPlayerDefaults_);
+    playerMap[user.getName()] = perPlayerDefaults_;
 }
 
 void GameState::removePlayer(const std::string& playerName) {
@@ -61,41 +61,13 @@ void GameState::removePlayer(const std::string& playerName) {
 void GameState::addAudience(const User& user) {
     assert(!user.getName().empty() && "Audience member must have a valid name");
     auto& audienceMap = getOrCreateMap(perAudience_);
-    audienceMap[user.getName()] = copyMutables(perAudienceDefaults_);
+    audienceMap[user.getName()] = perAudienceDefaults_;
 }
 
 void GameState::removeAudience(const std::string& audienceName) {
     auto& audienceMap = getOrCreateMap(perAudience_);
     audienceMap.erase(audienceName);
 }
-
-
-ValueTypeWrapper GameState::copyMutables(const ValueTypeWrapper& src) {
-    using Wrapper = boost::recursive_wrapper<ValueTypeWrapper>;
-
-    if (auto i = boost::variant2::get_if<int>(&src.value)) return ValueTypeWrapper(*i);
-    if (auto d = boost::variant2::get_if<double>(&src.value)) return ValueTypeWrapper(*d);
-    if (auto b = boost::variant2::get_if<bool>(&src.value)) return ValueTypeWrapper(*b);
-    if (auto s = boost::variant2::get_if<std::string>(&src.value)) return ValueTypeWrapper(*s);
-
-    if (auto list = boost::variant2::get_if<std::vector<Wrapper>>(&src.value)) {
-        std::vector<Wrapper> newList;
-        newList.reserve(list->size());
-        for (const auto& item : *list)
-            newList.emplace_back(copyMutables(item.get()));
-        return ValueTypeWrapper(newList);
-    }
-
-    if (auto map = boost::variant2::get_if<std::unordered_map<std::string, Wrapper>>(&src.value)) {
-        std::unordered_map<std::string, Wrapper> newMap;
-        for (const auto& [key, val] : *map)
-            newMap[key] = copyMutables(val.get());
-        return ValueTypeWrapper(newMap);
-    }
-
-    return ValueTypeWrapper{};
-}
-
 
 std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>&
 GameState::getOrCreateMap(ValueTypeWrapper& wrapper) {
