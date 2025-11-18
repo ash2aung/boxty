@@ -1,63 +1,97 @@
+#include "Commands.h"
 #include "CommandRouter.h"
-#include "IOManager.h"
 #include "Lobby.h"
 #include "GameEngineManager.h"
+#include "IOManager.h"
+#include <iostream>
 
-// ============================================================================
-//  LOBBY COMMANDS
-// ============================================================================
+void RegisterAllCommands(CommandRouter& router) {
+// ----------------------------------------------------------------------------
+// Lobby Oriented Commands
+// ----------------------------------------------------------------------------
+    router.registerCommand(
+        "/help",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getLobby().executeCmdHelp(io, c, args);
+        });
 
-class CmdHelp : public ICommand {
-public:
-    std::string name() const override { return "/help"; }
+    router.registerCommand(
+        "/name",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getLobby().executeCmdName(io, c, args);
+        });
 
-    void execute(IOManager& io, networking::Connection c, const std::string& args) override {
-        io.getLobby().executeCmdHelp(io, c, args);
-    }
-};
-REGISTER_COMMAND(CmdHelp);
+    router.registerCommand(
+        "/who",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getLobby().executeCmdWho(io, c, args);
+        });
 
-class CmdName : public ICommand {
-public:
-    std::string name() const override { return "/name"; }
+    router.registerCommand(
+    "/lobby",
+    [](IOManager& io, networking::Connection c, const std::string& args) {
+        io.getLobby().executeCmdLobbyChat(io, c, args);
+    });
 
-    void execute(IOManager& io, networking::Connection c, const std::string& args) override {
-        io.getLobby().executeCmdName(io, c, args);
-    }
-};
-REGISTER_COMMAND(CmdName);
+// ----------------------------------------------------------------------------
+// GameEngineManager Oriented Commands
+// ----------------------------------------------------------------------------
+    router.registerCommand(
+        "/list",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdList(io, c, args);
+        });
 
-class CmdList : public ICommand {
-public:
-    std::string name() const override { return "/list"; }
+    router.registerCommand(
+        "/create",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdCreate(io, c, args);
+        });
 
-    void execute(IOManager& io, networking::Connection c, const std::string& args) override {
-        io.getLobby().executeCmdList(io, c, args);
-    }
-};
-REGISTER_COMMAND(CmdList);
+    router.registerCommand(
+        "/join",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdJoin(io, c, args);
+        });
+
+    router.registerCommand(
+        "/leave",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdLeave(io, c, args);
+        });
+
+    router.registerCommand(
+        "/close",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdClose(io, c, args);
+    });
+
+    router.registerCommand(
+        "/start",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdStart(io, c, args);
+        });
 
 
-// ============================================================================
-//  GAME / SESSION COMMANDS
-// ============================================================================
+    router.registerCommand(
+        "/game", [&](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdGame(io, c, args);
+        });
 
-class CmdCreate : public ICommand {
-public:
-    std::string name() const override { return "/create"; }
 
-    void execute(IOManager& io, networking::Connection c, const std::string& args) override {
-        io.getGameEngineManager().executeCmdCreate(io, c, args);
-    }
-};
-REGISTER_COMMAND(CmdCreate);
+    router.registerCommand(
+        "/mute",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdMute(io, c, args);
+        });
 
-class CmdJoin : public ICommand {
-public:
-    std::string name() const override { return "/join"; }
+    // TODO Remove before Final
+    // '/debug'
+    router.registerCommand(
+        "/debug",
+        [](IOManager& io, networking::Connection c, const std::string& args) {
+            io.getGameEngineManager().executeCmdDebug(io, c, args);
+        });
 
-    void execute(IOManager& io, networking::Connection c, const std::string& args) override {
-        io.getGameEngineManager().executeCmdJoin(io, c, args);
-    }
-};
-REGISTER_COMMAND(CmdJoin);
+    std::cout << "Command registration complete.\n";
+}

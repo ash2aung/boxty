@@ -14,9 +14,9 @@ add_library(core
   src/ListOps.cpp
   src/Timer.cpp
   src/GameState.cpp
-  src/IOManager.cpp
-  src/CommandRouter.cpp
-
+  #src/IOManager.cpp
+  #src/CommandRouter.cpp
+  #src/Commands.cpp
 )
 
 target_include_directories(core

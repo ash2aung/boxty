@@ -14,7 +14,6 @@ class CommandRouter {
 public:
     void registerCommand(std::unique_ptr<ICommand> cmd);
     bool dispatch(IOManager& io, networking::Connection c, const std::string& text);
-
 private:
     std::unordered_map<std::string, std::unique_ptr<ICommand>> commands_;
 };
