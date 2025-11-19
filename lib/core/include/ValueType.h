@@ -15,6 +15,7 @@ using ValueList = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>;
 using ValueMap = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
 
 using ValueType = boost::variant2::variant<
+    std::monostate,
     int,
     double,
     bool,
@@ -35,6 +36,7 @@ struct ValueTypeWrapper{
     operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
     ValueTypeWrapper() : value(std::string{}) {}
     ValueTypeWrapper(ValueType value);
+    bool isEmptyMap() const;
 };
 
 
