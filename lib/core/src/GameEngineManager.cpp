@@ -510,61 +510,7 @@ void GameEngineManager::setLobbyMute(networking::Connection c, bool m) {
     else   lobbyMuted_.erase(c);
 }
 
-bool
-GameEngineManager::handleGEMCommand(networking::Connection c, const std::string& cmdline) {
-    std::istringstream iss(cmdline);
-    std::string text; iss >> text;
-	std::string name = getUserNameOrDefault(c);
-	TIMESTAMP_OUT("User:" << name << " | Use command | " << text); // Server side output
 
-    if (text == "/create") {
-        if (isInSession(c)) {
-            addPendingMessage(c, "[ERROR] You are already in a session. Please return to LOBBY before creating a new one.");
-            return true;
-        }
-        executeCmdCreate(c, text);
-        return true;
-    }
-    if (text == "/list")   {
-        executeCmdList(c);
-        return true;
-    }
-    if (text == "/debuglist") {
-        executeCmdDebugList(c);
-        return true;
-    }
-    if (text == "/join") {
-        std::string code; iss >> code;
-        executeCmdJoin(c, code);
-        return true;
-    }
-    if (text == "/leave") {
-        executeCmdLeave(c);
-        return true;
-    }
-    if (text == "/close") { 
-       	executeCmdLeave(c);
-        return true;
-    }
-    if (text == "/start") {
-        executeCmdStart(c);
-        return true;
-    }
-    if (text == "/mute") {
-        std::string arg;
-        iss >> arg;
-        executeCmdMute(c, arg);
-        return true;
-    }
-    // If command begins with "/", treat as game move
-    if (!cmdline.empty() && cmdline[0] == '/') {
-        std::string move = cmdline.substr(1);
-        move = trimWhitespace(move);
-        executeCmdGameAction(c, move);
-        return true;
-    }
-    return false;
-}
 
 // ===========================================================
 // Start Commands

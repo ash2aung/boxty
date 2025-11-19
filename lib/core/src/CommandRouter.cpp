@@ -1,51 +1,73 @@
 #include "CommandRouter.h"
-#include "IOManager.h"
-#include "Commands.h" // for ICommand definition
+#include "Lobby.h"
 #include "GameEngineManager.h"
-
-#include <sstream>
 #include <algorithm>
+#include <sstream>
 
-void CommandRouter::registerCommand(const std::string& key, CommandFn fn) {
-    lambdaCommands_[key] = std::move(fn);
-}
 
-void CommandRouter::registerCommand(std::unique_ptr<ICommand> cmd) {
-    objectCommands_[cmd->name()] = std::move(cmd);
-}
 
-bool CommandRouter::routeCommand(IOManager& io, networking::Connection c, const std::string& text) {
-    std::istringstream iss(text);
-    std::string cmd;
-    iss >> cmd;
-    std::transform(cmd.begin(), cmd.end(), cmd.begin(), ::tolower);
-    std::string args;
-    std::getline(iss, args);
-    // Try lambda commands first
-    if (auto it = lambdaCommands_.find(cmd); it != lambdaCommands_.end()) {
-        it->second(io, c, args);
+CommandRouter::CommandRouter(Lobby& lobby, GameEngineManager& gem)
+    : lobby_(lobby), gem_(gem) {}
+
+bool CommandRouter::route(
+    networking::Connection c,
+    const std::string& cmd,
+    const std::string& args) {
+    if (lobby_.isRenaming(c)) {
+        lobby_.executeCmdName(c, args);
         return true;
     }
-    // Then try object commands
-    if (auto it = objectCommands_.find(cmd); it != objectCommands_.end()) {
-        it->second->execute(io, c, args);
+    if (gem_.isCreating(c)) {
+        gem_.executeCmdCreate(c, args);
         return true;
     }
-
-    // GameEngine Commands
-    auto& gem = io.getGameEngineManager();
-    auto sessionCode = gem.sessionOf(c);
-    auto* session = gem.getSession(sessionCode);
-    if (session) {
-        GameOutput out;
-        User* u = gem.getUser(c);
-        auto* engine = gem.getEngine(sessionCode);
-        if (u && engine && engine->tryApplyCommand(cmd.substr(1), u->getName(), out)) {
-            gem.dispatchGameOutput(sessionCode, out, io);
-            return true;
-        }
+    if (gem_.isJoining(c)) {
+        gem_.executeCmdJoin(c, args);
+        return true;
     }
-    // Unknown command
-    io.sendServerMessage(c, "[ERROR] Unknown command. Type /help for available commands.");
-    return true;
+    // ----- LOBBY Commands -----
+    if (cmd == "/help") {
+        lobby_.executeCmdHelp(c);
+        return true;
+    }
+    if (cmd == "/name") {
+        lobby_.executeCmdName(c, args);
+        return true;
+    }
+    if (cmd == "/who") {
+        lobby_.executeCmdWho(c);
+        return true;
+    }
+    // ----- GEM Commands -----
+    if (cmd == "/create") {
+        gem_.executeCmdCreate(c, args);
+        return true;
+    }
+    if (cmd == "/join") {
+        gem_.executeCmdJoin(c, args);
+        return true;
+    }
+    if (cmd == "/leave" || cmd == "/close") {
+        gem_.executeCmdLeave(c);
+        return true;
+    }
+    if (cmd == "/list") {
+        gem_.executeCmdList(c);
+        return true;
+    }
+    if (cmd == "/start") {
+        gem_.executeCmdStart(c);
+        return true;
+    }
+    if (cmd == "/mute") {
+        gem_.executeCmdMute(c, args);
+        return true;
+    }
+    if (!cmd.empty() && cmd[0] == '/') {
+        	std::string move = cmd.substr(1);
+			TIMESTAMP_OUT("Game Action		|		" + move);
+	        gem_.executeCmdGameAction(c, move);
+    	    return true;
+    }
+    return false;
 }

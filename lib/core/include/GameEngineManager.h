@@ -2,7 +2,6 @@
 
 #include "Server.h"
 #include "GameSession.h"
-//#include "IOManager.h" // will include when implementing IOManager
 #include <unordered_set>
 #include <unordered_map>
 #include <string>
@@ -14,10 +13,8 @@
 #include "User.h"
 #include "GameSpecification.h"
 
-//class IOManager; // forward declaration
-
 class GameEngine;
-
+class CommandRouter;
 
 
 
@@ -104,6 +101,9 @@ struct PendingCreation {                           // event handling for '/creat
     // TODO Work in progress - not finalized
     void parseSocialGamingFile(std::string filename);    //parsing of the SocialGaming files into abstract syntax tree
 
+    // CommandRouter
+    void setCommandRouter(CommandRouter* router) { router_ = router; }
+
     // Session Referencing
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
     std::string sessionOf(const std::string& code) const; // retrieves the invite code / ID of the session that connection(user) is currently in
@@ -132,7 +132,8 @@ struct PendingCreation {                           // event handling for '/creat
 	// '/leave' handling
 	ExitResult leaveSession(networking::Connection c); // removes the user from the session
     void closeSession(ExitResult& r); // If user is the owner of its current session, close the session and return all members to the lobby
-	void executeCmdLeave(networking::Connection c); // COMMAND: calls Leave and Close (acts the same, one just ensures proper closing of session if user that calls is host)
+	void executeCmdLeave(networking::Connection c); // COMMAND: calls Leave (acts the same, one just ensures proper closing of session if user that calls is host)
+	//void executeCmdClose(networking::Connection c); // COMMAND: calls Close (acts the same, one just ensures proper closing of session if user that calls is host)
 	void removeUserFromSessionMaps(networking::Connection c); // removes user from the session maps
     void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r); // stores players for removing from session
 
@@ -154,23 +155,10 @@ struct PendingCreation {                           // event handling for '/creat
     bool isCreating(networking::Connection c) const; // checks if user is in the creation flow
     bool isJoining(networking::Connection c) const; // checks if user is in the join flow
 
-    // TODO Remove
-    // Currently a bridge for IOManager and CommandRouter while implementing
-    bool handleGEMCommand(networking::Connection c, const std::string& cmdline); // Routes to existing if/else statements for now
-
     // IOManager will use these functions to remain disconnected from User mappings
     void deliverToSession(const GameSession& gs, const std::string& text);
     void sendToRoom(const std::string& code, const std::string& message);
     void sendToGameSession(const GameSession& gs, const std::string& message);
-
-    // TODO Implement with IOManager
-	//void executeCmdCreate(IOManager& io, networking::Connection c, const std::string& args);
-    //void executeCmdJoin(IOManager& io, networking::Connection c, const std::string& args);
-    //void executeCmdLeave(IOManager& io, networking::Connection c, const std::string& args);
-    //void executeCmdClose(IOManager& io, networking::Connection c, const std::string& args);
-    //void executeCmdStart(IOManager& io, networking::Connection c, const std::string& args);
-    //void executeCmdGame(IOManager& io, networking::Connection c, const std::string& args);
-    //void executeCmdList(IOManager& io, networking::Connection c, const std::string& args);
 
 private:
     // Private Helpers
@@ -179,6 +167,7 @@ private:
 	GameEngine* getGameEngine(const std::string& code); // returns pointer to Game Engine
 	const GameEngine* getGameEngine(const std::string& code) const; // returns pointer to Game Engine
     std::string generateSessionCode() const; // Generates a unique 6-character invite code (A-Z, 0-9)
+    CommandRouter* router_ = nullptr;
 
     // Data Members
     std::unordered_map<std::string, GameSession> sessions_; // Map of all sessions

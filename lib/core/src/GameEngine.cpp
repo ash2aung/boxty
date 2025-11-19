@@ -123,29 +123,41 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
     if (it == players_.end()) {
         return;
     }
-
-    if (!options_.empty()) {
-        auto ok = std::find(options_.begin(), options_.end(), move) != options_.end();
-        if (!ok) {
-            std::ostringstream oss;
-            oss << "[MOVE] Invalid option. Use one of: ";
-            for (size_t i=0;i<options_.size();++i) { if (i) oss<<", "; oss<<options_[i]; }
-            out.lines.push_back(oss.str());
-            return;
-        }
+    std::string mv = move;
+    std::transform(mv.begin(), mv.end(), mv.begin(), ::tolower);
+    std::vector<std::string> optionsLower;
+    optionsLower.reserve(options_.size());
+    for (const auto& opt : options_) {
+        std::string low = opt;
+        std::transform(low.begin(), low.end(), low.begin(), ::tolower);
+        optionsLower.push_back(low);
     }
-
-    it->second.choice = move;
-    out.lines.push_back("[MOVE] " + name + " = " + move);
-
+    auto itOpt = std::find(optionsLower.begin(), optionsLower.end(), mv);
+    if (itOpt == optionsLower.end()) {
+        std::ostringstream oss;
+        oss << "[MOVE] Invalid option. Use one of: ";
+        for (size_t i = 0; i < options_.size(); ++i) {
+            if (i) oss << ", ";
+            oss << "/" << optionsLower[i];   // <-- prefix '/' and use lowercase
+        }
+        out.lines.push_back(oss.str());
+        return;
+    }
+    std::string canonicalMove = options_[std::distance(optionsLower.begin(), itOpt)];
+    it->second.choice = canonicalMove;
+    out.lines.push_back("[MOVE] " + name + " = " + canonicalMove);
     bool allChosen = !players_.empty();
     for (auto& kv : players_) {
-        if (!kv.second.choice.has_value()) { allChosen = false; break; }
+        if (!kv.second.choice.has_value()) {
+            allChosen = false;
+            break;
+        }
     }
     if (allChosen) {
         tallyRound(out);
         clearChoices();
         ++currentRound_;
+
         if (isGameOver()) {
             out.lines.push_back("--- GAME OVER ---");
             out.lines.push_back(toString());

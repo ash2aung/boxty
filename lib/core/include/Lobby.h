@@ -4,6 +4,8 @@
 #include "GameSession.h"
 #include "GameEngineManager.h"
 #include "User.h"
+#include "CommandRouter.h"
+
 #include <unordered_map>
 #include <unordered_set>
 #include <deque>
@@ -12,7 +14,9 @@
 
 // Forward declarations
 class IOManager;
+class CommandRouter;
 //class GameEngineManager;
+
 class Lobby {
 public:
 
@@ -31,14 +35,18 @@ public:
     std::optional<std::string> getName(networking::Connection c) const;
     bool isUnregistered(networking::Connection c) const;
     std::string getOnlineUsersList() const;
-
+	bool isRenaming(networking::Connection c) const; // in renaming process
     bool setUserName(networking::Connection c, const std::string &name);
 
     // -----------------------------------------------------------------------------
     //  Command handling (via CommandRouter)
     // -----------------------------------------------------------------------------
-    bool handleLocalCommand(networking::Connection c, const std::string& text);
-    bool executeCommand(networking::Connection c, const std::string& cmd, const std::string& arg);
+
+    CommandRouter* router_;
+    void setCommandRouter(CommandRouter* router) {    router_ = router;    }
+    void splitUserInput(const std::string& text,
+                        std::string& outCmd,
+                        std::string& outArgs);
 
     void executeCmdHelp(networking::Connection c);
     void executeCmdName(networking::Connection c, const std::string& nameCandidate);
@@ -52,6 +60,10 @@ public:
     // -----------------------------------------------------------------------------
     //  GameEngineManager passthrough
     // -----------------------------------------------------------------------------
+
+	void bindGemCallbacks();
+    void setGameEngineManager(GameEngineManager* gem) { gem_ = gem; }
+
     std::vector<std::string> listActiveSessionCodes() const;
     std::vector<std::string> listActivePublicSessionCodes() const;
 
@@ -75,12 +87,6 @@ private:
     std::optional<std::string> validateNameRequest(const std::string& name) const;
     bool isNameValid(const std::string& name) const;
     bool isNameTaken(const std::string& name) const;
-    bool isRenaming(networking::Connection c) const; // in renaming process
-
-    // -----------------------------------------------------------------------------
-    //  GEM integration
-    // -----------------------------------------------------------------------------
-    void bindGemCallbacks();
 
     // -----------------------------------------------------------------------------
     //  Output plumbing (temporary until IOManager)
@@ -101,6 +107,5 @@ private:
     std::unordered_set<networking::Connection, networking::ConnectionHash> renaming_; // for those in the name change process flow
     std::deque<networking::Message> pending_;
 
-    //GameEngineManager* gem_; // will be created as a pointer when implementing IOManager
-    GameEngineManager gem_;
+	GameEngineManager* gem_;   // shared GEM
 };
