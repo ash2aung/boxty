@@ -56,12 +56,14 @@ void ListOperations::sort(List& list, std::optional<std::string> key) {
     }
 }
 
-void ListOperations::deal(std::map<std::string, List>& lists, int count, const std::vector<std::string>& players, const List& expression) {
-    if (players.empty() || expression.empty())
+void ListOperations::deal(std::map<std::string, List>& lists, size_t count, const std::vector<std::string>& players, const List& expression) {
+    if (players.empty() || expression.empty()) {
+        spdlog::warn("ListOperations::deal(): player list or expression empty, dealing nothing.");
         return;
+    }
 
-    if (count < 0) {
-        throw std::invalid_argument("Cannot deal a negative amount of elements");
+    if (count == 0) {
+        spdlog::warn("ListOperations::deal(): count is 0, dealing nothing.");
     }
 
     size_t totalToDeal = std::min(count * players.size(), expression.size());
@@ -73,12 +75,12 @@ void ListOperations::deal(std::map<std::string, List>& lists, int count, const s
 }
 
 // Discards from the beginning/top of the list
-void ListOperations::discard(int count, List& list) {
-    if (count < 0) {
-        throw std::invalid_argument("Cannot discard a negative amount");
+void ListOperations::discard(size_t count, List& list) {
+    if (count == 0) {
+        spdlog::warn("ListOperations::discard(): count is 0, discarding nothing.");
     }
     
-    const auto toRemove = std::min(static_cast<size_t>(count), list.size());
+    const auto toRemove = std::min(count, list.size());
 
     list.erase(list.begin(), list.begin() + toRemove);
 }

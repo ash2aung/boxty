@@ -15,10 +15,6 @@ const ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) const {
     return list[index].get();
 }
 
-ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) {
-    return const_cast<ValueTypeWrapper&> (static_cast<const ValueTypeWrapper&>(*this)[index]);
-}
-
 const ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) const {
     return at(key);
 }
@@ -45,10 +41,6 @@ const ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) const {
     }
 
     return it->second.get();    
-}
-
-ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) {
-    return const_cast<ValueTypeWrapper&> (static_cast<const ValueTypeWrapper&>(*this).at(key));
 }
 
 ValueTypeWrapper::operator std::string() const

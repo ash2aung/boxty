@@ -21,8 +21,8 @@ public:
     static void shuffle(List& list, std::optional<unsigned> seed = std::nullopt);
     static void sort(List& list, std::optional<std::string> key = std::nullopt);
     // TODO: Still not sure if I want deal to be void or return something.
-    static void deal(std::map<std::string, List>& lists, int count, const std::vector<std::string>& players, const List& expression);
-    static void discard(int count, List& list);
+    static void deal(std::map<std::string, List>& lists, size_t count, const std::vector<std::string>& players, const List& expression);
+    static void discard(size_t count, List& list);
 
     // List Attributes
     static size_t size(const List& list);

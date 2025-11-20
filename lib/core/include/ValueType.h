@@ -40,9 +40,7 @@ struct ValueTypeWrapper{
 
     ValueType value;
 
-    ValueTypeWrapper& operator[](const int index);
     ValueTypeWrapper& operator[](const std::string& key);
-    ValueTypeWrapper& at(const std::string& key);
 
     const ValueTypeWrapper& operator[](const int index) const;
     const ValueTypeWrapper& operator[](const std::string& key) const;
@@ -58,6 +56,7 @@ struct ValueTypeWrapper{
 
     ValueTypeWrapper() : value(std::string{}) {}
     ValueTypeWrapper(ValueType value);
+    // Constructor overloads
     ValueTypeWrapper(int value) : value(value) {}
     ValueTypeWrapper(double value) : value(value) {}
     ValueTypeWrapper(bool value) : value(value) {}
@@ -71,6 +70,7 @@ struct ValueTypeWrapper{
     static std::string toString(const ValueTypeWrapper& value);
 };
 
+// inline because method is not part of the class and will be defined in multiple files
  inline bool operator==(
     const boost::recursive_wrapper<ValueTypeWrapper>& lhs,
     const boost::recursive_wrapper<ValueTypeWrapper>& rhs
@@ -85,11 +85,15 @@ struct ValueTypeWrapper{
     return lhs.get() != rhs.get();
  }
 
+// Wraps a value. Mainly used for creating test data
+// Ex. Wrap(1), Wrap("string"), Wrap(3.0)
 template <typename T>
 boost::recursive_wrapper<ValueTypeWrapper> Wrap(T&& value) {
     return boost::recursive_wrapper<ValueTypeWrapper>(ValueTypeWrapper(std::forward<T>(value)));
 }
 
+// Wraps multiple values into a list. Mainly used for creating test data
+// Ex. WrapList("Alice", "Bob", "Charlie")
 template <typename... Ts>
 ValueTypeWrapper::List WrapList(Ts&&... values) {
     ValueTypeWrapper::List list;
