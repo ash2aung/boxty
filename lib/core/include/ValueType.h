@@ -52,7 +52,6 @@ struct ValueTypeWrapper{
     operator List() const;
 
     bool operator==(const ValueTypeWrapper& value) const;
-    bool operator!=(const ValueTypeWrapper& value) const;
 
     ValueTypeWrapper() : value(std::string{}) {}
     ValueTypeWrapper(ValueType value);
@@ -76,13 +75,6 @@ struct ValueTypeWrapper{
     const boost::recursive_wrapper<ValueTypeWrapper>& rhs
  ) {
     return lhs.get() == rhs.get();
- }
-
-  inline bool operator!=(
-    const boost::recursive_wrapper<ValueTypeWrapper>& lhs,
-    const boost::recursive_wrapper<ValueTypeWrapper>& rhs
- ) {
-    return lhs.get() != rhs.get();
  }
 
 // Wraps a value. Mainly used for creating test data

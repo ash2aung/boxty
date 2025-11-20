@@ -81,10 +81,6 @@ bool ValueTypeWrapper::operator==(const ValueTypeWrapper& value) const {
     return equals(*this, value);
 }
 
-bool ValueTypeWrapper::operator!=(const ValueTypeWrapper& value) const {
-    return !(*this == value);
-}
-
 // Helper methods
 bool ValueTypeWrapper::equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b) {
     const auto& valueA = a.value;
