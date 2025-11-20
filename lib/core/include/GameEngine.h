@@ -24,6 +24,9 @@ public:
     void applyMove(const std::string& name, const std::string& move, GameOutput& out);
     void timer(GameOutput& out);
 
+    int getCurrentRound() const {    return currentRound_;    }
+    std::vector<std::string> getAvailableMoves() const {    return options_;    }
+
     std::string toString() const;
 
 private:

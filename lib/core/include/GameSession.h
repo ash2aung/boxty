@@ -82,6 +82,10 @@ public:
     int maxPlayers() const { return maxPlayers_; }
     int maxRounds() const { return maxRounds_; }
 
+    std::vector<Connection> getPlayerConnections() const {
+        return std::vector<Connection>(players_.begin(), players_.end());
+    }
+
 private:
     std::string code_; // The session's invite code / ID (Currently are same)
     Connection owner_{}; // The connection of the session owner.
@@ -92,6 +96,5 @@ private:
     RoomVisibility visibility_ = RoomVisibility::PUBLIC;
     int maxPlayers_ = 0;
     int maxRounds_ = 0;
-
     bool audienceAllowed_ = true;
 };

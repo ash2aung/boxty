@@ -89,6 +89,29 @@ GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
 // ===========================================================
 // GEM User Related Things
 // ===========================================================
+std::vector<std::pair<std::string, networking::Connection>>
+GameEngineManager::getPlayers(const GameSession& session) const {
+    std::vector<std::pair<std::string, networking::Connection>> result;
+
+    for (auto& conn : session.getPlayerConnections()) {
+        std::string name = "A user";
+        if (namedUsers_) {
+            auto it = namedUsers_->find(conn);
+            if (it != namedUsers_->end())
+                if (!it->second.getName().empty())
+                    name = it->second.getName();
+        }
+        result.emplace_back(name, conn);
+    }
+    return result;
+}
+
+std::string
+GameEngineManager::sessionOf(const networking::Connection c) const {
+    auto it = userCurrentSession_.find(c);
+    if (it == userCurrentSession_.end()) return "";
+    return it->second;
+}
 
 void
 GameEngineManager::setUserRoom(networking::Connection c, const std::string& roomID) {
@@ -791,4 +814,107 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
         return;
     }
     addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
+}
+
+void
+GameEngineManager::executeCmdGame(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[ERROR] You are not in a session.");
+        return;
+    }
+    std::string code = userCurrentSession_.at(c);
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) {
+        addPendingMessage(c, "[ERROR] Session not found.");
+        return;
+    }
+    GameSession& session = it->second;
+    GameEngine* engine = getGameEngine(code);
+    if (!engine) {
+        addPendingMessage(c, "[ERROR] Engine not found for this session.");
+        return;
+    }
+    std::ostringstream oss;
+    // --------------------------
+    // SESSION OVERVIEW
+    // --------------------------
+    oss << "[GAME] === SESSION INFO ===\n";
+    oss << "[GAME] Code: " << code << "\n";
+    oss << "[GAME] Players in session:\n";
+
+    for (auto& [name, conn] : getPlayers(session)) {
+        oss << " - " << name << "\n";
+    }
+    // --------------------------
+    // GAME STATE
+    // --------------------------
+    oss << "\n[GAME] === GAME STATE ===\n";
+    oss << engine->toString() << "\n";
+    if (engine->isGameOver()) {
+        oss << "[GAME] State: GAME OVER\n";
+    } else {
+        oss << "[GAME] Current Round: " << engine->getCurrentRound() << "\n";
+    }
+    // --------------------------
+    // MOVE LIST
+    // --------------------------
+    oss << "\n[GAME] === AVAILABLE MOVES ===\n";
+    auto moves = engine->getAvailableMoves();
+    if (moves.empty()) {
+        oss << "(No moves available)\n";
+    } else {
+        for (auto& m : moves) {
+            oss << "  • " << m << "\n";
+        }
+    }
+    sendToRoom(code, oss.str());
+}
+
+void
+GameEngineManager::executeCmdDebug(networking::Connection c) {
+    if (!namedUsers_) {
+        addPendingMessage(c, "[ERROR] No user map bound.");
+        return;
+    }
+
+    std::ostringstream oss;
+    oss << "[DEBUG] Current User Status\n";
+
+    for (auto& kv : *namedUsers_) {
+        networking::Connection userConn = kv.first;
+        const User& user = kv.second;
+
+        std::string name = user.getName().empty() ? "Unnamed" : user.getName();
+        std::string roomID = user.getRoomID();
+        std::string location = roomID.empty() ? "Lobby" : ("InRoom(" + roomID + ")");
+        bool muted   = isLobbyMuted(userConn);
+        bool creating = isCreating(userConn);
+        bool joining  = isJoining(userConn);
+
+        oss << " - " << name
+            << " | Conn=" << userConn.id
+            << " | " << location
+            << " | muted=" << (muted ? "yes" : "no");
+
+        // Creation step info
+        if (creating) {
+            auto& pc = creating_.at(userConn);
+            oss << " | CreatingStep=";
+            switch (pc.step) {
+                case PendingCreation::Step::ChooseGame:      oss << "ChooseGame"; break;
+                case PendingCreation::Step::ChooseMinMax:    oss << "ChooseMinMax"; break;
+                case PendingCreation::Step::ChooseRounds:    oss << "ChooseRounds"; break;
+                case PendingCreation::Step::ChooseAudience:  oss << "ChooseAudience"; break;
+                case PendingCreation::Step::ChooseVisibility:oss << "ChooseVisibility"; break;
+            }
+        }
+
+        if (joining) {
+            oss << " | Joining=" << joining_.at(userConn);
+        }
+
+        oss << "\n";
+    }
+
+    addPendingMessage(c, oss.str());
 }

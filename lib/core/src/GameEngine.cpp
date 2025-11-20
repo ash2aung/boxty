@@ -174,7 +174,7 @@ void GameEngine::emitRoundPrompt(GameOutput& out) {
     winners_.clear();
     {
         std::ostringstream oss;
-        oss << "Round " << (currentRound_ + 1) << ". Choose your weapon!";
+        oss << "Round " << (currentRound_ + 1) << ". \n<TEMP> Choose your weapon! <TEMP>";
         out.lines.push_back(oss.str());
     }
 

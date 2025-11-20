@@ -13,15 +13,15 @@ bool CommandRouter::route(
     networking::Connection c,
     const std::string& cmd,
     const std::string& args) {
-    if (lobby_.isRenaming(c)) {
+    if (lobby_.isRenaming(c)) { // user is in the process of renaming
         lobby_.executeCmdName(c, args);
         return true;
     }
-    if (gem_.isCreating(c)) {
+    if (gem_.isCreating(c)) { // user is in the process of creating
         gem_.executeCmdCreate(c, args);
         return true;
     }
-    if (gem_.isJoining(c)) {
+    if (gem_.isJoining(c)) { // user is in the process of joining
         gem_.executeCmdJoin(c, args);
         return true;
     }
@@ -47,7 +47,7 @@ bool CommandRouter::route(
         gem_.executeCmdJoin(c, args);
         return true;
     }
-    if (cmd == "/leave" || cmd == "/close") {
+    if (cmd == "/leave" /*|| cmd == "/close"*/) {
         gem_.executeCmdLeave(c);
         return true;
     }
@@ -63,9 +63,20 @@ bool CommandRouter::route(
         gem_.executeCmdMute(c, args);
         return true;
     }
+    if (cmd == "/debuglist") {
+        gem_.executeCmdDebugList(c);
+        return true;
+    }
+    if (cmd == "/debug") {
+        gem_.executeCmdDebug(c);
+        return true;
+    }
+    if (cmd == "/game") {
+        gem_.executeCmdGame(c);
+        return true;
+    }
     if (!cmd.empty() && cmd[0] == '/') {
         	std::string move = cmd.substr(1);
-			TIMESTAMP_OUT("Game Action		|		" + move);
 	        gem_.executeCmdGameAction(c, move);
     	    return true;
     }

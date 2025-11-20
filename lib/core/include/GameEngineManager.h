@@ -91,6 +91,7 @@ struct PendingCreation {                           // event handling for '/creat
     RoomVisibility visibility = RoomVisibility::PUBLIC;    // is the room visible to all => current default : allowed
 };
 
+    std::vector<std::pair<std::string, networking::Connection>> getPlayers(const GameSession& session) const;
     // TODO These will change with IOManager implementation
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
     std::function<void(const std::string&)> broadcastToLobby;
@@ -106,7 +107,7 @@ struct PendingCreation {                           // event handling for '/creat
 
     // Session Referencing
     bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
-    std::string sessionOf(const std::string& code) const; // retrieves the invite code / ID of the session that connection(user) is currently in
+    std::string sessionOf(const networking::Connection c) const; // retrieves the invite code / ID of the session that connection(user) is currently in
     bool sessionExists(const std::string code) const; // ensures session exists, error handling
     bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
 
@@ -122,7 +123,6 @@ struct PendingCreation {                           // event handling for '/creat
     // '/list' handling
     std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions
     void executeCmdList(networking::Connection c); // COMMAND: shows list of all public sessions
-    void executeCmdDebugList(networking::Connection c); // COMMAND: shows list of all public and private sessions
 
     // '/mute' handling
     bool isLobbyMuted(networking::Connection c) const; // checks if user has lobby muted
@@ -150,6 +150,13 @@ struct PendingCreation {                           // event handling for '/creat
 
     // '/<action>'
     void executeCmdGameAction(networking::Connection c, const std::string& move); // COMMAND: game actions (imported from GameSpecification object) for individual games will be called
+
+    // '/game'
+    void executeCmdGame(networking::Connection c);
+
+    // debugsx
+    void executeCmdDebug(networking::Connection c); // COMMAND : shows current game status
+    void executeCmdDebugList(networking::Connection c); // COMMAND: shows list of all public and private sessions
 
     // Flow checks
     bool isCreating(networking::Connection c) const; // checks if user is in the creation flow
