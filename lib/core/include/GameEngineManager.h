@@ -73,6 +73,7 @@ struct CreateResult {                               // event handling for '/crea
     std::string error;    // if status == Error
     std::string code;     // filled when Complete
 };
+// WISHLIST: Create a GameConfigurations struct to hold details for game
 struct PendingCreation {                           // event handling for '/create' -> includes creating the actual game engine
     enum class Step {                              // current step of user
         ChooseGame,
@@ -91,7 +92,9 @@ struct PendingCreation {                           // event handling for '/creat
     RoomVisibility visibility = RoomVisibility::PUBLIC;    // is the room visible to all => current default : allowed
 };
 
+    // For output to Players within a session
     std::vector<std::pair<std::string, networking::Connection>> getPlayers(const GameSession& session) const;
+
     // TODO These will change with IOManager implementation
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
     std::function<void(const std::string&)> broadcastToLobby;
@@ -157,6 +160,7 @@ struct PendingCreation {                           // event handling for '/creat
     // debugsx
     void executeCmdDebug(networking::Connection c); // COMMAND : shows current game status
     void executeCmdDebugList(networking::Connection c); // COMMAND: shows list of all public and private sessions
+    void executeCmdDebugCreate(networking::Connection c); // COMMAND: quick create of RPS, 2 players, 3 rounds, public, audience allowed
 
     // Flow checks
     bool isCreating(networking::Connection c) const; // checks if user is in the creation flow

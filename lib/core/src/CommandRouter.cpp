@@ -75,6 +75,10 @@ bool CommandRouter::route(
         gem_.executeCmdGame(c);
         return true;
     }
+    if (cmd == "/debugcreate") {
+        gem_.executeCmdDebugCreate(c);
+        return true;
+    }
     if (!cmd.empty() && cmd[0] == '/') {
         	std::string move = cmd.substr(1);
 	        gem_.executeCmdGameAction(c, move);

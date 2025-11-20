@@ -908,13 +908,59 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
                 case PendingCreation::Step::ChooseVisibility:oss << "ChooseVisibility"; break;
             }
         }
-
         if (joining) {
             oss << " | Joining=" << joining_.at(userConn);
         }
-
         oss << "\n";
     }
-
     addPendingMessage(c, oss.str());
+}
+
+void
+GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
+    if (isInSession(c)) {
+        addPendingMessage(c, "[ERROR] You are already in a session. Leave first.");
+        return;
+    }
+    // --- Hardcoded game selection: Rock Paper Scissors ---
+    TreeInterpreter ti;
+    GameSpecification spec;
+    try {
+        spec = ti.createSpecification("RockPaperScissors.txt");
+    } catch (...) {
+        addPendingMessage(c, "[ERROR] Failed to load RockPaperScissors.txt");
+        return;
+    }
+    // Hardcoded values
+    const int minPlayers = 2;
+    const int maxPlayers = 2;
+    const int rounds     = 3;
+    const bool audienceAllowed = true;
+    const RoomVisibility visibility = RoomVisibility::PUBLIC;
+    std::string code = generateSessionCode();
+    auto specPtr = std::make_shared<const GameSpecification>(spec);
+    GameSession gs{
+        code,
+        c,            // owner
+        specPtr,
+        maxPlayers,   // max players
+        rounds,       // rounds
+        visibility
+    };
+    gs.setAudienceAllowed(audienceAllowed);
+    sessions_.emplace(code, std::move(gs));
+    userCurrentSession_[c] = code;
+    setUserRoom(c, code);
+    lobbyMuted_.insert(c);
+    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    std::string ownerName = getUserNameOrDefault(c);
+    GameOutput out;
+    g_sessionEngines[code]->addPlayer(ownerName, out);
+    for (auto& line : out.lines) {
+        sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
+    }
+    if (broadcastToLobby && visibility == RoomVisibility::PUBLIC) {
+        broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
+    }
+    addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
 }
