@@ -16,6 +16,7 @@
 #include "GameEngine.h"
 #include <unordered_map>
 #include <memory>
+#include <boost/variant2/variant.hpp>
 // Updates:
 // Restrict use of the /create command within a game session room.
 // The room will be destroyed if the owner disconnects.
@@ -26,6 +27,99 @@
 
 namespace {
     std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
+
+    struct PromptVisitor {
+        std::string operator()(const IntegerConfig& c) const {
+            std::stringstream ss;
+            ss << c.prompt << " (Range: " << c.rangeMin << "-" << c.rangeMax;
+            if (c.defaultValue) ss << ", Default: " << *c.defaultValue;
+            ss << ")";
+            return ss.str();
+        }
+        std::string operator()(const BooleanConfig& c) const {
+            std::stringstream ss;
+            ss << c.prompt << " (y/n";
+            if (c.defaultValue) ss << ", Default: " << (*c.defaultValue ? "y" : "n");
+            ss << ")";
+            return ss.str();
+        }
+        std::string operator()(const StringConfig& c) const {
+            std::stringstream ss;
+            ss << c.prompt;
+            if (c.defaultValue) ss << " (Default: " << *c.defaultValue << ")";
+            return ss.str();
+        }
+        std::string operator()(const EnumConfig& c) const {
+            std::stringstream ss;
+            ss << c.prompt << " (Options: ";
+            bool first = true;
+            for (const auto& [key, desc] : c.choices) {
+                if (!first) ss << ", ";
+                ss << key;
+                first = false;
+            }
+            ss << ")";
+            if (c.defaultValue) ss << " [Default: " << *c.defaultValue << "]";
+            return ss.str();
+        }
+        template <typename T> std::string operator()(const T& c) const {
+            return c.prompt + " (Enter value)";
+        }
+    };
+
+    struct ParseVisitor {
+
+        std::string input;
+        ParseVisitor(std::string s) : input(std::move(s)) {}
+
+        std::string trim(const std::string& s) const {
+            auto first = s.find_first_not_of(' ');
+            if (std::string::npos == first) return "";
+            auto last = s.find_last_not_of(' ');
+            return s.substr(first, (last - first + 1));
+        }
+
+        std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
+            std::string s = trim(input);
+            if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
+            try {
+                int val = std::stoi(s);
+                if (val >= c.rangeMin && val <= c.rangeMax) {
+                    return ValueTypeWrapper(val);
+                }
+            } catch (...) {}
+            return std::nullopt;
+        }
+
+        std::optional<ValueTypeWrapper> operator()(const BooleanConfig& c) {
+            std::string s = trim(input);
+            std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+            if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
+            
+            if (s == "y" || s == "yes" || s == "true" || s == "1") return ValueTypeWrapper(true);
+            if (s == "n" || s == "no" || s == "false" || s == "0") return ValueTypeWrapper(false);
+            return std::nullopt;
+        }
+
+        std::optional<ValueTypeWrapper> operator()(const StringConfig& c) {
+            std::string s = trim(input);
+            if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
+            if (s.empty()) return std::nullopt;
+            return ValueTypeWrapper(s);
+        }
+
+        std::optional<ValueTypeWrapper> operator()(const EnumConfig& c) {
+            std::string s = trim(input);
+            if (s.empty() && c.defaultValue) s = *c.defaultValue;
+            if (c.choices.count(s)) return ValueTypeWrapper(s);
+            return std::nullopt;
+        }
+
+        template <typename T> std::optional<ValueTypeWrapper> operator()(const T&) {
+            if (input.empty()) return std::nullopt;
+            return ValueTypeWrapper(input);
+        }
+    };
 }
 
 static std::string trimWhitespace(std::string s) {

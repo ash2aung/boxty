@@ -2,6 +2,7 @@
 
 #include "Server.h"
 #include "GameSession.h"
+#include "ValueType.h"
 //#include "IOManager.h" // will include when implementing IOManager
 #include <unordered_set>
 #include <unordered_map>
@@ -34,22 +35,29 @@ class GameEngineManager {
 public:
 // Not working atm
 // Placeholder
+
     struct PendingCreation {
-        enum class Step {
-            ChooseType,
-            ChooseMaxPlayers,
-            ChooseRounds,
-        };
-
-        Step step = Step::ChooseType;
-
-        std::vector<std::string> catalog;
-
-        std::string gameType;
-        GameSpecification spec;
-        int maxPlayers = 0;
-        int rounds = 0;
+    enum class Step {
+        ChooseType,
+        ChooseMaxPlayers,
+        Configuring // for dynamic configuration
     };
+
+    Step step = Step::ChooseType;
+
+    std::vector<std::string> catalog;
+
+    std::string gameType;
+    GameSpecification spec;
+    int maxPlayers = 0;
+    int rounds = 0; 
+
+    // dynamic configuration state
+    std::vector<std::string> configKeys;
+    size_t configIndex = 0;
+
+    std::unordered_map<std::string, ValueTypeWrapper> gatheredConfigs;
+};
 
     // Callbacks: bound by the Lobby, used for sending messages, broadcasting, or querying usernames
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
