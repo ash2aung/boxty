@@ -43,7 +43,7 @@ Lobby::bindGemCallbacks() {
             return it->second.getName();
         return std::nullopt;
     };
-    gem_->setNamedUsers(&registeredConnections_);
+    gem_->setUserName(&registeredConnections_);
 }
 
 // ============================================================================
@@ -294,14 +294,17 @@ Lobby::exportPendingMessages(std::deque<Message>& outbox) {
 // -----------------------------------------------------------------------------
 void Lobby::executeCmdHelp(networking::Connection c) {
     addPendingMessage(c, "[HELP] Use the following commands: \n"
-    "───────────────[ HELP ]───────────────\n"
+    " [Help Commands]                            \n"
     "  /name            - Change your user name\n"
     "  /create          - Create a new game\n"
+    "  /join            - Join an existing game by invite code\n"
     "  /list            - List all public game session rooms\n"
-    "  /join            - Join an existing session room by invite code\n"
-    "  /leave           - Leave current game session room\n"
     "  /help            - Show help message\n"
-    "──────────────────────────────────────");
+    " [Game Commands]                            \n"
+    "  /close           - Game creator can close and end a game session\n"
+    "  /leave           - Leave current game session room\n"
+    "  /mute            - Turn on/off Lobby chat"
+    "  /game            - See game info\n");
 }
 
 // -----------------------------------------------------------------------------

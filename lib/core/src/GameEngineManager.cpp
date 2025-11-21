@@ -95,9 +95,9 @@ GameEngineManager::getPlayers(const GameSession& session) const {
 
     for (auto& conn : session.getPlayerConnections()) {
         std::string name = "A user";
-        if (namedUsers_) {
-            auto it = namedUsers_->find(conn);
-            if (it != namedUsers_->end())
+        if (users_) {
+            auto it = users_->find(conn);
+            if (it != users_->end())
                 if (!it->second.getName().empty())
                     name = it->second.getName();
         }
@@ -115,15 +115,15 @@ GameEngineManager::sessionOf(const networking::Connection c) const {
 
 void
 GameEngineManager::setUserRoom(networking::Connection c, const std::string& roomID) {
-    if (!namedUsers_) return;
-    auto it = namedUsers_->find(c);
-    if (it != namedUsers_->end())
+    if (!users_) return;
+    auto it = users_->find(c);
+    if (it != users_->end())
         it->second.setRoomID(roomID);
 }
 
 void
-GameEngineManager::setNamedUsers(std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users) {
-    namedUsers_ = users;
+GameEngineManager::setUserName(std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users) {
+    users_ = users;
 }
 
 bool
@@ -642,6 +642,7 @@ GameEngineManager::executeCmdList(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
+// TODO Remove for final
 void
 GameEngineManager::executeCmdDebugList(networking::Connection c) {
     std::ostringstream oss;
@@ -870,9 +871,10 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
     sendToRoom(code, oss.str());
 }
 
+// TODO Remove for final
 void
 GameEngineManager::executeCmdDebug(networking::Connection c) {
-    if (!namedUsers_) {
+    if (!users_) {
         addPendingMessage(c, "[ERROR] No user map bound.");
         return;
     }
@@ -880,7 +882,7 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
     std::ostringstream oss;
     oss << "[DEBUG] Current User Status\n";
 
-    for (auto& kv : *namedUsers_) {
+    for (auto& kv : *users_) {
         networking::Connection userConn = kv.first;
         const User& user = kv.second;
 
@@ -916,6 +918,7 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
+// TODO Remove for final
 void
 GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {

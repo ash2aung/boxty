@@ -100,7 +100,9 @@ struct PendingCreation {                           // event handling for '/creat
     std::function<void(const std::string&)> broadcastToLobby;
     std::function<std::optional<std::string>(networking::Connection)> getUserName;
 
-    void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);    // Sets user name
+    //void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);    // Sets user name
+    void setUserName(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);    // Sets user name
+
 
     // TODO Work in progress - not finalized
     void parseSocialGamingFile(std::string filename);    //parsing of the SocialGaming files into abstract syntax tree
@@ -185,7 +187,8 @@ private:
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_; // Mapping of each connection(user) to its current session
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
-    std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
+    //std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
+    std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users_ = nullptr; // Pointer to the map of named users, set by Lobby
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_; // Connections currently in the joining flow
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_; // Users who are currently trying to join a game from within a game
 };
