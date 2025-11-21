@@ -47,7 +47,7 @@ bool CommandRouter::route(
         gem_.executeCmdJoin(c, args);
         return true;
     }
-    if (cmd == "/leave" /*|| cmd == "/close"*/) {
+    if (cmd == "/leave" || cmd == "/close") {
         gem_.executeCmdLeave(c);
         return true;
     }

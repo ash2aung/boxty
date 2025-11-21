@@ -220,6 +220,7 @@ Lobby::onDisconnect(Connection c) {
 
     if (unregisteredConnections_.erase(c) > 0) { return; }
     removeRegisteredUser(c);
+    gem_->onDisconnect(c);
 }
 
 void

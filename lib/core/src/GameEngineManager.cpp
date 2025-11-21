@@ -89,6 +89,18 @@ GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
 // ===========================================================
 // GEM User Related Things
 // ===========================================================
+
+// TODO: GameEngine and GameSession onDisconnect will be handled in here
+void
+GameEngineManager::onDisconnect(networking::Connection c) {
+    executeCmdLeave(c);
+    // Clear any partial create/join state
+    creating_.erase(c);
+    joining_.erase(c);
+    joinConfirm_.erase(c);
+    // lobbyMuted_ and room mapping already cleared inside leaveSession()
+}
+
 std::vector<std::pair<std::string, networking::Connection>>
 GameEngineManager::getPlayers(const GameSession& session) const {
     std::vector<std::pair<std::string, networking::Connection>> result;

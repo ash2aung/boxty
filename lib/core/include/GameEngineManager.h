@@ -159,11 +159,12 @@ struct PendingCreation {                           // event handling for '/creat
     // '/game'
     void executeCmdGame(networking::Connection c);
 
-    // debugsx
+    // debugs
     void executeCmdDebug(networking::Connection c); // COMMAND : shows current game status
     void executeCmdDebugList(networking::Connection c); // COMMAND: shows list of all public and private sessions
     void executeCmdDebugCreate(networking::Connection c); // COMMAND: quick create of RPS, 2 players, 3 rounds, public, audience allowed
 
+    void onDisconnect(networking::Connection c); // Removes User from mappings and sessions when disconnecting from the server
     // Flow checks
     bool isCreating(networking::Connection c) const; // checks if user is in the creation flow
     bool isJoining(networking::Connection c) const; // checks if user is in the join flow
@@ -187,7 +188,6 @@ private:
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_; // Mapping of each connection(user) to its current session
     std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
     std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
-    //std::unordered_map<networking::Connection, User, networking::ConnectionHash>* namedUsers_ = nullptr; // Pointer to the map of named users, set by Lobby
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users_ = nullptr; // Pointer to the map of named users, set by Lobby
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_; // Connections currently in the joining flow
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_; // Users who are currently trying to join a game from within a game
