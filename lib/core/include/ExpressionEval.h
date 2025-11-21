@@ -9,6 +9,7 @@ enum ExprType {
   CALLING_EXPR,
   IDENTIFIER_EXPR,
   COMPOUND_EXPR,
+  NUMBER,
   NONE
 };
 
@@ -18,7 +19,7 @@ struct Expression;
 using BuiltIn = std::string;
 using Number = int;
 
-struct ArgumentListExpression{
+struct ArgumentList{
     std::vector<std::shared_ptr<Expression>> base_expr;
     bool empty;
 };
@@ -26,7 +27,7 @@ struct ArgumentListExpression{
 struct CallingExpression{
     std::shared_ptr<Expression> base_expr;
     BuiltIn method_name;
-    ArgumentListExpression list;
+    ArgumentList list;
 };
 
 
@@ -42,8 +43,7 @@ using ExpressionType = std::variant<
     Number,
     CallingExpression,
     IdentifierExpression,
-    CompoundExpression,
-    ArgumentListExpression
+    CompoundExpression
 >; //to be visited by ExpressionEvaluator
 
 
@@ -67,9 +67,9 @@ struct ExpressionEvaluator{
     ValueTypeWrapper operator()(const CallingExpression& structure);
     ValueTypeWrapper operator()(const IdentifierExpression& structure);
     ValueTypeWrapper operator()(const CompoundExpression& structure);
-    ValueTypeWrapper operator()(const ArgumentListExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
     ValueTypeWrapper operator()(std::monostate mono);
 };
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec);
+std::vector<ValueTypeWrapper> handleArgumentList(const ArgumentList& structure,  ExpressionEvaluator& eval);
