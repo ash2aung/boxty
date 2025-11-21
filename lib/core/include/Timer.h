@@ -48,14 +48,14 @@ struct TimerModeHelper {
 class Timer {
 public:
     using Clock = std::chrono::steady_clock;
-    using Duration = std::chrono::milliseconds;
+    using Duration = std::chrono::seconds;
     using Statement = std::function<void()>;    
 
     Timer() = default;
 
     /*
     Parameters:
-        - duration: how many milliseconds the timer runs for
+        - duration: how many seconds the timer runs for
         - mode: the timer can have two modes: 'at most' or 'exactly'
         - namedVar: optional argument for a variable that's false before the timer expires and set to true after
         - statementList: list of statements that are to be executed while the timer runs
@@ -78,6 +78,9 @@ public:
 
     // Have the list of statements been executed
     bool hasExecuted() const noexcept;
+
+    // Accessors
+    std::optional<TimerMode> getMode() const noexcept;
 
 private:
     std::deque<Statement> statementList;
