@@ -9,11 +9,11 @@ ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper
         return;
     }
 
-    auto& map = boost::variant2::get<std::unordered_map<std::string, 
-                                     boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
+    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
-    std::for_each(list.begin(), list.end(), [&map, &key, &ruleList](auto& item) {
-        map[key] = item;
+    std::for_each(list.begin(), list.end(), [&](auto& item) {
+        // map[key] = item;
 
         // TODO: How do we pass the item to the execution?
         ControlStructures::executeBody(ruleList);
@@ -26,16 +26,16 @@ ControlStructures::match(RuleStructure& expression, const std::vector<MatchPair>
         return;
     }
 
-    auto& map = boost::variant2::get<std::unordered_map<std::string, 
-                                     boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
+    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
     // Evaluate the expression
         // TODO: How do we get the boo
     ValueTypeWrapper result = ControlStructures::ifStatement(expression);
 
     // Find the first MatchCandidate that results to the same value as the condition
-    auto it = std::find_if(candidates.begin(), candidates.end(), [&](MatchPair& candidate) {
-        return result == ControlStructures::ifStatement(candidate.first);
+    auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
+        return result.value == ControlStructures::ifStatement(candidate.first).value;
     });
 
     // Execute that candidate's rules
@@ -72,8 +72,8 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
         return;
     }
 
-    auto& map = boost::variant2::get<std::unordered_map<std::string, 
-                                     boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
+    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
     size_t numPlayers = list.size(); // TODO: Validate this gets the correct number of players
 
@@ -82,30 +82,31 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
 
     size_t ruleIdx;
     while (!rulePtrs.empty()) {
-        std::for_each(list.begin(), list.end(), [&map, &key, &ruleList](auto& item) {
-            map[key] = item;
+        std::for_each(list.begin(), list.end(), [&map, &key, &rulePtrs, ruleIdx](auto& item) {
+            // map[key] = item;
 
-            std::for_each(rulePtrs[ruleIdx].begin(), rulePtrs[ruleIdx].end(), 
-                [&](std::pair<RuleStructure, bool>& rule) {
-                    if (rule.second) {
-                        bool hasInput = true; // TODO: Actually check if the user has inputed anything
+            for (auto it = rulePtrs[ruleIdx].begin(); it != rulePtrs[ruleIdx].end(); ) {
+                auto* rulePtr = *it;
 
-                        if (hasInput) {
-                            // Run as normal
-                            // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
+                if (rulePtr->second) {
+                    bool hasInput = true; // TODO: Actually check if the user has inputed anything
 
-                            // remove the pointer for this player
-                            rulePtrs[ruleIdx].erase(*rulePtrs.begin());
-                        }
-                    } else {
+                    if (hasInput) {
                         // Run as normal
                         // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
 
                         // remove the pointer for this player
-                        rulePtrs[ruleIdx].erase(*rulePtrs.begin());
+                        it = rulePtrs[ruleIdx].erase(it);
                     }
+
+                } else {
+                    // Run as normal
+                    // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
+
+                    // remove the pointer for this player
+                    it = rulePtrs[ruleIdx].erase(it);
                 }
-            );
+            }
         });
     }
 }
@@ -135,18 +136,19 @@ ControlStructures::inParallel(const ParallelRules& ruleList) {
 
 ValueTypeWrapper
 ControlStructures::ifStatement(RuleStructure& expression) {
-
+    return true;
 }
 
 void
 ControlStructures::executeBody(const Rules& ruleList) {
-    std::for_each(ruleList.begin(), ruleList.end(), [&](RuleStructure& rule) {
-        RuleVisitor::execute_statement(rule, exec);
+    std::for_each(ruleList.begin(), ruleList.end(), [&](const RuleStructure& rule) {
+        // RuleVisitor::execute_statement(rule, exec);
     });
 }
 
 void
 ControlStructures::executeParallelBody(std::vector<ParallelRules::iterator>& rulePtrs) {
+    
     std::for_each(rulePtrs.begin(), rulePtrs.end(), [&](std::pair<RuleStructure, bool>& rule) {
 
         // Check if the rule requires input
@@ -180,7 +182,7 @@ ControlStructures::initializeBlockingPointers(const ParallelRules& ruleList, con
 
     for (size_t i = 0; i < ruleList.size(); i++) {
         for (size_t i = 0; i < numPlayers; i++) {
-            rulePtrs[i].emplace_back(ruleList.begin() + i);
+            rulePtrs[i].push_back(&ruleList[i]);
         }
     }
 

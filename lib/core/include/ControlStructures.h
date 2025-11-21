@@ -9,8 +9,14 @@
 #include <stdexcept>
 #include "ValueType.h"
 #include "GameState.h"
-#include "RuleVisitor.h"
+// #include "RuleVisitor.h"
 
+struct ForEach;
+struct Match;
+struct Loop;
+struct ParallelForEach;
+struct InParallel;
+struct IfStatement;
 
 using ControlStructure = std::variant<ForEach, Match, Loop, InParallel, ParallelForEach, IfStatement>;
 using RuleStructure = std::variant<std::monostate, ControlStructure>;
