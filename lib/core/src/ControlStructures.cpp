@@ -30,19 +30,18 @@ ControlStructures::match(RuleStructure& expression, const std::vector<MatchPair>
     //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
     // Evaluate the expression
-        // TODO: How do we get the bool?
+        // TODO: Placeholder for Eshean's EvaluateRule function
     auto result = ControlStructures::ifStatement(expression);
 
-    // // Find the first MatchCandidate that results to the same value as the condition
-    // auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
-    //     // return result.value == ControlStructures::ifStatement(candidate.first).value;
-    //         // The above will be resolved when Fiona's branch is merged in
-    // });
+    // Find the first MatchCandidate that evaluates to the same value as the condition
+    auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
+        return result.value == ControlStructures::ifStatement(candidate.first).value;
+    });
 
-    // // Execute that candidate's rules
-    // if (it != candidates.end()) {
-    //     ControlStructures::executeBody(it->second);
-    // }
+    // Execute that candidate's rules
+    if (it != candidates.end()) {
+        ControlStructures::executeBody(it->second);
+    }
 
 }
 
@@ -53,9 +52,9 @@ ControlStructures::loop(RuleStructure &loopCondition, const Rules& ruleList) {
         return;
     }
 
-    ValueTypeWrapper result = ControlStructures::ifStatement(loopCondition).value;
+    auto result = ControlStructures::ifStatement(loopCondition);
 
-    while (false) { // TODO: Replace with "result" once bool evaluation is implemented
+    while (result.getType<bool>()) {
         ControlStructures::executeBody(ruleList);
 
         // Revaluate the loopCondition
@@ -87,6 +86,7 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
             // map[key] = item;
 
             // TODO: Convert item into a (player) number to be used as the index to replace ruleIdx
+                // Waiting on rule and gamestate implementation
             auto& rules = rulePtrs[ruleIdx];
             for (auto it = rules.begin(); it != rules.end(); ) {
                 auto& rule = **it;
@@ -115,12 +115,14 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
         });
 
         ruleIdx++; // TODO: See how this works with the players
+            // Waiting on rule and gamestate implementation
     }
 }
 
 void
 ControlStructures::inParallel(const ParallelRules& ruleList) {
     size_t numPlayers = 4; // TODO: figure out how to get numPlayers from GameState
+        // Waiting on rule and gamestate implementation
 
     if (ruleList.empty()) {
         return;
@@ -141,6 +143,7 @@ ControlStructures::inParallel(const ParallelRules& ruleList) {
 }
 
 
+// Placeholder for Eshean's rule
 ValueTypeWrapper
 ControlStructures::ifStatement(const RuleStructure& expression) {
     return {true};
