@@ -16,6 +16,7 @@
 #include "GameEngine.h"
 #include <unordered_map>
 #include <memory>
+#include <variant>
 #include <boost/variant2/variant.hpp>
 // Updates:
 // Restrict use of the /create command within a game session room.
@@ -156,15 +157,12 @@ static std::vector<GameCatalogEntry> discoverGamesViaParser() {
             GameSpecification spec = ti.createSpecification(name);
             const std::string disp = spec.name.empty() ? name : spec.name;
             out.push_back(GameCatalogEntry{disp, name});
-        } catch (...) {
-        }
+        } catch (...) {}
     }
     closedir(dir);
-
-    std::sort(out.begin(), out.end(),
-              [](const GameCatalogEntry& a, const GameCatalogEntry& b) {
-                  return a.displayName < b.displayName;
-              });
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { 
+        return a.displayName < b.displayName; 
+    });
     return out;
 }
 
@@ -248,7 +246,7 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
         if (addPendingMessage) {
             std::ostringstream oss;
             oss << "[CREATE] Please select the game type:\n";
-            for (size_t i=0;i<cats.size();++i) {
+            for (size_t i=0; i<cats.size(); ++i) {
                 oss << "  " << (i+1) << ". " << cats[i].displayName << " (" << cats[i].filename << ")\n";
             }
             oss << "[CREATE] Enter a number (1-" << cats.size() << "):";
@@ -273,29 +271,33 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
             return;
         }
         size_t idx = std::stoul(t);
-        if (idx==0 || idx>pc.catalog.size()) {
+        if (idx == 0 || idx > pc.catalog.size()) {
             if (addPendingMessage) addPendingMessage(c, "[CREATE] Out of range.");
             return;
         }
+        
         pc.gameType = pc.catalog[idx-1];
         TreeInterpreter ti;
-        pc.spec = ti.createSpecification(pc.gameType);
+        try {
+            pc.spec = ti.createSpecification(pc.gameType);
+        } catch(std::exception& e) {
+             if (addPendingMessage) addPendingMessage(c, std::string("[CREATE] Error loading spec: ") + e.what());
+             creating_.erase(it);
+             return;
+        }
+
         pc.step = PendingCreation::Step::ChooseMaxPlayers;
         if (addPendingMessage) {
             std::ostringstream oss;
-            oss << "[CREATE] Please enter the maximum number of players (range: " << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
+            oss << "[CREATE] Please enter the maximum number of players (range: " 
+                << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
             addPendingMessage(c, oss.str());
         }
         return;
     }
 
     if (pc.step == PendingCreation::Step::ChooseMaxPlayers) {
-        if (!inputOpt) {
-            std::ostringstream oss;
-            oss << "[CREATE] Please enter the maximum number of players (range: " << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
-            if (addPendingMessage) addPendingMessage(c, oss.str());
-            return;
-        }
+        if (!inputOpt) return; 
         std::string t = trimWhitespace(*inputOpt);
         if (!std::all_of(t.begin(), t.end(), ::isdigit) || t.empty()) {
             if (addPendingMessage) addPendingMessage(c, "[CREATE] Invalid input. Enter a number.");
@@ -307,39 +309,82 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
             return;
         }
         pc.maxPlayers = val;
-        pc.step = PendingCreation::Step::ChooseRounds;
-        std::ostringstream oss;
-        oss << "[CREATE] Please enter the number of rounds (range: " << pc.spec.num_rounds.first << "-" << pc.spec.num_rounds.second << "):";
-        if (addPendingMessage) addPendingMessage(c, oss.str());
-        return;
+
+        pc.step = PendingCreation::Step::Configuring;
+        pc.configKeys.clear();
+        for(const auto& [key, _] : pc.spec.setupConfigs) {
+            pc.configKeys.push_back(key);
+        }
+        std::sort(pc.configKeys.begin(), pc.configKeys.end());
+        pc.configIndex = 0;
+        
+        if (!pc.configKeys.empty()) {
+            const std::string& nextKey = pc.configKeys[pc.configIndex];
+            const auto& nextVariant = pc.spec.setupConfigs.at(nextKey);
+            std::string prompt = std::visit(PromptVisitor(), nextVariant);
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] " + prompt + ":");
+            return; 
+        }
     }
 
-    if (pc.step == PendingCreation::Step::ChooseRounds) {
-        if (!inputOpt) {
-            std::ostringstream oss;
-            oss << "[CREATE] Please enter the number of rounds (range: " << pc.spec.num_rounds.first << "-" << pc.spec.num_rounds.second << "):";
-            if (addPendingMessage) addPendingMessage(c, oss.str());
-            return;
-        }
-        std::string t = trimWhitespace(*inputOpt);
-        if (!std::all_of(t.begin(), t.end(), ::isdigit) || t.empty()) {
-            if (addPendingMessage) addPendingMessage(c, "[CREATE] Invalid input. Enter a number.");
-            return;
-        }
-        int val = std::stoi(t);
-        if (val < pc.spec.num_rounds.first || val > pc.spec.num_rounds.second) {
-            if (addPendingMessage) addPendingMessage(c, "[CREATE] Out of range.");
-            return;
-        }
-        pc.rounds = val;
+    if (pc.step == PendingCreation::Step::Configuring) {
+        if (pc.configIndex < pc.configKeys.size()) {
+            const std::string& key = pc.configKeys[pc.configIndex];
+            const auto& variant = pc.spec.setupConfigs.at(key);
+            if (inputOpt) {
+                auto result = std::visit(ParseVisitor(*inputOpt), variant);
+                if (result) {
+                    pc.gatheredConfigs[key] = *result;
+                    pc.configIndex++; // Next item
+                } else {
+                    if (addPendingMessage) addPendingMessage(c, "[CREATE] Invalid input. Please try again.");
+                    // Re-prompt current
+                    if (addPendingMessage) {
+                        std::string prompt = std::visit(PromptVisitor(), variant);
+                        addPendingMessage(c, "[CREATE] " + prompt + ":");
+                    }
+                    return;
+                }
+            }
 
-        std::shared_ptr<const GameSpecification> specPtr = 
-            std::make_shared<GameSpecification>(pc.spec);
-        std::string code = generateSessionCode();
-        GameSession gs{code, c,specPtr, pc.maxPlayers, pc.rounds};
+            if (pc.configIndex < pc.configKeys.size()) {
+                const std::string& nextKey = pc.configKeys[pc.configIndex];
+                const auto& nextVariant = pc.spec.setupConfigs.at(nextKey);
+                std::string prompt = std::visit(PromptVisitor(), nextVariant);
+                if (addPendingMessage) addPendingMessage(c, "[CREATE] " + prompt + ":");
+                return;
+            }
+        }
         
+        if (pc.gatheredConfigs.count("rounds")) {
+            try {
+                auto& val = pc.gatheredConfigs.at("rounds");
+                if (auto pVal = boost::variant2::get_if<int>(&val.value)) {
+                    pc.rounds = *pVal;
+                }
+            } catch(...) {}
+        }
+        if (pc.rounds == 0) pc.rounds = 1; // Default
+
+        std::shared_ptr<const GameSpecification> specPtr = std::make_shared<GameSpecification>(pc.spec);
+        std::string code = generateSessionCode();
+        
+        GameSession gs{code, c, specPtr, pc.maxPlayers, pc.rounds};
         auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
-        sessionIt->second.gameState().initializeFromSpec();
+        
+        GameState& state = sessionIt->second.gameState();
+        state.initializeFromSpec();
+        
+        if (!pc.gatheredConfigs.empty()) {
+            ValueTypeWrapper configWrapper;
+            std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
+            for(const auto& [k, v] : pc.gatheredConfigs) {
+                mapForState[k] = v;
+            }
+            configWrapper.value = mapForState;
+            state.getVariables()["configuration"] = configWrapper;
+        }
+
         inSessionOf_[c] = code;
         lobbyMuted_.insert(c);
         std::string ownerName = "A user";
@@ -347,12 +392,11 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
 
         try {
             g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
-
             GameOutput out;
             g_sessionEngines[code]->addPlayer(ownerName, out);
             for (auto& line : out.lines) sendToSession(code, "[ROOM " + code + "] " + line);
         } catch (...) {
-            if (addPendingMessage) addPendingMessage(c, "[CREATE] Failed to create game engine for: " + pc.gameType);
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] Failed to create game engine.");
             sessions_.erase(code); inSessionOf_.erase(c); lobbyMuted_.erase(c); creating_.erase(it);
             return;
         }
@@ -361,10 +405,10 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
 
         TIMESTAMP_OUT("[LOBBY] User:" << ownerName << " | Create Session | Session Code:" << code);
         if (addPendingMessage)
-            addPendingMessage(c, "[CREATE] Session created, your role: Owner. Session code: " + code +
+            addPendingMessage(c, "[CREATE] Session created! Role: Owner. Code: " + code +
                                    "\n[Tip] Others can /join " + code);
         if (broadcastToLobby)
-            broadcastToLobby("[LOBBY] New game session created, code: " + code);
+            broadcastToLobby("[LOBBY] New game session created: " + code + " (" + pc.gameType + ")");
         return;
     }
 }
