@@ -1,26 +1,29 @@
 #include <gtest/gtest.h>
 #include "ListOps.h"
 
-using List = OldValueType::List;
-using Value = OldValueType::Value;
-using MapType = OldValueType::MapType;
+using List = ValueTypeWrapper::List;
+using Value = ValueType;
+using Map = ValueTypeWrapper::Map;
 
 class ListAttributesTest : public ::testing::Test {
 protected:
     List weapons;
     List numbers;
     List strings;
+    List cakes;
 
     void SetUp() override {
-        weapons = {
-            MapType{{"name", std::string("Rock")}, {"beats", std::string("Scissors")}},
-            MapType{{"name", std::string("Paper")}, {"beats", std::string("Rock")}},
-            MapType{{"name", std::string("Scissors")}, {"beats", std::string("Paper")}}
-        };
+        weapons = WrapList(
+            Map{{"name", Wrap("Rock")}, {"beats", Wrap("Scissors")}},
+            Map{{"name", Wrap("Paper")}, {"beats", Wrap("Rock")}},
+            Map{{"name", Wrap("Scissors")}, {"beats", Wrap("Paper")}}
+        );
 
-        numbers = {1,2,3,4};
+        numbers = WrapList(1,2,3,4);
 
-        strings = {"apple", "banana", "coconut"};
+        strings = WrapList("apple", "banana", "coconut");
+
+        cakes = WrapList("vanilla", "chocolate", "red velvet", "cookies and cream");
     }
 };
 
@@ -36,8 +39,8 @@ TEST_F(ListAttributesTest, ElementsReturnsListElements) {
     auto elements = ListOperations::elements(weapons);
     ASSERT_EQ(elements.size(), 3);
 
-    const auto& firstMap = std::get<MapType>(elements[0]);
-    EXPECT_EQ(std::get<std::string>(firstMap.at("name")), "Rock");
+    const auto& firstMap = boost::variant2::get<Map>(elements[0].get().value);
+    EXPECT_EQ(boost::variant2::get<std::string>(firstMap.at("name").get().value), "Rock");
 }
 
 // Elements By Key //
@@ -45,9 +48,9 @@ TEST_F(ListAttributesTest, ElementsByKeyReturnsSublist) {
     List names = ListOperations::elementsByKey(weapons, "name");
 
     ASSERT_EQ(names.size(), 3);
-    EXPECT_EQ(std::get<std::string>(names[0]), "Rock");
-    EXPECT_EQ(std::get<std::string>(names[1]), "Paper");
-    EXPECT_EQ(std::get<std::string>(names[2]), "Scissors");
+    EXPECT_EQ(boost::variant2::get<std::string>(names[0].get().value), "Rock");
+    EXPECT_EQ(boost::variant2::get<std::string>(names[1].get().value), "Paper");
+    EXPECT_EQ(boost::variant2::get<std::string>(names[2].get().value), "Scissors");
 }
 
 TEST_F(ListAttributesTest, ElementsByKeyReturnsEmptyListIfKeyNotFound) {
@@ -72,4 +75,48 @@ TEST_F(ListAttributesTest, ContainsMapListReturnsTrueIfKeyValuePresent) {
 }
 
 // Collect //
-// TODO: Add test cases for collect
+TEST_F(ListAttributesTest, CollectFiltersInts) {
+    auto result = ListOperations::collect(numbers, [](const ValueTypeWrapper& value) {
+        return (boost::variant2::get<int>(value.value)%2) == 0;
+    });
+
+    ASSERT_EQ(result.size(), 2);
+    EXPECT_EQ(boost::variant2::get<int>(result[0].get().value), 2);
+    EXPECT_EQ(boost::variant2::get<int>(result[1].get().value), 4);
+
+}
+
+TEST_F(ListAttributesTest, CollectFiltersStrings) {
+    auto result = ListOperations::collect(cakes, [](const ValueTypeWrapper& value) {
+        const auto& string = boost::variant2::get<std::string>(value.value);
+        return string.starts_with("c");
+    });
+
+    ASSERT_EQ(result.size(), 2);
+    EXPECT_EQ(boost::variant2::get<std::string>(result[0].get().value), "chocolate");
+    EXPECT_EQ(boost::variant2::get<std::string>(result[1].get().value), "cookies and cream");
+
+}
+
+TEST_F(ListAttributesTest, CollectOnEmptyListReturnsEmpty) {
+    List empty;
+    auto result = ListOperations::collect(empty, [](const ValueTypeWrapper&) {
+        return true;
+    });
+
+    EXPECT_TRUE(result.empty());
+}
+
+TEST_F(ListAttributesTest, CollectReturnsEmptyListIfPredicateIsNull) {
+    auto result = ListOperations::collect(numbers, nullptr);
+
+    EXPECT_TRUE(result.empty());
+}
+
+TEST_F(ListAttributesTest, CollectReturnsEmptyListIfPredicateFiltersEverythingOut) {
+    auto result = ListOperations::collect(numbers, [](const ValueTypeWrapper& value) {
+        return boost::variant2::get<int>(value.value) == 0;
+    });
+
+    EXPECT_TRUE(result.empty());
+}
