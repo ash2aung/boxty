@@ -43,9 +43,9 @@ struct ForEach {
     std::string identifier_;
     Rules& ruleList_;
 
-    ForEach(std::string expression, std::string identifier, Rules ruleList) 
-    : expression_(expression), 
-      identifier_(identifier),
+    ForEach(std::string expression, std::string identifier, Rules& ruleList) 
+    : expression_(std::move(expression)), 
+      identifier_(std::move(identifier)),
       ruleList_(ruleList) { }
 };
 
@@ -75,7 +75,7 @@ struct Match {
     RuleStructure& expression_;
     std::vector<MatchPair>& candidates_;
 
-    Match(RuleStructure expression, std::vector<MatchPair> candidates)
+    Match(RuleStructure& expression, std::vector<MatchPair>& candidates)
     : expression_(expression), 
       candidates_(candidates) { }
 };
@@ -89,8 +89,8 @@ struct Loop {
     std::string loopCondition_;
     Rules& ruleList_;
 
-    Loop(std::string loopCondition, std::vector<RuleStructure> ruleList)
-    : loopCondition_(loopCondition),
+    Loop(std::string loopCondition, Rules& ruleList)
+    : loopCondition_(std::move(loopCondition)),
       ruleList_(ruleList) { }
 };
 
@@ -110,13 +110,13 @@ struct Loop {
 struct ParallelForEach {
     std::string expression_;
     std::string identifier_;
-    ParallelRules &ruleList_;
+    ParallelRules& ruleList_;
 
     ParallelForEach(std::string expression, 
                     std::string identifier, 
-                    ParallelRules ruleList)
-    : expression_(expression),
-      identifier_(identifier),
+                    ParallelRules& ruleList)
+    : expression_(std::move(expression)),
+      identifier_(std::move(identifier)),
       ruleList_(ruleList) { }
 };
 
@@ -132,7 +132,7 @@ struct ParallelForEach {
 struct InParallel {
     ParallelRules& ruleList_;
 
-    InParallel(ParallelRules ruleList) : ruleList_(ruleList) { }
+    InParallel(ParallelRules& ruleList) : ruleList_(ruleList) { }
 };
 
 
@@ -140,7 +140,7 @@ struct InParallel {
 struct IfStatement {
     RuleStructure& espression_;
 
-    IfStatement(RuleStructure espression) : espression_(espression) { }
+    IfStatement(RuleStructure& espression) : espression_(espression) { }
 };
 
 
@@ -169,7 +169,7 @@ public:
 
     /* Placeholder for Eshean's Evaluator that returns bool */
     ValueTypeWrapper
-    ifStatement(RuleStructure& expression);
+    ifStatement(const RuleStructure& expression);
 
 private:
     GameState& context_;
@@ -184,9 +184,9 @@ private:
         Same as the above function, but with ParallelRules and a pointer to the blocking calls
     */
     void
-    executeParallelBody(std::vector<ParallelRules::iterator>& rulePtrs);
+    executeParallelBody(std::vector<ParallelRules::const_iterator>& rulePtrs);
 
 
-    std::vector<std::vector<ParallelRules::iterator>>
+    std::vector<std::vector<ParallelRules::const_iterator>>
     initializeBlockingPointers(const ParallelRules& ruleList, const size_t numPlayers);
 };
