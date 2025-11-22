@@ -45,7 +45,7 @@ public:
     GameSession(std::string code,
         Connection owner, 
         std::shared_ptr<const GameSpecification> spec,
-        int minPlayers,
+        //int minPlayers,
         int maxPlayers, 
         int maxRounds, 
         bool roomVisibility);
@@ -78,13 +78,15 @@ public:
     void setRoomVisibility(bool v);
     bool getRoomVisibility() const;
 
-    int minPlayers() const { return minPlayers_; }
+    //int minPlayers() const { return minPlayers_; }
     int maxPlayers() const { return maxPlayers_; }
     int maxRounds() const { return maxRounds_; }
 
     std::vector<Connection> getPlayerConnections() const {
         return std::vector<Connection>(players_.begin(), players_.end());
     }
+
+    const GameSpecification& spec() const {    return *spec_;    }
 
 private:
     std::string code_; // The session's invite code / ID (Currently are same)
@@ -93,7 +95,7 @@ private:
     std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
     std::shared_ptr<const GameSpecification> spec_; // immutable 
     GameState gameState_;
-    int minPlayers_ = 0;
+    //int minPlayers_ = 0;
     int maxPlayers_ = 0;
     int maxRounds_ = 0;
     bool audienceAllowed_ = true;

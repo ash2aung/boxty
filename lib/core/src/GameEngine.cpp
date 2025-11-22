@@ -145,25 +145,30 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
     }
     std::string canonicalMove = options_[std::distance(optionsLower.begin(), itOpt)];
     it->second.choice = canonicalMove;
-    out.privateLines[name].push_back("You picked " + canonicalMove);
-    bool allChosen = !players_.empty();
+    std::string confirmLine = "You selected " + canonicalMove;
+    bool allChosen = true;
     for (auto& kv : players_) {
         if (!kv.second.choice.has_value()) {
             allChosen = false;
             break;
         }
     }
-    if (allChosen) {
-        tallyRound(out);
-        clearChoices();
-        ++currentRound_;
-
-        if (isGameOver()) {
-            out.publicLines.push_back("--- GAME OVER ---");
-            out.publicLines.push_back(toString());
-        } else {
-            emitRoundPrompt(out);
-        }
+    if (!allChosen) {
+        out.privateLines[name].push_back(confirmLine);
+        return;
+    }
+    // All players have chosen
+    out.privateLines[name].push_back(confirmLine);
+    // Finish round and emit outcome
+    tallyRound(out);
+    // Next round (or game over)
+    clearChoices();
+    ++currentRound_;
+    if (isGameOver()) {
+        out.publicLines.push_back("--- GAME OVER ---");
+        out.publicLines.push_back(toString());
+    } else {
+        emitRoundPrompt(out);
     }
 }
 

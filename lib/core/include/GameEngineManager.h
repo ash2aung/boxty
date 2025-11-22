@@ -78,7 +78,7 @@ struct CreateResult {                               // event handling for '/crea
 struct PendingCreation {                           // event handling for '/create' -> includes creating the actual game engine
     enum class Step {                              // current step of user
         ChooseGame,
-        ChooseMinMax,
+        ChooseMaxPlayers,
         ChooseRounds,
         ChooseAudience,
         ChooseVisibility
@@ -86,7 +86,7 @@ struct PendingCreation {                           // event handling for '/creat
     std::vector<std::string> catalog;             // options
     std::string gameType;                         // chosen game
     GameSpecification spec;                       // specification object for the game chosen
-    int minPlayers = 0;                           // minimum players for the game
+    //int minPlayers = 0;                           // minimum players for the game
     int maxPlayers = 0;                           // maximum players for the game
     int rounds = 0;                               // how many rounds to play
     bool audienceAllowed = true;                  // are audience allowed => current default: allowed
@@ -120,7 +120,7 @@ struct PendingCreation {                           // event handling for '/creat
 
     // '/create' handling
     CreateResult handleChooseGame(PendingCreation& pc, const std::string& t); // Step 1: Choose which game to create
-    CreateResult handleChooseMinMax(PendingCreation& pc, const std::string& t); // Step 2: Choose minimum and maximum players
+    CreateResult handleChooseMaxPlayers(PendingCreation& pc, const std::string& t); // Step 2: Choose minimum and maximum players
     CreateResult handleChooseRounds(PendingCreation& pc, const std::string& t); // Step 3: Choose how many rounds to play
     CreateResult handleChooseAudience(PendingCreation& pc, const std::string& t); // Step 4: Choose if audience is allowed
     CreateResult handleChooseVisibility(PendingCreation& pc, const std::string& t); // Step 5: Choose if game is visible via 'public'

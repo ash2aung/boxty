@@ -252,7 +252,7 @@ GameEngineManager::handleChooseGame(PendingCreation& pc, const std::string& inpu
     pc.gameType = pc.catalog[idx - 1];
     TreeInterpreter ti;
     pc.spec = ti.createSpecification(pc.gameType);
-    pc.step = PendingCreation::Step::ChooseMinMax;
+    pc.step = PendingCreation::Step::ChooseMaxPlayers;
     std::ostringstream oss;
     oss << "[CREATE] Enter MIN and MAX players (range "
         << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
@@ -262,23 +262,24 @@ GameEngineManager::handleChooseGame(PendingCreation& pc, const std::string& inpu
 }
 
 GameEngineManager::CreateResult
-GameEngineManager::handleChooseMinMax(PendingCreation& pc, const std::string& input) {
+GameEngineManager::handleChooseMaxPlayers(PendingCreation& pc, const std::string& input) {
     CreateResult r;
-    std::istringstream iss(input);
-    int lowerBound, upperBound;
-    if (!(iss >> lowerBound >> upperBound)) {
+    if (input.empty() || !std::all_of(input.begin(), input.end(), ::isdigit)) {
         r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Format: <min> <max>";
+        r.error = "[ERROR] Enter a valid number.";
         return r;
     }
+    int chosenMax = std::stoi(input);
     auto [minAllowed, maxAllowed] = pc.spec.player_range;
-    if (lowerBound < minAllowed || upperBound > maxAllowed || lowerBound > upperBound) {
+
+    if (chosenMax < minAllowed || chosenMax > maxAllowed) {
         r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Values out of range.";
+        r.error = "[ERROR] MAX players must be in range "
+                  + std::to_string(minAllowed) + "-"
+                  + std::to_string(maxAllowed) + ".";
         return r;
     }
-    pc.minPlayers = lowerBound;
-    pc.maxPlayers = upperBound;
+    pc.maxPlayers = chosenMax;
     pc.step = PendingCreation::Step::ChooseRounds;
     std::ostringstream oss;
     oss << "[CREATE] Enter number of rounds (range "
@@ -365,7 +366,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
         code,
         c,
         specPtr,
-        pc.minPlayers,
+        //pc.minPlayers,
         pc.maxPlayers,
         pc.rounds,
         pc.roomVisibility
@@ -415,11 +416,7 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
     const GameSession& sess = it->second;
-    // Send all PUBLIC lines
-    for (const auto& line : out.publicLines) {
-        sendToRoom(code, "[GAME] " + line);
-    }
-    // Send all PRIVATE lines
+// Send all PRIVATE lines
     for (const auto& kv : out.privateLines) {
         const std::string& playerName = kv.first;
         const auto& lines = kv.second;
@@ -435,6 +432,10 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
         if (!found) continue;
         for (const std::string& msg : lines)
             addPendingMessage(targetConn, "[GAME] " + msg);
+    }
+    // Send all PUBLIC lines
+    for (const auto& line : out.publicLines) {
+        sendToRoom(code, "[GAME] " + line);
     }
 }
 
@@ -604,7 +605,7 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     int currPlayers = it->second.playersCount();
-    int minPlayers = it->second.minPlayers();
+    int minPlayers = it->second.spec().player_range.first;
     if (currPlayers < minPlayers) {
         r.error = "[ERROR] Not enough players to start. "
                   "Need at least " + std::to_string(minPlayers) + ".";
@@ -780,8 +781,8 @@ GameEngineManager::executeCmdCreate(networking::Connection c, const std::string&
         case PendingCreation::Step::ChooseGame:
             r = handleChooseGame(pc, trimmed);
             break;
-        case PendingCreation::Step::ChooseMinMax:
-            r = handleChooseMinMax(pc, trimmed);
+        case PendingCreation::Step::ChooseMaxPlayers:
+            r = handleChooseMaxPlayers(pc, trimmed);
             break;
         case PendingCreation::Step::ChooseRounds:
             r = handleChooseRounds(pc, trimmed);
@@ -954,7 +955,7 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
             oss << " | CreatingStep=";
             switch (pc.step) {
                 case PendingCreation::Step::ChooseGame:      oss << "ChooseGame"; break;
-                case PendingCreation::Step::ChooseMinMax:    oss << "ChooseMinMax"; break;
+                case PendingCreation::Step::ChooseMaxPlayers:    oss << "ChooseMaxPlayers"; break;
                 case PendingCreation::Step::ChooseRounds:    oss << "ChooseRounds"; break;
                 case PendingCreation::Step::ChooseAudience:  oss << "ChooseAudience"; break;
                 case PendingCreation::Step::ChooseVisibility:oss << "ChooseVisibility"; break;
@@ -985,7 +986,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
         return;
     }
     // Hardcoded values
-    const int minPlayers = 2;
+    //const int minPlayers = 2;
     const int maxPlayers = 2;
     const int rounds     = 3;
     const bool audienceAllowed = true;
@@ -996,7 +997,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
         code,
         c,            // owner
         specPtr,
-        minPlayers,
+        //minPlayers,
         maxPlayers,   // max players
         rounds,       // rounds
         roomVisibility
