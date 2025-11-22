@@ -22,6 +22,12 @@ namespace {
 // ===========================================================
 // Helper Functions (refactored repeated code blocks)
 // ===========================================================
+static std::string
+toLower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(),
+                   [](unsigned char c){ return std::tolower(c); });
+    return s;
+}
 
 std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
@@ -323,10 +329,16 @@ GameEngineManager::handleChooseRounds(PendingCreation& pc, const std::string& in
 GameEngineManager::CreateResult
 GameEngineManager::handleChooseAudience(PendingCreation& pc, const std::string& input) {
     CreateResult r;
-    if (input == "yes") {
+    std::string reply = toLower(trimWhitespace(input));
+    if (reply.empty()) {
+        r.status = CreateResult::Status::Error;
+        r.error = "[ERROR] Please type 'yes' or 'no'.";
+        return r;
+    }
+    if (reply == "yes" || reply[0] == 'y') {
         pc.audienceAllowed = true;
     }
-    else if (input == "no") {
+    else if (reply == "no" || reply[0] == 'n') {
         pc.audienceAllowed = false;
     }
     else {
@@ -343,10 +355,11 @@ GameEngineManager::handleChooseAudience(PendingCreation& pc, const std::string& 
 GameEngineManager::CreateResult
 GameEngineManager::handleChooseVisibility(PendingCreation& pc, const std::string& input) {
     CreateResult r;
-    if (input == "public") {
+    std::string reply = toLower(input);
+    if (reply == "public") {
         pc.roomVisibility = true;
     }
-    else if (input == "private") {
+    else if (reply == "private") {
         pc.roomVisibility = false;
     }
     else {

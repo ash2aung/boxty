@@ -103,7 +103,7 @@
     .debug    { color: var(--accent-pink); font-weight: 500; }
     .error    { color: var(--accent-pink); font-weight: 500; }
     .info     { color: var(--fg); font-weight: 500;}
-    .command  { color: var(--accent-purple); font-style: italic; font-weight: 500; }
+    .command  { color: var(--accent-purple); font-weight: 500; }
 
   @media (max-width:600px){
       .connect-row{
@@ -135,7 +135,6 @@
         else if (text.startsWith("[LOBBY]")) $line.addClass('lobby');
         else if (text.startsWith("[ROOM ")) $line.addClass('room');
         else if (text.startsWith("[GAME]")) $line.addClass('game');
-        else if (text.startsWith("[INFO]")) $line.addClass('info');
         else if (text.startsWith("[ERROR")) $line.addClass('error');
         else if (text.startsWith("[DEBUG]")) $line.addClass('debug');
         else $line.addClass('command');
