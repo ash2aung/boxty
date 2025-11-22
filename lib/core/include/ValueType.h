@@ -26,7 +26,6 @@ using ValueList = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>;
 using ValueMap = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
 
 using ValueType = boost::variant2::variant<
-    std::monostate,
     int,
     double,
     bool,

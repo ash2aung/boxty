@@ -69,13 +69,6 @@ std::string lexicalLeafRetrieval(ts::Node node, std::string &source)
     return ret;
 }
 
-bool ValueTypeWrapper::isEmptyMap() const{
-    if (const auto *val = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value)){
-        return val->empty();
-    }
-    return false;
-}
-
 
 /* opted to have type handling happen in seperate methods
 -------------------------------------------
@@ -897,6 +890,10 @@ void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_
 ValueTypeWrapper TreeInterpreter::parseConstants(ts::Node root_node){
     //when retrieving values for parts of our core data model, walking the AST is a must
     ts::Node constantsNode = findChildByNodeType(root_node, "constants");
+    if (constantsNode.isNull()) {
+    ValueType emptyMap = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{};
+    return ValueTypeWrapper(emptyMap);
+    }
     ValueTypeWrapper constants = WalkTreeFromStartingNode(constantsNode); 
     return(constants);
 }
