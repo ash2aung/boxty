@@ -18,8 +18,13 @@ struct ParallelForEach;
 struct InParallel;
 struct IfStatement;
 
-using ControlStructure = std::variant<ForEach, Match, Loop, InParallel, ParallelForEach, IfStatement>;
-using RuleStructure = std::variant<std::monostate, ControlStructure>;
+using RuleStructure = std::variant<std::monostate, 
+                                   ForEach, 
+                                   Match, 
+                                   Loop, 
+                                   InParallel, 
+                                   ParallelForEach, 
+                                   IfStatement>;
 
 using Rules = std::vector<RuleStructure>;
 using MatchPair = std::pair<RuleStructure, Rules>;
@@ -42,6 +47,7 @@ struct ForEach {
     std::string expression_;
     std::string identifier_;
     Rules& ruleList_;
+    // TODO: Add a key member to be used to access the identifiers
 
     ForEach(std::string expression, std::string identifier, Rules& ruleList) 
     : expression_(std::move(expression)), 
@@ -111,6 +117,7 @@ struct ParallelForEach {
     std::string expression_;
     std::string identifier_;
     ParallelRules& ruleList_;
+    // TODO: Add a key member to be used to access the identifiers
 
     ParallelForEach(std::string expression, 
                     std::string identifier, 
