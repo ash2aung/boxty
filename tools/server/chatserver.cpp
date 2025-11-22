@@ -22,8 +22,9 @@ using networking::Server;
 using networking::Connection;
 using networking::Message;
 
-//IOManager io_;
 Lobby lobby;
+GameEngineManager gem;
+CommandRouter router(lobby, gem);
 std::vector<Connection> clients;
 
 void
@@ -54,7 +55,7 @@ processMessages(Server& server, const std::deque<Message>& incoming) {
   bool quit = false;
   for (const auto& message : incoming) {
   lobby.onMessage(message.connection, message.text);
-//    io_.onMessage(message.connection, message.text);
+//   io_.onMessage(message.connection, message.text);
   }
   return MessageResult{result.str(), quit};
 }
@@ -89,6 +90,10 @@ main(int argc, char* argv[]) {
   }
   const unsigned short port = std::stoi(argv[1]);
   Server server{port, getHTTPMessage(argv[2]), onConnect, onDisconnect};
+  lobby.setCommandRouter(&router);
+  lobby.setGameEngineManager(&gem);
+  gem.setCommandRouter(&router);
+  lobby.bindGemCallbacks();
   while (true) {
     bool errorWhileUpdating = false;
     try {
