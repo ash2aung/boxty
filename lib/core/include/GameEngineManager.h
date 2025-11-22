@@ -44,7 +44,6 @@ struct ExitResult {                                // event handling for both '/
     std::string code;                              // room code
     std::string error;                             // error handling
     std::string leaveCaller;                       // User who used /leave command
-
     std::vector<std::string> removedPlayers;       // players disconnected because session closed
     std::vector<std::string> engineMessages;       // lines from GameEngine (if any)
 };
@@ -89,7 +88,7 @@ struct PendingCreation {                           // event handling for '/creat
     int maxPlayers = 0;                           // maximum players for the game
     int rounds = 0;                               // how many rounds to play
     bool audienceAllowed = true;                  // are audience allowed => current default: allowed
-    RoomVisibility visibility = RoomVisibility::PUBLIC;    // is the room visible to all => current default : allowed
+    bool roomVisibility = true;                 // is the room visible to all?
 };
 
     // For output to Players within a session
@@ -115,6 +114,7 @@ struct PendingCreation {                           // event handling for '/creat
     std::string sessionOf(const networking::Connection c) const; // retrieves the invite code / ID of the session that connection(user) is currently in
     bool sessionExists(const std::string code) const; // ensures session exists, error handling
     bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
+    bool isSessionPublic(const std::string& code) const;
 
     // '/create' handling
     CreateResult handleChooseGame(PendingCreation& pc, const std::string& t); // Step 1: Choose which game to create

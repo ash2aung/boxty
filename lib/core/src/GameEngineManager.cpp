@@ -90,6 +90,13 @@ GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
 // GEM User Related Things
 // ===========================================================
 
+bool
+GameEngineManager::isSessionPublic(const std::string& code) const {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) return false;
+    return it->second.getRoomVisibility();
+}
+
 // TODO: GameEngine and GameSession onDisconnect will be handled in here
 void
 GameEngineManager::onDisconnect(networking::Connection c) {
@@ -301,15 +308,14 @@ GameEngineManager::handleChooseRounds(PendingCreation& pc, const std::string& in
     pc.rounds = value;
 
     // Bypasses Audience and Room Visibility for now
-    pc.audienceAllowed = true;
-    pc.visibility = RoomVisibility::PUBLIC;
-    r.status = CreateResult::Status::Complete;
+    //pc.audienceAllowed = true;
+    //pc.roomVisibility = true;
+    //r.status = CreateResult::Status::Complete;
 
     // Uncomment this when active
-    //pc.step = PendingCreation::Step::ChooseAudience;
-    //r.status = CreateResult::Status::Prompt;
-    //r.prompt = "[CREATE] Allow audience? (yes/no)";
-
+    pc.step = PendingCreation::Step::ChooseAudience;
+    r.status = CreateResult::Status::Prompt;
+    r.prompt = "[CREATE] Allow audience? (yes/no)";
     return r;
 }
 
@@ -337,10 +343,10 @@ GameEngineManager::CreateResult
 GameEngineManager::handleChooseVisibility(PendingCreation& pc, const std::string& input) {
     CreateResult r;
     if (input == "public") {
-        pc.visibility = RoomVisibility::PUBLIC;
+        pc.roomVisibility = true;
     }
     else if (input == "private") {
-        pc.visibility = RoomVisibility::PRIVATE;
+        pc.roomVisibility = false;
     }
     else {
         r.status = CreateResult::Status::Error;
@@ -359,9 +365,10 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
         code,
         c,
         specPtr,
+        pc.minPlayers,
         pc.maxPlayers,
         pc.rounds,
-        pc.visibility
+        pc.roomVisibility
     };
     gs.setAudienceAllowed(pc.audienceAllowed);
     sessions_.emplace(code, std::move(gs));
@@ -374,7 +381,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     g_sessionEngines[code]->addPlayer(owner, out);
     for (auto& line : out.lines)
         sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
-    if (broadcastToLobby && pc.visibility == RoomVisibility::PUBLIC)
+    if (broadcastToLobby && pc.roomVisibility)
         broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
     return code;
 }
@@ -526,8 +533,9 @@ GameEngineManager::listActivePublicSessionCodes() const {
     std::vector<std::string> out;
     out.reserve(sessions_.size());
     for (auto& kv : sessions_) {
-        if (kv.second.visibility() == RoomVisibility::PUBLIC)
-             out.push_back(kv.first);
+        const auto& sess = kv.second;
+        if (sess.getRoomVisibility())
+            out.push_back(kv.first);
     }
     std::sort(out.begin(), out.end());
     return out;
@@ -558,14 +566,18 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     r.code = userCurrentSession_[c];
-    auto it = sessions_.find(r.code);
-    if (it == sessions_.end()) {
+    auto itGS = sessions_.find(r.code);
+    if (itGS == sessions_.end()) {
         r.error = "[ERROR] Session not found.";
         return r;
     }
     // Only owner can start
-    if (it->second.owner() != c) {
+    if (itGS->second.owner() != c) {
         r.error = "[ERROR] Only the Owner can start the session.";
+        return r;
+    }
+    if (itGS->second.minPlayers() < itGS->second.playersCount()) {
+        r.error = "[START] Cannot start the game - waiting on minimum players!";
         return r;
     }
     // Try to start the engine
@@ -649,7 +661,7 @@ GameEngineManager::executeCmdList(networking::Connection c) {
         const auto& sess = sessions_.at(code);
         oss << "  - " << code
             << " (Players=" << sess.playersCount()
-            << ", Audience=" << sess.audiencesCount() << ")";
+            << ", Audience=" << sess.audiencesCount() << ")\n";
     }
     addPendingMessage(c, oss.str());
 }
@@ -662,7 +674,7 @@ GameEngineManager::executeCmdDebugList(networking::Connection c) {
     for (const auto& kv : sessions_) {
         const auto& code = kv.first;
         const auto& sess = kv.second;
-        bool isPublic = (sess.visibility() == RoomVisibility::PUBLIC);
+        bool isPublic = (sess.getRoomVisibility() == true);
         oss << "  - " << code
             << " (Players=" << sess.playersCount()
             << ", Audience=" << sess.audiencesCount() << ") "
@@ -951,16 +963,17 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     const int maxPlayers = 2;
     const int rounds     = 3;
     const bool audienceAllowed = true;
-    const RoomVisibility visibility = RoomVisibility::PUBLIC;
+    const bool roomVisibility = true;
     std::string code = generateSessionCode();
     auto specPtr = std::make_shared<const GameSpecification>(spec);
     GameSession gs{
         code,
         c,            // owner
         specPtr,
+        minPlayers,
         maxPlayers,   // max players
         rounds,       // rounds
-        visibility
+        roomVisibility
     };
     gs.setAudienceAllowed(audienceAllowed);
     sessions_.emplace(code, std::move(gs));
@@ -974,7 +987,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     for (auto& line : out.lines) {
         sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
     }
-    if (broadcastToLobby && visibility == RoomVisibility::PUBLIC) {
+    if (broadcastToLobby && roomVisibility) {
         broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
     }
     addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);

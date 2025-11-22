@@ -134,13 +134,17 @@ Lobby::getName(networking::Connection c) const {
 }
 
 std::string
- Lobby::getOnlineUsersList() const {
+Lobby::getOnlineUsersList() const {
     std::string list = "[WHO] Online: ";
     bool first = true;
     for (const auto& [_, user] : registeredConnections_) {
         if (!first) list += ", ";
-        list += user.getName() + " [" + user.getDisplayRoomID() + "]";
         first = false;
+        std::string room = user.getDisplayRoomID();
+        if (gem_ && gem_->sessionExists(room))
+            if (!gem_->isSessionPublic(room))
+                room = "PRIVATE";
+        list += user.getName() + " [" + room + "]";
     }
     if (first) list += "(none)";
     return list;

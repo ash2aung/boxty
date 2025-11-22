@@ -1,9 +1,7 @@
 #pragma once
 
 #include "Server.h"
-// #include "hardcodedRSP_GameState.h"
 #include "GameState.h"
-#include "RoomVisibility.h"
 
 #include <unordered_set>
 #include <unordered_map>
@@ -47,9 +45,10 @@ public:
     GameSession(std::string code,
         Connection owner, 
         std::shared_ptr<const GameSpecification> spec,
+        int minPlayers,
         int maxPlayers, 
         int maxRounds, 
-        RoomVisibility visibility = RoomVisibility::PUBLIC);
+        bool roomVisibility);
 
     const std::string& code() const { return code_; } // Retrieves the session's invite code / ID (Currently are same).
     Connection owner() const { return owner_; } // Retrieves the session owner's connection.
@@ -76,9 +75,10 @@ public:
     GameState& gameState() { return gameState_; }
     const GameState& gameState() const { return gameState_; }
 
-    void setVisibility(RoomVisibility v);
-    RoomVisibility visibility() const;
+    void setRoomVisibility(bool v);
+    bool getRoomVisibility() const;
 
+    int minPlayers() const { return minPlayers_; }
     int maxPlayers() const { return maxPlayers_; }
     int maxRounds() const { return maxRounds_; }
 
@@ -93,8 +93,9 @@ private:
     std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
     std::shared_ptr<const GameSpecification> spec_; // immutable 
     GameState gameState_;
-    RoomVisibility visibility_ = RoomVisibility::PUBLIC;
+    int minPlayers_ = 0;
     int maxPlayers_ = 0;
     int maxRounds_ = 0;
     bool audienceAllowed_ = true;
+    bool roomVisibility_ = true;
 };
