@@ -198,7 +198,6 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     ArgumentList argList = ce.list;
     EXPECT_EQ(argList.empty, false);
     std::shared_ptr<Expression> arg_expression = argList.base_expr[0];
-    std::cout << "index: " << arg_expression->type.index() << std::endl;
     Number num = std::get<Number>(arg_expression->type);
     EXPECT_EQ(num, 1);
 
@@ -220,7 +219,6 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     ExpressionEvaluator eval(gs);
     ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
     ValueList list = reduced_expr;
-    std::cout << list.size() << std::endl;
     int i = num;
     for(auto item : list){
         int number = static_cast<int>(item.get());
