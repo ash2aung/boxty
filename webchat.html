@@ -155,12 +155,6 @@
           }
         }
       }
-      // Edited above to allow for Online Users popup(tga)
-      // function appendText(text) {
-      //  const stick = atBottom();
-      //  $messages.append(text);
-      //  if (stick) scrollToBottom();
-      //}
       const uriPieces = window.location.href.split('/');
       const wsLocation = (location.protocol === 'https:' ? 'wss://' : 'ws://') + uriPieces[2];
       $('#uri').val(wsLocation);

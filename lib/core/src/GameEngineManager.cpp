@@ -74,7 +74,7 @@ GameEngineManager::collectForEngineRemoval(const std::string& code, const std::v
         GameOutput out;
         for (auto& name : playerNames)
             engine->removePlayer(name, out);
-        for (auto& line : out.lines)
+        for (auto& line : out.publicLines)
             r.engineMessages.push_back(std::move(line));
     }
 }
@@ -379,8 +379,8 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(owner, out);
-    for (auto& line : out.lines)
-        sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
+    for (auto& line : out.publicLines)
+        sendToGameSession(sessions_.at(code), "[GAME] " + line);
     if (broadcastToLobby && pc.roomVisibility)
         broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
     return code;
@@ -409,6 +409,35 @@ GameEngineManager::sendToGameSession(const GameSession& gs, const std::string& t
     deliverToSession(gs, text);
 }
 // TODO END
+
+void
+GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput& out) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) return;
+    const GameSession& sess = it->second;
+    // Send all PUBLIC lines
+    for (const auto& line : out.publicLines) {
+        sendToRoom(code, "[GAME] " + line);
+    }
+    // Send all PRIVATE lines
+    for (const auto& kv : out.privateLines) {
+        const std::string& playerName = kv.first;
+        const auto& lines = kv.second;
+        networking::Connection targetConn{};
+        bool found = false;
+        for (auto& [name, conn] : getPlayers(sess)) {
+            if (name == playerName) {
+                targetConn = conn;
+                found = true;
+                break;
+            }
+        }
+        if (!found) continue;
+        for (const std::string& msg : lines)
+            addPendingMessage(targetConn, "[GAME] " + msg);
+    }
+}
+
 
 // =====================================
 // Join Command
@@ -554,10 +583,6 @@ void GameEngineManager::setLobbyMute(networking::Connection c, bool m) {
 }
 
 
-
-// ===========================================================
-// Start Commands
-// ===========================================================
 // ===========================================================
 // Start Commands
 // ===========================================================
@@ -588,7 +613,7 @@ GameEngineManager::startSession(networking::Connection c) {
     if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
         GameOutput out;
         itE->second->start(out);
-        r.engineLines = std::move(out.lines);
+        r.engineLines = std::move(out);
     }
     r.success = true;
     return r;
@@ -632,9 +657,7 @@ GameEngineManager::executeCmdStart(networking::Connection c) {
         addPendingMessage(c, r.error);
         return;
     }
-    for (const auto& line : r.engineLines) {
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
-    }
+    deliverEngineOutput(r.code, r.engineLines);
 }
 
 void
@@ -722,8 +745,7 @@ GameEngineManager::executeCmdGameAction(networking::Connection c, const std::str
     GameOutput out;
     itE->second->applyMove(playerName, move, out);
     auto& sess = sessions_.at(code);
-    for (auto& line : out.lines)
-        sendToGameSession(sess, "[ROOM " + code + "] " + line);
+    deliverEngineOutput(code, out);
 }
 
 void
@@ -893,7 +915,7 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
         oss << "(No moves available)\n";
     } else {
         for (auto& m : moves) {
-            oss << "  • " << m << "\n";
+            oss << "  - " << m << "\n";
         }
     }
     sendToRoom(code, oss.str());
@@ -988,7 +1010,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
-    for (auto& line : out.lines) {
+    for (auto& line : out.publicLines) {
         sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
     }
     if (broadcastToLobby && roomVisibility) {

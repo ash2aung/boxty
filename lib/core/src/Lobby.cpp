@@ -207,7 +207,8 @@ Lobby::onConnect(Connection c) {
     // (also used to display usernames when users enter or leave a room)
     bindGemCallbacks();
     unregisteredConnections_.insert(c);
-    addPendingMessage(c, "[INFO] Welcome!\n[INFO] Please enter your username:");
+    addPendingMessage(c, "[SYSTEM] Welcome! \n[SYSTEM] Use '/help' to see a list of available commands.");
+    addPendingMessage(c, "[NAME] Please enter your username:");
     //addPendingMessage(c, getOnlineUsersList());
 }
 
@@ -221,7 +222,6 @@ Lobby::onDisconnect(Connection c) {
     // The purpose is to ensure, in a simple way, that any session owned by a disconnected user is properly closed and destroyed.
     // Similarly, when a user disconnects, they automatically leave the session.
     gem_->leaveSession(c);
-
     if (unregisteredConnections_.erase(c) > 0) { return; }
     removeRegisteredUser(c);
     gem_->onDisconnect(c);

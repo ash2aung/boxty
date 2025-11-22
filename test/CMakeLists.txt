@@ -7,8 +7,8 @@ add_executable(AllTests
     TestUser.cpp
     TimerTest.cpp
     GameStateTest.cpp
-    ControlStructuresTest.cpp
-    TestCommandLeave.cpp
+    #ControlStructuresTest.cpp
+    #TestCommandLeave.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp

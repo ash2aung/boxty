@@ -2,6 +2,7 @@
 
 #include "Server.h"
 #include "GameSession.h"
+#include "GameEngine.h"
 #include <unordered_set>
 #include <unordered_map>
 #include <string>
@@ -59,7 +60,8 @@ struct StartResult {                                // event handling for '/star
     bool success = false;                           // did start successfully run
     std::string error;                              // error handling
     std::string code;                               // room code
-    std::vector<std::string> engineLines;           // outputs
+    GameOutput engineLines;                         // output from GameEngine
+
 };
 struct CreateResult {                               // event handling for '/create'
     enum class Status {
@@ -169,10 +171,13 @@ struct PendingCreation {                           // event handling for '/creat
     bool isCreating(networking::Connection c) const; // checks if user is in the creation flow
     bool isJoining(networking::Connection c) const; // checks if user is in the join flow
 
+
     // IOManager will use these functions to remain disconnected from User mappings
-    void deliverToSession(const GameSession& gs, const std::string& text);
+    // TODO Rename for clarity
+    void deliverToSession(const GameSession& gs, const std::string& text); // Delivers a message to all players in a session
     void sendToRoom(const std::string& code, const std::string& message);
     void sendToGameSession(const GameSession& gs, const std::string& message);
+    void deliverEngineOutput(const std::string& code, const GameOutput& out);
 
 private:
     // Private Helpers
