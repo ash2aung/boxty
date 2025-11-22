@@ -22,8 +22,6 @@ add_executable(AllTests
 )
 
 
-
-
 target_link_libraries(AllTests PRIVATE 
     GTest::gtest_main
     core
@@ -45,6 +43,5 @@ target_include_directories(AllTests
 
 # Allows Lobby.h to call private as public during testing (tga)
 target_compile_definitions(AllTests PRIVATE UNIT_TEST)
-
 include(GoogleTest)
 gtest_discover_tests(AllTests)

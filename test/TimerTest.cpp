@@ -9,28 +9,28 @@ using namespace std::chrono_literals;
 class TimerTest : public ::testing::Test {
 protected:
     std::optional<bool> namedVar;
+    int calls;
     void SetUp() override {
         namedVar = false;
+        calls = 0;
     }
 };
 
 // AtMost //
 TEST_F(TimerTest, AtMostCompletesEarly) {
-    int counter = 0;
-
     std::deque<Timer::Statement> statementList = {
-        [&] { counter++; },
-        [&] { counter++; }
+        [&] { calls++; },
+        [&] { calls++; }
     };
 
-    Timer timer(500ms, statementList, namedVar, TimerMode::AtMost);
+    Timer timer(1s, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     // Queue should be empty after these calls
     timer.update();
     timer.update();
 
-    EXPECT_EQ(counter, 2);
+    EXPECT_EQ(calls, 2);
     EXPECT_TRUE(timer.hasExecuted());
     EXPECT_FALSE(timer.isRunning());
     EXPECT_TRUE(namedVar.has_value());
@@ -38,46 +38,64 @@ TEST_F(TimerTest, AtMostCompletesEarly) {
 }
 
 TEST_F(TimerTest, AtMostStopsOnTimeout) {
-    int counter = 0;
-
     std::deque<Timer::Statement> statementList = {
-        [&] { counter++; },
-        [&] { counter++; },
-        [&] { counter++; }
+        [&] { calls++; },
+        [&] { calls++; },
+        [&] { calls++; }
     };
 
-    Timer timer(100ms, statementList, namedVar, TimerMode::AtMost);
+    Timer timer(1s, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     // Run long enough to expire
-    std::this_thread::sleep_for(500ms);
+    std::this_thread::sleep_for(1s);
     timer.update();
 
     // Only first Statement should have executed
-    EXPECT_LE(counter, 2);
+    EXPECT_LE(calls, 2);
     EXPECT_FALSE(timer.isRunning());
     EXPECT_TRUE(namedVar.value());
 }
 
-// Exactly //
-TEST_F(TimerTest, ExactlyWaitsUntilDurationEnds) {
-    int counter = 0;
-
+TEST_F(TimerTest, ModeDefaultsToAtMostWhenNotProvided) {
     std::deque<Timer::Statement> statementList = {
-        [&] { counter++; }
+        [&] { calls++; }
     };
 
-    Timer timer(100ms, statementList, namedVar, TimerMode::Exactly);
+    Timer timer(1s, statementList, namedVar);
+   
+    EXPECT_EQ(timer.getMode(), TimerMode::AtMost);
+}
+
+TEST_F(TimerTest, ModeDefaultsToAtMostWhenModeIsInvalid) {
+    std::deque<Timer::Statement> statementList = {
+        [&] { calls++; }
+    };
+    
+    TimerMode invalidMode = static_cast<TimerMode>(999);
+
+    Timer timer(1s, statementList, namedVar, invalidMode);
+   
+    EXPECT_EQ(timer.getMode(), TimerMode::AtMost);
+}
+
+// Exactly //
+TEST_F(TimerTest, ExactlyWaitsUntilDurationEnds) {
+    std::deque<Timer::Statement> statementList = {
+        [&] { calls++; }
+    };
+
+    Timer timer(1s, statementList, namedVar, TimerMode::Exactly);
     timer.start();
 
     timer.update();
-    EXPECT_EQ(counter, 1);
+    EXPECT_EQ(calls, 1);
     // Finished executing but waiting for timer to expire
     EXPECT_TRUE(timer.hasExecuted());
     EXPECT_TRUE(timer.isRunning());
 
     // Wait until timer expires
-    std::this_thread::sleep_for(500ms);
+    std::this_thread::sleep_for(1s);
     timer.update();
 
     EXPECT_FALSE(timer.isRunning());
@@ -87,19 +105,17 @@ TEST_F(TimerTest, ExactlyWaitsUntilDurationEnds) {
 
 // NamedVar //
 TEST_F(TimerTest, NamedVarUpdatesCorrectly) {
-    int count = 0;
-
     std::deque<Timer::Statement> statementList = {
-        [&] { count++; }
+        [&] { calls++; }
     };
 
-    Timer timer(100ms, statementList, namedVar, TimerMode::AtMost);
+    Timer timer(1s, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     // Should be false when timer starts and true when it expires
     EXPECT_FALSE(namedVar.value());
 
-    std::this_thread::sleep_for(500ms);
+    std::this_thread::sleep_for(1s);
     timer.update();
 
     EXPECT_TRUE(namedVar.value());
@@ -113,7 +129,7 @@ TEST_F(TimerTest, UpdateDoesNothingWhenStopped) {
         [&] { calls++; }
     };
 
-    Timer timer(100ms, statementList, namedVar, TimerMode::AtMost);
+    Timer timer(1s, statementList, namedVar, TimerMode::AtMost);
     timer.start();
 
     timer.update();
@@ -124,4 +140,16 @@ TEST_F(TimerTest, UpdateDoesNothingWhenStopped) {
     // Should not execute another statement
     timer.update(); 
     EXPECT_EQ(calls, 1);
+}
+
+// Misc
+TEST_F(TimerTest, ThrowOnNegativeDuration) {
+    std::deque<Timer::Statement> statementList = {
+        [&] { calls++; }
+    };
+
+    EXPECT_THROW (
+        Timer(-1s, statementList, namedVar, TimerMode::AtMost),
+        std::invalid_argument
+    );
 }
