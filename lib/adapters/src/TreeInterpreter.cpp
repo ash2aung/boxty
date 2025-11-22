@@ -32,9 +32,9 @@ void TreeInterpreter::interactWithTree(ts::Node node)
     std::cout << "-------------------------" << std::endl;
     std::cout << source_code.substr(range1.start, range1.end - range1.start) << std::endl;
     std::cout << "-------------------------" << std::endl;
-    std::cout << node.getNumNamedChildren() << std::endl;
+    std::cout << "number of children: " << node.getNumNamedChildren() << std::endl;
     std::cout << "-------------------------" << std::endl;
-    std::cout << node.getType() << std::endl;
+    std::cout << "type: " << node.getType() << std::endl;
 }
 
 /*
@@ -756,7 +756,7 @@ std::vector<IdentifierExpression> TreeInterpreter::handleHelperCompoundExpressio
     return list;
 }
 
-/* e.g. of CallExpression: winners.size() */
+/* e.g. of CallExpression: winners.dogs.size(2, listname) */
 ExpressionType 
 TreeInterpreter::handleCallExpression(ts::Node parent){
     std::vector<ts::Node> children = getChildrenNodes(parent);

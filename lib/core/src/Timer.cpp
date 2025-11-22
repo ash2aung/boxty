@@ -18,15 +18,9 @@ Timer::Timer(
 {
     if (duration.count() <= 0)
         throw std::invalid_argument("Timer duration must be positive");
-    if (mode.has_value()) {
-        if (!TimerModeHelper::isValid(*mode)) {
-            spdlog::warn("Invalid TimerMode value provided.");
-            this->mode = TimerMode::AtMost; // fallback
-        } else {
-            this->mode = *mode;
-        }
-    } else {
-        // Default to AtMost if mode wasn't provided
+        
+    if (!TimerModeHelper::isValid(this->mode.value())) {
+        spdlog::warn("Invalid TimerMode value. Falling back to AtMost");
         this->mode = TimerMode::AtMost;
     }
 }
@@ -44,8 +38,10 @@ bool Timer::start() {
         namedVar = false;
     }
 
-    std::cout << "[Timer] Started for " << duration
-              << " in " << TimerModeHelper::toString(mode.value()) << " mode\n";
+    spdlog::info (
+        "[Timer] Started for {} seconds in {} mode",
+        duration.count(),
+        TimerModeHelper::toString(mode.value()));
 
     return true;
 }
@@ -64,8 +60,9 @@ void Timer::update() {
                 if (namedVar.has_value()) {
                     namedVar = true;
                 }
-                std::cout << "[Timer] (AtMost) Expired after " 
-                          << duration << "\n";
+                spdlog::info (
+                    "[Timer] (AtMost) Expired after {} seconds",
+                    duration.count());
                 return;
             }
 
@@ -80,8 +77,9 @@ void Timer::update() {
                 if (namedVar.has_value()) {
                     namedVar = true;
                 }
-                std::cout << "[Timer] (AtMost) Completed early after "
-                          << elapsed << "\n";
+                spdlog::info (
+                    "[Timer] (AtMost) Completed early after {} seconds",
+                    elapsed.count());
             }
             break;
         }
@@ -92,8 +90,9 @@ void Timer::update() {
                 if (namedVar.has_value()) {
                     namedVar = true;
                 }
-                std::cout << "[Timer] (Exactly) finished after "
-                          << duration << "\n";
+                spdlog::info (
+                    "[Timer] (Exactly) finished after {} seconds",
+                    duration.count());
             }
 
             if (!statementList.empty()) {
@@ -115,4 +114,8 @@ bool Timer::isRunning() const noexcept {
 
 bool Timer::hasExecuted() const noexcept { 
     return executed; 
+}
+
+std::optional<TimerMode> Timer::getMode() const noexcept {
+    return mode.value();
 }
