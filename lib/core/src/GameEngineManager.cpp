@@ -558,6 +558,9 @@ void GameEngineManager::setLobbyMute(networking::Connection c, bool m) {
 // ===========================================================
 // Start Commands
 // ===========================================================
+// ===========================================================
+// Start Commands
+// ===========================================================
 GameEngineManager::StartResult
 GameEngineManager::startSession(networking::Connection c) {
     StartResult r;
@@ -566,21 +569,22 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     r.code = userCurrentSession_[c];
-    auto itGS = sessions_.find(r.code);
-    if (itGS == sessions_.end()) {
+    auto it = sessions_.find(r.code);
+    if (it == sessions_.end()) {
         r.error = "[ERROR] Session not found.";
         return r;
     }
-    // Only owner can start
-    if (itGS->second.owner() != c) {
+    if (it->second.owner() != c) {
         r.error = "[ERROR] Only the Owner can start the session.";
         return r;
     }
-    if (itGS->second.minPlayers() < itGS->second.playersCount()) {
-        r.error = "[START] Cannot start the game - waiting on minimum players!";
+    int currPlayers = it->second.playersCount();
+    int minPlayers = it->second.minPlayers();
+    if (currPlayers < minPlayers) {
+        r.error = "[ERROR] Not enough players to start. "
+                  "Need at least " + std::to_string(minPlayers) + ".";
         return r;
     }
-    // Try to start the engine
     if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
         GameOutput out;
         itE->second->start(out);
@@ -656,12 +660,12 @@ void
 GameEngineManager::executeCmdList(networking::Connection c) {
     auto codes = listActivePublicSessionCodes();
     std::ostringstream oss;
-    oss << "[LIST] Public sessions:" << (codes.empty() ? " (none)" : "") << "\n";
+    oss << "[LIST] Public sessions:" << (codes.empty() ? " (none)" : "");
     for (const auto& code : codes) {
         const auto& sess = sessions_.at(code);
-        oss << "  - " << code
+        oss << "\n  - " << code
             << " (Players=" << sess.playersCount()
-            << ", Audience=" << sess.audiencesCount() << ")\n";
+            << ", Audience=" << sess.audiencesCount() << ")";
     }
     addPendingMessage(c, oss.str());
 }
