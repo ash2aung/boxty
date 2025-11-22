@@ -15,10 +15,14 @@
 #include "whereami.h"
 #include "GameSpecification.h"
 #include "Rule.h"
+#include "RuleVisitor.h"
 
 extern "C" {
     const TSLanguage* tree_sitter_socialgaming();
 }
+
+// using ExpressionTypeHandler = std::function<ExpressionType(ts::Node, std::string)>;
+// using ExpressionTypeHandlerMap = std::unordered_map<ExprType, ExpressionTypeHandler>;
 
 class TreeInterpreter{
     
@@ -26,6 +30,7 @@ public:
     
     void interactWithTree(ts::Node node);
     TreeInterpreter();
+    
     GameSpecification createSpecification(std::string filename);
 
     ts::Tree parseGameSpec(std::string& path);
@@ -36,6 +41,7 @@ public:
     void InterpretRules(ts::Node node);
     Rule* createRules(ts::Node parent, std::vector<ts::Node> &children);
     std::vector<std::string_view> nodesToTypes(std::vector<ts::Node> &list);
+    std::vector<std::string>  nodesToLex(std::vector<ts::Node> &list);
     //  public for testing
     std::string extractStringValue(ts::Node node, std::string& source);
     int extractIntValue(ts::Node node, std::string& source);
@@ -54,10 +60,23 @@ public:
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
 
-    
-   
-private:
+    RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    RuleStructure InterpretRules(ts::Node node, bool isRule);
+    void showExpression(ts::Node expr_node);
 
+
+    
+    Expression buildExpression(ts::Node expr_node);
+    ExpressionType handleExpressionType(ExprType exprType, ts::Node expr_node);
+    ExprType getExpressionType(ts::Node expressionNode);
+
+    ExpressionType handleArgumentListExpression(ts::Node parent);
+    ExpressionType handleIdentifierExpression(ts::Node parent);
+    ExpressionType handleCallExpression(ts::Node parent);
+    ExpressionType handleCompoundExpression(ts::Node parent);
+    std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
+
+private:
     GameSpecification game_spec;
     std::string source_code;
     ts::Tree* ast;
@@ -72,3 +91,5 @@ private:
 
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
 };
+
+std::string lexicalLeafRetrieval(ts::Node node, std::string &source);

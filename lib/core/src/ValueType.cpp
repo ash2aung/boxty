@@ -55,8 +55,23 @@ ValueTypeWrapper::operator std::string() const
     }
 }
 
+
+ValueTypeWrapper::operator int()
+{
+    if (const int *val = boost::variant2::get_if<int>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to int failed");
+    }
+}
+
+
 ValueTypeWrapper::operator List() const{
      if (const List *val = boost::variant2::get_if<List>(&value))
+
     {
         return *val;
     }

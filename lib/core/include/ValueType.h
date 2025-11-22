@@ -48,9 +48,10 @@ struct ValueTypeWrapper{
 
     ValueTypeWrapper& operator=(ValueType other_value);
 
+    explicit operator int();
+    operator std::string();
     operator std::string() const;
     operator List() const;
-
     bool operator==(const ValueTypeWrapper& value) const;
 
     ValueTypeWrapper() : value(std::string{}) {}
