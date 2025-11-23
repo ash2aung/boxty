@@ -142,17 +142,6 @@
         $messages.append($line);
         if (stick) scrollToBottom();
 
-        if (text.startsWith("[WHO] Online:")) {
-          const list = text.replace("[WHO] Online:", "").trim();
-          const $users = $('#onlineUsers');
-          $users.empty();
-          if (list !== "(none)") {
-            list.split(',').forEach(name => {
-              const clean = name.trim();
-              $('<li>').text(clean).appendTo($users);
-            });
-          }
-        }
       }
       const uriPieces = window.location.href.split('/');
       const wsLocation = (location.protocol === 'https:' ? 'wss://' : 'ws://') + uriPieces[2];
@@ -178,7 +167,7 @@
           $('#connect').show();
         };
         ws.onmessage = (ev) => appendText(ev.data + "\n");
-        ws.onerror = (ev) => { appendText("[error]\n"); console.log(ev); };
+        ws.onerror = (ev) => { appendText("[ERROR]\n"); console.log(ev); };
       });
       $('#disconnect').on('click', function () {if (ws) ws.close();});
 
@@ -199,13 +188,11 @@
       $('#toggleUsers').on('click', function() {
         $('#userPopup').toggle();
 
-        // Auto-refresh whenever opened
         if ($('#userPopup').is(':visible')) {
           if (ws && ws.readyState === 1)
-            ws.send("/who");
+            ws.send("/internal_get_users"); // hidden, silent command
         }
       });
-
 
       $(document).on('click', function(e) {
         if (!$(e.target).closest('#userPopup, #toggleUsers').length) {

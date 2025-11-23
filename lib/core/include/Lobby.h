@@ -55,7 +55,8 @@ public:
     // -----------------------------------------------------------------------------
     //  Lobby Chat
     // -----------------------------------------------------------------------------
-    void executeCmdLobbyChat(networking::Connection c, const std::string& text);
+
+	void executeCmdLobbyChat(networking::Connection c, const std::string& text);
 
     // -----------------------------------------------------------------------------
     //  GameEngineManager passthrough

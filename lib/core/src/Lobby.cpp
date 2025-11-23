@@ -107,8 +107,6 @@ bool Lobby::removeRegisteredUser(Connection c) {
 
     // Broadcast that the user left
     broadcastMessage("[INFO] " + name + " left the lobby.");
-    broadcastMessage(getOnlineUsersList());
-
     return true;
 }
 
@@ -165,7 +163,7 @@ void Lobby::addRegisteredUser(networking::Connection c, const std::string& name)
 
 void Lobby::announceUserJoined(const std::string& name) {
     broadcastMessage("[LOBBY] " + name + " joined the lobby.");
-    //broadcastMessage(getOnlineUsersList());
+    broadcastMessage(getOnlineUsersList());
 }
 
 // ============================================================================
@@ -332,7 +330,7 @@ Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate
         announceUserJoined(nameCandidate);
     if (result == Lobby::NameChangeResult::Renamed) {
         addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
-        //broadcastMessage(getOnlineUsersList());
+        broadcastMessage(getOnlineUsersList());
     }
 }
 
