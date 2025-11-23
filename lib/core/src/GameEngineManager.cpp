@@ -135,7 +135,7 @@ GameEngineManager::isOwnerOfSession(networking::Connection c, const std::string&
 }
 
 bool
-GameEngineManager::sessionExists(const std::string code) const {
+GameEngineManager::sessionExists(const std::string& code) const {
     auto it = sessions_.find(code);
     if (it == sessions_.end())
         return false;
@@ -328,7 +328,7 @@ GameEngineManager::generateSessionCode() const {
     return code;
 }
 
-// Replaces individual handle functions
+// [From Ash's Branch] Replaces individual handle functions
 void GameEngineManager::handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt) {
     if (!isCreating(c)) {
         creating_[c] = PendingCreation{};
@@ -396,7 +396,7 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
         return;
     }
 
-    // Max players
+    // STEP 2: Max Players
     if (pc.step == PendingCreation::Step::ChooseMaxPlayers) {
         if (!inputOpt) return; 
         std::string t = trimWhitespace(*inputOpt);
@@ -410,6 +410,7 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
             return;
         }
         pc.maxPlayers = val;
+        pc.minPlayers = pc.spec.player_range.first; // set minPlayers
 
         // Setup dynamic configuration
         pc.step = PendingCreation::Step::Configuring;
@@ -469,7 +470,7 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
         return;
     }
 
-    // Choose Visibility 
+    // STEP 4: Choose Visibility (Infrastructure requirement)
     if (pc.step == PendingCreation::Step::ChooseVisibility) {
         bool isPublic = true;
         if (inputOpt) {
@@ -500,7 +501,7 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
 }
 
 std::string GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& pc) {
-    // Extract rounds from gathered configs if present
+    // 1. Extract rounds from gathered configs if present
     if (pc.gatheredConfigs.count("rounds")) {
         try {
             auto& val = pc.gatheredConfigs.at("rounds");
@@ -515,10 +516,16 @@ std::string GameEngineManager::finalizeCreation(networking::Connection c, Pendin
     std::string code = generateSessionCode();
     std::shared_ptr<const GameSpecification> specPtr = std::make_shared<GameSpecification>(pc.spec);
     
-    // Using RoomVisibility based on user choice
-    RoomVisibility visibility = pc.roomVisibility ? RoomVisibility::PUBLIC : RoomVisibility::PRIVATE;
-    
-    GameSession gs{code, c, specPtr, pc.maxPlayers, pc.rounds, visibility};
+    // [FIX] Using boolean for visibility, passing minPlayers
+    GameSession gs{
+        code, 
+        c, 
+        specPtr, 
+        pc.minPlayers, 
+        pc.maxPlayers, 
+        pc.rounds, 
+        pc.roomVisibility
+    };
     
     auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
     GameState& state = sessionIt->second.gameState();
@@ -535,7 +542,7 @@ std::string GameEngineManager::finalizeCreation(networking::Connection c, Pendin
         state.getVariables()["configuration"] = configWrapper;
     }
 
-    // Update Infrastructure Mappings
+    // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
@@ -578,6 +585,10 @@ GameEngineManager::sendToRoom(const std::string& code, const std::string& text) 
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
     deliverToSession(it->second, text);
+}
+
+void GameEngineManager::sendToSession(const std::string& code, const std::string& text) {
+    sendToRoom(code, text);
 }
 
 void // Game play
@@ -720,10 +731,17 @@ GameEngineManager::listActivePublicSessionCodes() const {
     out.reserve(sessions_.size());
     for (auto& kv : sessions_) {
         const auto& sess = kv.second;
-        if (sess.getRoomVisibility() == RoomVisibility::PUBLIC)
+        if (sess.getRoomVisibility())
             out.push_back(kv.first);
     }
     std::sort(out.begin(), out.end());
+    return out;
+}
+
+std::vector<std::string>
+GameEngineManager::listActiveSessionsCodes() const {
+    std::vector<std::string> out;
+    for (auto& kv : sessions_) out.push_back(kv.first);
     return out;
 }
 
@@ -812,6 +830,11 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
 }
 
 void
+GameEngineManager::executeCmdClose(networking::Connection c) {
+    closeSessionIfOwner(c);
+}
+
+void
 GameEngineManager::executeCmdStart(networking::Connection c) {
     auto r = startSession(c);
     if (!r.success) {
@@ -864,7 +887,7 @@ GameEngineManager::executeCmdDebugList(networking::Connection c) {
     for (const auto& kv : sessions_) {
         const auto& code = kv.first;
         const auto& sess = kv.second;
-        bool isPublic = (sess.getRoomVisibility() == RoomVisibility::PUBLIC);
+        bool isPublic = sess.getRoomVisibility();
         oss << "  - " << code
             << " (Players=" << sess.playersCount()
             << ", Audience=" << sess.audiencesCount() << ") "
@@ -912,7 +935,6 @@ GameEngineManager::executeCmdGameAction(networking::Connection c, const std::str
         sendToGameSession(sess, "[ROOM " + code + "] " + line);
 }
 
-//  Modified to use handleCreateFlow
 void
 GameEngineManager::executeCmdCreate(networking::Connection c, const std::string& input) {
     if (isInSession(c)) {
@@ -920,7 +942,6 @@ GameEngineManager::executeCmdCreate(networking::Connection c, const std::string&
         return;
     }
     
-    // Start flow
     std::optional<std::string> arg = input.empty() ? std::nullopt : std::optional<std::string>{input};
     handleCreateFlow(c, arg);
 }
@@ -1107,6 +1128,8 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     const bool roomVisibility = true;
     std::string code = generateSessionCode();
     auto specPtr = std::make_shared<const GameSpecification>(spec);
+    
+    // Constructor arguments
     GameSession gs{
         code,
         c,            // owner
@@ -1114,14 +1137,17 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
         minPlayers,
         maxPlayers,   // max players
         rounds,       // rounds
-        roomVisibility ? RoomVisibility::PUBLIC : RoomVisibility::PRIVATE
+        roomVisibility
     };
     gs.setAudienceAllowed(audienceAllowed);
     sessions_.emplace(code, std::move(gs));
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
+    
+    // ensure g_sessionEngines is populated
     g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
@@ -1132,4 +1158,20 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
         broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
     }
     addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
+}
+
+// added handler for handleCommand if it's called
+void GameEngineManager::handleCommand(networking::Connection c, const std::string& cmdline) {
+    std::istringstream iss(cmdline);
+    std::string text; iss >> text;
+    if (text == "/create") executeCmdCreate(c, "");
+    else if (text == "/join") { std::string arg; std::getline(iss, arg); executeCmdJoin(c, arg); }
+    else if (text == "/leave") executeCmdLeave(c);
+    else if (text == "/close") executeCmdClose(c);
+    else if (text == "/start") executeCmdStart(c);
+    else if (text == "/list") executeCmdList(c);
+    else if (text == "/mute") { std::string arg; iss >> arg; executeCmdMute(c, arg); }
+    else if (!text.empty() && text[0] == '/') {
+        executeCmdGameAction(c, cmdline.substr(1));
+    }
 }
