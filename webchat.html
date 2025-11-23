@@ -198,7 +198,14 @@
 
       $('#toggleUsers').on('click', function() {
         $('#userPopup').toggle();
+
+        // Auto-refresh whenever opened
+        if ($('#userPopup').is(':visible')) {
+          if (ws && ws.readyState === 1)
+            ws.send("/who");
+        }
       });
+
 
       $(document).on('click', function(e) {
         if (!$(e.target).closest('#userPopup, #toggleUsers').length) {
