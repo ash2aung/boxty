@@ -140,7 +140,7 @@ struct PendingCreation {                           // event handling for '/creat
 	ExitResult leaveSession(networking::Connection c); // removes the user from the session
     void closeSession(ExitResult& r); // If user is the owner of its current session, close the session and return all members to the lobby
 	void executeCmdLeave(networking::Connection c); // COMMAND: calls Leave (acts the same, one just ensures proper closing of session if user that calls is host)
-	//void executeCmdClose(networking::Connection c); // COMMAND: calls Close (acts the same, one just ensures proper closing of session if user that calls is host)
+    void executeCmdClose(networking::Connection c); // COMMAND: calls Close (acts the same, one just ensures proper closing of session if user that calls is host)
 	void removeUserFromSessionMaps(networking::Connection c); // removes user from the session maps
     void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r); // stores players for removing from session
 

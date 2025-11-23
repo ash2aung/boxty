@@ -636,6 +636,25 @@ GameEngineManager::startSession(networking::Connection c) {
 // ============================================================================
 //  TODO: // CommandRouter called functions
 // ============================================================================
+void
+GameEngineManager::executeCmdClose(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[CLOSE] You are not in a session.");
+        return;
+    }
+    std::string code = sessionOf(c);
+    if (!isOwnerOfSession(c, code)) {
+        addPendingMessage(c, "[CLOSE] Only the owner can close a session. Use /leave to return to the lobby.");
+        return;
+    }
+    ExitResult r = leaveSession(c);
+    for (auto& line : r.engineMessages)
+        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
+    sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
+    broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
+    TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
+}
+
 
 void
 GameEngineManager::executeCmdLeave(networking::Connection c) {
@@ -644,22 +663,18 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
         addPendingMessage(c, "[LEAVE] You are not in a session.");
         return;
     }
-    // Relay engine messages
     for (auto& line : r.engineMessages)
         sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
-    // Owner case — session is closed
     if (r.wasOwnerOfSession && r.sessionClosed) {
         sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
-        if (broadcastToLobby)
-            broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
+        addPendingMessage(c, "[LEAVE] Returned to lobby.");
+        broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
         TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
         return;
     }
-    // Standard leave
     sendToRoom(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
     addPendingMessage(c, "[LEAVE] Returned to lobby.");
     TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Left Session | Code:" << r.code);
-    // If session closed due to being last player
     if (r.sessionClosed && broadcastToLobby)
         broadcastToLobby("[INFO] Session " + r.code + " has been closed.");
 }
@@ -751,14 +766,25 @@ GameEngineManager::executeCmdGameAction(networking::Connection c, const std::str
     }
     const std::string code = userCurrentSession_.at(c);
     auto itE = g_sessionEngines.find(code);
+    auto& sess = sessions_.at(code);
     if (itE == g_sessionEngines.end()) {
         addPendingMessage(c, "[ERROR] Engine not started.");
+        return;
+    }
+    bool isPlayer = false;
+    for (auto& conn : sess.getPlayerConnections()) {
+        if (conn == c) {
+            isPlayer = true;
+            break;
+        }
+    }
+    if (!isPlayer) {
+        addPendingMessage(c, "[GAME] Only players may perform game actions. Audience may not.");
         return;
     }
     std::string playerName = getUserNameOrDefault(c);
     GameOutput out;
     itE->second->applyMove(playerName, move, out);
-    auto& sess = sessions_.at(code);
     deliverEngineOutput(code, out);
 }
 
@@ -839,7 +865,7 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
     }
     // waiting on leave confirmation?
     if (auto confirm = joinConfirm_.find(c); confirm != joinConfirm_.end()) {
-        std::string reply = trimWhitespace(arg);
+        std::string reply = toLower(arg);
         std::string target = confirm->second;
         if (reply == "yes" || reply == "y") {
             joinConfirm_.erase(c);
@@ -1027,7 +1053,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     for (auto& line : out.publicLines) {
         sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
     }
-    if (broadcastToLobby && roomVisibility) {
+    if (roomVisibility) {
         broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
     }
     addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
