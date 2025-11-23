@@ -246,4 +246,5 @@ private:
 		// - bind callbacks (addPending, broadcastToLobby, getUserName)
 		// - query session visibility and who is a member of each session
 	GameEngineManager* gem_;
+
 };
