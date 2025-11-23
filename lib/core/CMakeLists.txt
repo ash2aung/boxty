@@ -1,5 +1,4 @@
 add_library(core
-  src/Broadcaster.cpp
   src/GameEngine.cpp
   src/GameEngineManager.cpp
   src/GameSession.cpp
@@ -16,8 +15,8 @@ add_library(core
   src/RuleVisitor.cpp
   src/ExpressionEval.cpp
   src/GameState.cpp
-        src/IOManager.cpp
-        src/CommandRouter.cpp
+  #src/IOManager.cpp
+  src/CommandRouter.cpp
 )
 
 target_include_directories(core

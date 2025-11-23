@@ -63,6 +63,9 @@ struct ValueTypeWrapper{
     ValueTypeWrapper(const std::string& value) : value(value) {}
     ValueTypeWrapper(const char* value) : value(std::string(value)) {}
 
+    template <typename T>
+    T 
+    getType() const;
 
     // Helper methods
     static bool equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b);

@@ -96,15 +96,14 @@
       align-items:center;
     }
 
-    .system {
-      color: var(--accent-yellow);
-      font-style: italic;
-      font-weight: 600;
-      text-shadow: 0 0 8px rgba(241,250,140,0.4);
-    }
-    .lobby  { color: var(--accent-cyan); font-weight: 500; }
-    .room   { color: var(--accent-green); font-weight: 500; }
-
+    .system   { color: var(--accent-yellow); font-style: italic; font-weight: 500; }
+    .lobby    { color: var(--accent-cyan); font-weight: 500; }    /*chat*/
+    .room     { color: var(--accent-green); font-weight: 500; }   /*chat*/
+    .game     { color: var(--accent-orange); font-weight: 500; }  /*game play*/
+    .debug    { color: var(--accent-pink); font-weight: 500; }
+    .error    { color: var(--accent-pink); font-weight: 500; }
+    .info     { color: var(--fg); font-weight: 500;}
+    .command  { color: var(--accent-purple); font-style: italic; font-weight: 500; }
 
   @media (max-width:600px){
       .connect-row{
@@ -121,11 +120,7 @@
   <script>
     $(function() {
       const $messages = $('#messages');
-
-      // auto-connect when page loads
-      // tga
       $('#connect').click();
-
       function atBottom() {
         return $messages[0].scrollHeight - $messages.scrollTop() - $messages.outerHeight() < 40;
       }
@@ -139,13 +134,17 @@
         if (text.startsWith("[SYSTEM]")) $line.addClass('system');
         else if (text.startsWith("[LOBBY]")) $line.addClass('lobby');
         else if (text.startsWith("[ROOM ")) $line.addClass('room');
+        else if (text.startsWith("[GAME]")) $line.addClass('game');
+        else if (text.startsWith("[INFO]")) $line.addClass('info');
+        else if (text.startsWith("[ERROR")) $line.addClass('error');
+        else if (text.startsWith("[DEBUG]")) $line.addClass('debug');
+        else $line.addClass('command');
 
         $messages.append($line);
         if (stick) scrollToBottom();
 
-        // update user list
-        if (text.startsWith("[LOBBY] Online:")) {
-          const list = text.replace("[LOBBY] Online:", "").trim();
+        if (text.startsWith("[WHO] Online:")) {
+          const list = text.replace("[WHO] Online:", "").trim();
           const $users = $('#onlineUsers');
           $users.empty();
           if (list !== "(none)") {
