@@ -69,6 +69,10 @@ public:
         return players_.empty() && audiences_.empty();
     }
 
+	bool isPlayer(Connection c) const {
+    	return players_.count(c) > 0;
+	}
+
     std::size_t playersCount()   const { return players_.size(); } // Gets the number of players.
     std::size_t audiencesCount() const { return audiences_.size(); } // Gets the number of audiences.
 

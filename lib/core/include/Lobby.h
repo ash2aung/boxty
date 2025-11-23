@@ -144,6 +144,9 @@ public:
 	// Return: vector of session codes
     std::vector<std::string> listActivePublicSessionCodes() const;
 
+	// For `applyUserName()`
+	enum class NameChangeResult { Renamed, NewlyRegistered };
+
 private:
 
     // -----------------------------------------------------------------------------
@@ -164,7 +167,6 @@ private:
 	// In: Connection ID, New Username
 	// Return: NameChangeResult
     NameChangeResult applyUserName(networking::Connection c, const std::string& name);
-	enum class NameChangeResult { Renamed, NewlyRegistered }; // for above
 
 	// Announces a new user (or renamed user) in the Lobby
 	// In: Username

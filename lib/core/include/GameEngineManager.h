@@ -38,6 +38,12 @@ public:
 // For testing
 friend struct TestEngineManager;
 
+
+// =============================================================
+// Result Structs
+// =============================================================
+
+// Returned when calling /leave or /close
 struct ExitResult {                                // event handling for both '/leave' and '/close'
     bool wasInSession = false;                     // checks if in session
     bool wasOwnerOfSession = false;                // checks if is owner of session -> owner leaving will close a session as well
@@ -48,6 +54,7 @@ struct ExitResult {                                // event handling for both '/
     std::vector<std::string> removedPlayers;       // players disconnected because session closed
     std::vector<std::string> engineMessages;       // lines from GameEngine (if any)
 };
+// Returned when calling /join.
 struct JoinResult {                                 // event handling for '/join'
     bool success = false;                           // did join successfully run
     bool alreadyInSession = false;                  // is user already in a session -> if so, require leaving
@@ -56,6 +63,7 @@ struct JoinResult {                                 // event handling for '/join
     std::string code;                               // room code
     std::string username;                           // userName
 };
+// Returned when calling /start.
 struct StartResult {                                // event handling for '/start'
     bool success = false;                           // did start successfully run
     std::string error;                              // error handling
@@ -63,6 +71,7 @@ struct StartResult {                                // event handling for '/star
     GameOutput engineLines;                         // output from GameEngine
 
 };
+// Returned during game creation sequence.
 struct CreateResult {                               // event handling for '/create'
     enum class Status {
         Continue,     // still creating
@@ -75,6 +84,7 @@ struct CreateResult {                               // event handling for '/crea
     std::string code;     // filled when Complete
 };
 // WISHLIST: Create a GameConfigurations struct to hold details for game
+// Temporary structure holding /create state for a single user.
 struct PendingCreation {                           // event handling for '/create' -> includes creating the actual game engine
     enum class Step {                              // current step of user
         ChooseGame,
@@ -93,107 +103,366 @@ struct PendingCreation {                           // event handling for '/creat
     bool roomVisibility = true;                 // is the room visible to all?
 };
 
-    // For output to Players within a session
+
+	// Gets all players (name + connection) in a given game session
+	// In: GameSession reference
+	// Return: vector of (player name, connection ID)
     std::vector<std::pair<std::string, networking::Connection>> getPlayers(const GameSession& session) const;
 
+
     // TODO These will change with IOManager implementation
+
+	// Sends a message to an individual user
+	// In: Connection ID, Message Text
+	// Return: None
     std::function<void(networking::Connection, const std::string&)> addPendingMessage;
+
+	// Broadcasts a message to the lobby
+	// In: Message Text
+	// Return: None
     std::function<void(const std::string&)> broadcastToLobby;
+
+	// Retrieves a username from Lobby
+	// In: Connection ID
+	// Return: optional string username
     std::function<std::optional<std::string>(networking::Connection)> getUserName;
 
-    //void setNamedUsers(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);    // Sets user name
+	// Sets pointer to map of named users (provided by Lobby)
+	// In: Pointer to user map
+	// Return: None
     void setUserName(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);    // Sets user name
 
 
     // TODO Work in progress - not finalized
+
+
     void parseSocialGamingFile(std::string filename);    //parsing of the SocialGaming files into abstract syntax tree
 
     // CommandRouter
     void setCommandRouter(CommandRouter* router) { router_ = router; }
 
-    // Session Referencing
-    bool isInSession(networking::Connection c) const; // checks whether connection(user) is currently in any session
-    std::string sessionOf(const networking::Connection c) const; // retrieves the invite code / ID of the session that connection(user) is currently in
-    bool sessionExists(const std::string code) const; // ensures session exists, error handling
-    bool isOwnerOfSession(networking::Connection c, const std::string& code) const; // Does session exist? Is User the owner?
+    // Checks if user is currently in (any) session
+	// In: Connection ID
+	// Return: true if in (any) session
+	bool isInSession(networking::Connection c) const;
+
+	// Gets the session code a user belongs to
+	// In: Connection ID
+	// Return: session code or empty string
+    std::string sessionOf(const networking::Connection c) const;
+
+	// Checks if a session exists
+	// In: Session code
+	// Return: true if exists
+    bool sessionExists(const std::string code) const;
+
+	// Checks if a given connection is the owner of a session
+	// In: Connection ID, Session code
+	// Return: true if user is owner
+    bool isOwnerOfSession(networking::Connection c, const std::string& code) const;
+
+	// Checks if a session is public
+	// In: Session code
+	// Return: true if public
     bool isSessionPublic(const std::string& code) const;
 
-    // '/create' handling
-    CreateResult handleChooseGame(PendingCreation& pc, const std::string& t); // Step 1: Choose which game to create
-    CreateResult handleChooseMaxPlayers(PendingCreation& pc, const std::string& t); // Step 2: Choose minimum and maximum players
-    CreateResult handleChooseRounds(PendingCreation& pc, const std::string& t); // Step 3: Choose how many rounds to play
-    CreateResult handleChooseAudience(PendingCreation& pc, const std::string& t); // Step 4: Choose if audience is allowed
-    CreateResult handleChooseVisibility(PendingCreation& pc, const std::string& t); // Step 5: Choose if game is visible via 'public'
-    std::string finalizeCreation(networking::Connection c, PendingCreation& pc); // Step 6: Finalize game, create game engine and game session
-    void executeCmdCreate(networking::Connection c, const std::string& input); // COMMAND: Starts the creation process
 
-    // '/list' handling
-    std::vector<std::string> listActivePublicSessionCodes() const; // returns a sorted list of invite codes for all active public sessions
-    void executeCmdList(networking::Connection c); // COMMAND: shows list of all public sessions
+	// -------------------------------------------------------------------------
+	// CREATE COMMAND
+	// -------------------------------------------------------------------------
 
-    // '/mute' handling
-    bool isLobbyMuted(networking::Connection c) const; // checks if user has lobby muted
-    void setLobbyMute(networking::Connection c, bool m); // sets mute functionality of lobby chat
+	// TODO Some GameSpecs will not have option to configure all steps
+		// TODO Plan how to handle this
+
+	// Step 1: User selects which game to create
+	// In: PendingCreation object, Input text
+	// Return: CreateResult describing next step or errors
+    CreateResult handleChooseGame(PendingCreation& pc, const std::string& t);
+
+
+	// Step 2: Choose maximum number of players
+	// In: PendingCreation object, Input text
+	// Return: CreateResult describing next step or errors
+	CreateResult handleChooseMaxPlayers(PendingCreation& pc, const std::string& t);
+
+	// Step 3: Choose how many rounds the game should run
+	// In: PendingCreation object, Input text
+	// Return: CreateResult describing next step or errors
+	CreateResult handleChooseRounds(PendingCreation& pc, const std::string& t);
+
+	// Step 4: Choose if audience is allowed
+	// In: PendingCreation object, Input text
+	// Return: CreateResult describing next step or errors
+	CreateResult handleChooseAudience(PendingCreation& pc, const std::string& t);
+
+	// Step 5: Choose if game session is public or private
+	// In: PendingCreation object, Input text
+	// Return: CreateResult describing next step or errors
+	CreateResult handleChooseVisibility(PendingCreation& pc, const std::string& t);
+
+	// Step 6: Finalizes creation, creates session + game engine
+	// In: Connection ID, PendingCreation object
+	// Return: generated session code
+	std::string finalizeCreation(networking::Connection c, PendingCreation& pc);
+
+	// COMMAND: Handles the full /create workflow
+	// In: Connection ID, Input text
+	// Return: None
+	void executeCmdCreate(networking::Connection c, const std::string& input);
+
+	// -------------------------------------------------------------------------
+	// LIST COMMAND
+	// -------------------------------------------------------------------------
+
+	// Gets all active public session codes
+	// In: None
+	// Return: vector of session codes
+	std::vector<std::string> listActivePublicSessionCodes() const;
+
+	// COMMAND: Sends the list of all public sessions to the user
+	// In: Connection ID
+	// Return: None
+	void executeCmdList(networking::Connection c);
+
+	// -------------------------------------------------------------------------
+	// MUTE COMMAND
+	// -------------------------------------------------------------------------
+
+	// Checks if user has muted lobby messages
+	// In: Connection ID
+	// Return: true if muted
+    bool isLobbyMuted(networking::Connection c) const;
+
+	// Sets the mute state for a user
+	// In: Connection ID, mute state
+	// Return: None
+    void setLobbyMute(networking::Connection c, bool m);
+
+	// COMMAND: Handles /mute on | off
+	// In: Connection ID, argument
+	// Return: None
     void executeCmdMute(networking::Connection c, const std::string& arg); // COMMAND: calls mute function
 
-	// '/leave' handling
-	ExitResult leaveSession(networking::Connection c); // removes the user from the session
-    void closeSession(ExitResult& r); // If user is the owner of its current session, close the session and return all members to the lobby
-	void executeCmdLeave(networking::Connection c); // COMMAND: calls Leave (acts the same, one just ensures proper closing of session if user that calls is host)
-    void executeCmdClose(networking::Connection c); // COMMAND: calls Close (acts the same, one just ensures proper closing of session if user that calls is host)
-	void removeUserFromSessionMaps(networking::Connection c); // removes user from the session maps
-    void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r); // stores players for removing from session
 
-    // '/join' handling
-    JoinResult joinSession(networking::Connection c, const std::string& code, std::optional<bool> asPlayer = std::nullopt); // adds a user to a session
-    void executeCmdJoin(networking::Connection c, const std::string& input); // COMMAND: calls Join
+	// -------------------------------------------------------------------------
+	// LEAVE / CLOSE SESSION
+	// -------------------------------------------------------------------------
 
-    // '/start' handling
-    StartResult startSession(networking::Connection c); // If user is host, they can begin the game -> standard player cannot start a session
-	void executeCmdStart(networking::Connection c); // COMMAND: begins gameplay
+	// Removes user from a session
+	// In: Connection ID
+	// Return: ExitResult describing outcome
+	ExitResult leaveSession(networking::Connection c);
 
-    // room chat
-    void executeCmdRoomChat(networking::Connection c, const std::string& message); // chat for the room / session
+	// Closes a session (only owner allowed)
+	// In: ExitResult reference
+	// Return: None
+	void closeSession(ExitResult& r);
 
-    // '/<action>'
-    void executeCmdGameAction(networking::Connection c, const std::string& move); // COMMAND: game actions (imported from GameSpecification object) for individual games will be called
+	// COMMAND: /leave
+	// In: Connection ID
+	// Return: None
+	void executeCmdLeave(networking::Connection c);
 
-    // '/game'
-    void executeCmdGame(networking::Connection c);
+	// COMMAND: /close
+	// In: Connection ID
+	// Return: None
+	void executeCmdClose(networking::Connection c);
 
-    // debugs
-    void executeCmdDebug(networking::Connection c); // COMMAND : shows current game status
-    void executeCmdDebugList(networking::Connection c); // COMMAND: shows list of all public and private sessions
-    void executeCmdDebugCreate(networking::Connection c); // COMMAND: quick create of RPS, 2 players, 3 rounds, public, audience allowed
+	// Removes all session mappings related to a user
+	// In: Connection ID
+	// Return: None
+	void removeUserFromSessionMaps(networking::Connection c);
 
-    void onDisconnect(networking::Connection c); // Removes User from mappings and sessions when disconnecting from the server
-    // Flow checks
-    bool isCreating(networking::Connection c) const; // checks if user is in the creation flow
-    bool isJoining(networking::Connection c) const; // checks if user is in the join flow
+	// Removes one or more players from a game engine during session exit
+	// In: Session code, Names to remove, ExitResult reference
+	// Return: None
+	void collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r);
+
+
+	// -------------------------------------------------------------------------
+	// JOIN SESSION
+	// -------------------------------------------------------------------------
+
+	// Joins a session as either player or audience
+	// In: Connection ID, Session code, optional flag indicating player/audience
+	// Return: JoinResult describing outcome
+	JoinResult joinSession(networking::Connection c, const std::string& code, std::optional<bool> asPlayer = std::nullopt);
+
+	// COMMAND: /join
+	// In: Connection ID, Input text
+	// Return: None
+	void executeCmdJoin(networking::Connection c, const std::string& input);
+
+	// -------------------------------------------------------------------------
+	// START SESSION
+	// -------------------------------------------------------------------------
+
+	// Starts gameplay (owner only)
+	// In: Connection ID
+	// Return: StartResult containing engine output
+	StartResult startSession(networking::Connection c);
+
+	// COMMAND: /start
+	// In: Connection ID
+	// Return: None
+	void executeCmdStart(networking::Connection c);
+
+	// -------------------------------------------------------------------------
+	// SESSION CHAT AND GAME ACTIONS
+	// -------------------------------------------------------------------------
+
+	// Sends a chat message to the session room
+	// In: Connection ID, Message Text
+	// Return: None
+	void executeCmdRoomChat(networking::Connection c, const std::string& message);
+
+	// Executes a user’s game action (e.g., /Rock)
+	// In: Connection ID, Move text
+	// Return: None
+	void executeCmdGameAction(networking::Connection c, const std::string& move);
+
+	// Shows game state + available actions
+	// In: Connection ID
+	// Return: None
+	void executeCmdGame(networking::Connection c);
+
+
+	// -------------------------------------------------------------------------
+	// DEBUG COMMANDS
+	// -------------------------------------------------------------------------
+
+	// COMMAND: Shows detailed debug info about the current user,
+		// including room, mute state, creation/join flow, etc.
+	// Reason: Dev tool used to inspect internal state of a single user.
+	void executeCmdDebug(networking::Connection c);
+
+	// COMMAND: Lists all active sessions, public and private, with full details.
+	// Reason: Dev tool for inspecting every running game session.
+	void executeCmdDebugList(networking::Connection c);
+
+	// COMMAND: Instantly creates a Rock-Paper-Scissors debug session
+		// (hardcoded values: 2 players, 3 rounds, public, audience allowed).
+	// Reason: Dev shortcut to quickly create a test game without running /create flow over and over
+	void executeCmdDebugCreate(networking::Connection c);
+
+
+	// -------------------------------------------------------------------------
+	// Disconnect Handler + Flow Checks
+	// -------------------------------------------------------------------------
+
+	// Called when user disconnects; cleans up all mappings
+	// In: Connection ID
+	// Return: None
+	void onDisconnect(networking::Connection c);
+
+	// Checks if user is in the creation flow
+	// In: Connection ID
+	// Return: true if creating
+	bool isCreating(networking::Connection c) const;
+
+	// Checks if user is in the joining flow
+	// In: Connection ID
+	// Return: true if joining
+	bool isJoining(networking::Connection c) const;
+
+	// Finds a connection ID by username
+	// In: Username
+	// Return: optional Connection ID; testing purposes
+	std::optional<networking::Connection> findConnectionByName(const std::string& name) const;
 
 
     // IOManager will use these functions to remain disconnected from User mappings
     // TODO Rename for clarity
-    void deliverToSession(const GameSession& gs, const std::string& text); // Delivers a message to all players in a session
-    void sendToRoom(const std::string& code, const std::string& message);
-    void sendToGameSession(const GameSession& gs, const std::string& message);
-    void deliverEngineOutput(const std::string& code, const GameOutput& out);
+
+	// Sends message to all users in a session
+	// In: GameSession, Message Text
+	// Return: None
+	void deliverToSession(const GameSession& gs, const std::string& text);
+
+	// Sends message to a room given its session code
+	// In: Session code, Message Text
+	// Return: None
+	void sendToRoom(const std::string& code, const std::string& message);
+
+	// Sends message to active players only
+	// In: GameSession, Message Text
+	// Return: None
+	void sendToGameSession(const GameSession& gs, const std::string& message);
+
+	// TODO GameOutput lines should have:
+		// Audience only
+		// Player only
+		// ALL
+		// Single User
+
+	// Sends both private + public GameEngine output to correct targets
+	// In: Session code, GameOutput
+	// Return: None
+	void deliverEngineOutput(const std::string& code, const GameOutput& out);
 
 private:
-    // Private Helpers
-	std::string getUserNameOrDefault(networking::Connection c); // Get User name or default "A user"
-    void setUserRoom(networking::Connection c, const std::string& roomID); // sets User room when joining a session
-	GameEngine* getGameEngine(const std::string& code); // returns pointer to Game Engine
-	const GameEngine* getGameEngine(const std::string& code) const; // returns pointer to Game Engine
-    std::string generateSessionCode() const; // Generates a unique 6-character invite code (A-Z, 0-9)
-    CommandRouter* router_ = nullptr;
 
-    // Data Members
-    std::unordered_map<std::string, GameSession> sessions_; // Map of all sessions
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_; // Mapping of each connection(user) to its current session
-    std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_; // Connections currently in the creation flow
-    std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_; // Lobby mute set, connections that are in a session and have muted lobby broadcasts
-    std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users_ = nullptr; // Pointer to the map of named users, set by Lobby
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_; // Connections currently in the joining flow
-    std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_; // Users who are currently trying to join a game from within a game
+	// Gets username or fallback of "A user"
+	// In: Connection ID
+	// Return: username or default
+	std::string getUserNameOrDefault(networking::Connection c);
+
+	// Sets the user's current room ID
+	// In: Connection ID, Room ID
+	// Return: None
+	void setUserRoom(networking::Connection c, const std::string& roomID);
+
+	// Gets the GameEngine instance for a session
+	// In: Session code
+	// Return: pointer to GameEngine or nullptr
+	GameEngine* getGameEngine(const std::string& code);
+	const GameEngine* getGameEngine(const std::string& code) const;
+
+	// Generates a unique 6-character session code (A–Z, 0–9)
+	// In: None
+	// Return: generated code
+	std::string generateSessionCode() const;
+
+	// Pointer to the shared CommandRouter instance
+	// Reason: Allows GEM to forward non-gameplay commands to router
+	CommandRouter* router_ = nullptr;
+
+	// Stores all currently active game sessions.
+	// Key: session code
+	// Value: GameSession object
+	// Reason: This is the authoritative list of all active rooms that exist on the server.
+	std::unordered_map<std::string, GameSession> sessions_;
+
+	// Maps each user connection to the session code they are currently inside.
+	// Key: Connection ID
+	// Value: Session code
+	// Reason: Allows GEM to instantly know “which room is this user in?” for routing chat, actions, etc.
+	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> userCurrentSession_;
+
+	// Tracks users who are in the middle of the /create workflow.
+	// Key: Connection ID
+	// Value: PendingCreation struct describing their current step
+	// Reason: Allows /create to behave as a multi-step prompted process.
+	std::unordered_map<networking::Connection, PendingCreation, networking::ConnectionHash> creating_;
+
+	// Tracks users who have muted lobby messages while inside a session.
+	// Key: Connection ID
+	// Reason: Prevents the lobby from spamming users who prefer not to see off-topic chat during a game.
+	std::unordered_set<networking::Connection, networking::ConnectionHash> lobbyMuted_;
+
+	// Pointer to the Lobby's registered user map.
+	// Reason: Allows GEM to read/write username + roomID info without owning Lobby state directly.
+	std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users_ = nullptr;
+
+	// Tracks users who initiated /join and must choose player vs audience.
+	// Key: Connection ID
+	// Value: Session code they are trying to join
+	// Reason: Enables the multi-step join flow when user must pick a role.
+	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_;
+
+	// Tracks users who are trying to join a new session while still inside another one.
+	// Key: Connection ID
+	// Value: Target session code they want to join
+	// Reason: Supports “Leave this session and join X? (yes/no)” confirmation flow.
+	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_;
 };
