@@ -200,4 +200,4 @@ private:
     std::unordered_map<networking::Connection, User, networking::ConnectionHash>* users_ = nullptr; // Pointer to the map of named users, set by Lobby
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joining_; // Connections currently in the joining flow
     std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_; // Users who are currently trying to join a game from within a game
-}; // [FIX] Added closing brace
+};
