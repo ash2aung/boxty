@@ -91,3 +91,5 @@ private:
 
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
 };
+
+std::string lexicalLeafRetrieval(ts::Node node, std::string &source);

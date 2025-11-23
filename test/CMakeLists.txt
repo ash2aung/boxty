@@ -33,6 +33,7 @@ target_link_libraries(AllTests PRIVATE
     fmt::fmt
 )
 
+
 target_include_directories(AllTests
     PRIVATE
         ${CMAKE_SOURCE_DIR}/lib/core/include
@@ -45,6 +46,5 @@ target_include_directories(AllTests
 
 # Allows Lobby.h to call private as public during testing (tga)
 target_compile_definitions(AllTests PRIVATE UNIT_TEST)
-
 include(GoogleTest)
 gtest_discover_tests(AllTests)
