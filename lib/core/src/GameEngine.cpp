@@ -147,8 +147,9 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
     it->second.choice = canonicalMove;
     std::string confirmLine = "You selected " + canonicalMove;
     bool allChosen = true;
-    for (auto& kv : players_) {
-        if (!kv.second.choice.has_value()) {
+    for (const auto& kv : players_) {
+        const auto& player = kv.second;
+        if (!player.choice.has_value()) {
             allChosen = false;
             break;
         }

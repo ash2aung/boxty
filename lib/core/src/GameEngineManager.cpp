@@ -74,16 +74,41 @@ GameEngineManager::getGameEngine(const std::string& code) const {
     return nullptr;
 }
 
-void
-GameEngineManager::collectForEngineRemoval(const std::string& code, const std::vector<std::string>& playerNames, ExitResult& r) {
-    if (auto* engine = getGameEngine(code)) {
-        GameOutput out;
-        for (auto& name : playerNames)
-            engine->removePlayer(name, out);
-        for (auto& line : out.publicLines)
-            r.engineMessages.push_back(std::move(line));
-    }
+std::optional<networking::Connection>
+GameEngineManager::findConnectionByName(const std::string& name) const {
+    if (!users_)
+		return std::nullopt;
+    for (const auto& [conn, user] : *users_)
+        if (user.getName() == name)
+            return conn;
+    return std::nullopt;
 }
+
+
+void
+GameEngineManager::collectForEngineRemoval(
+    const std::string& code,
+    const std::vector<std::string>& playerNames,
+    ExitResult& r) {
+    auto* engine = getGameEngine(code);
+    if (!engine) return;
+    auto& sess = sessions_.at(code);
+    GameOutput out;
+    for (const auto& name : playerNames) {
+        // Convert name -> connection
+        auto maybeConn = findConnectionByName(name);
+        if (!maybeConn.has_value()) continue;
+        networking::Connection conn = maybeConn.value();
+        // Only remove from engine if this user was a real player
+        if (sess.isPlayer(conn)) {
+            engine->removePlayer(name, out);
+        }
+    }
+    // Capture output
+    for (auto& line : out.publicLines)
+        r.engineMessages.push_back(std::move(line));
+}
+
 
 void
 GameEngineManager::removeUserFromSessionMaps(networking::Connection c) {
@@ -1009,52 +1034,19 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
 }
 
 // TODO Remove for final
-void
-GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
+void GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
-        addPendingMessage(c, "[ERROR] You are already in a session. Leave first.");
+        addPendingMessage(c, "[DEBUGCREATE] Leave current session first.");
         return;
     }
-    // --- Hardcoded game selection: Rock Paper Scissors ---
     TreeInterpreter ti;
-    GameSpecification spec;
-    try {
-        spec = ti.createSpecification("RockPaperScissors.txt");
-    } catch (...) {
-        addPendingMessage(c, "[ERROR] Failed to load RockPaperScissors.txt");
-        return;
-    }
-    // Hardcoded values
-    //const int minPlayers = 2;
-    const int maxPlayers = 2;
-    const int rounds     = 3;
-    const bool audienceAllowed = true;
-    const bool roomVisibility = true;
-    std::string code = generateSessionCode();
-    auto specPtr = std::make_shared<const GameSpecification>(spec);
-    GameSession gs{
-        code,
-        c,            // owner
-        specPtr,
-        //minPlayers,
-        maxPlayers,   // max players
-        rounds,       // rounds
-        roomVisibility
-    };
-    gs.setAudienceAllowed(audienceAllowed);
-    sessions_.emplace(code, std::move(gs));
-    userCurrentSession_[c] = code;
-    setUserRoom(c, code);
-    lobbyMuted_.insert(c);
-    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
-    std::string ownerName = getUserNameOrDefault(c);
-    GameOutput out;
-    g_sessionEngines[code]->addPlayer(ownerName, out);
-    for (auto& line : out.publicLines) {
-        sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
-    }
-    if (roomVisibility) {
-        broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
-    }
-    addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
+    GameSpecification spec = ti.createSpecification("RockPaperScissors.txt");
+    PendingCreation pc;
+    pc.spec = spec;
+    pc.maxPlayers = 2;
+    pc.rounds = 3;
+    pc.audienceAllowed = true;
+    pc.roomVisibility = true;
+    std::string code = finalizeCreation(c, pc);
+    addPendingMessage(c, "[DEBUGCREATE] Created debug session " + code);
 }
