@@ -285,7 +285,7 @@ GameEngineManager::handleChooseGame(PendingCreation& pc, const std::string& inpu
     pc.spec = ti.createSpecification(pc.gameType);
     pc.step = PendingCreation::Step::ChooseMaxPlayers;
     std::ostringstream oss;
-    oss << "[CREATE] Enter MIN and MAX players (range "
+    oss << "[CREATE] Enter maximum number of players (range "
         << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
     r.status = CreateResult::Status::Prompt;
     r.prompt = oss.str();

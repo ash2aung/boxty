@@ -304,6 +304,7 @@ void Lobby::executeCmdHelp(networking::Connection c) {
     "  /list            - List all public game session rooms\n"
     "  /help            - Show help message\n"
     " [Game Commands]                            \n"
+    "  /start           - Game creator can start the game when ready\n"
     "  /close           - Game creator can close and end a game session\n"
     "  /leave           - Leave current game session room\n"
     "  /mute            - Turn on/off Lobby chat"
