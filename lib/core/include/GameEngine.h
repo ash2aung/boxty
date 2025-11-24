@@ -9,7 +9,9 @@
 #include "TreeInterpreter.h"
 
 struct GameOutput {
-    std::vector<std::string> lines; // Send to session
+    std::vector<std::string> publicLines; // Send to session
+    std::unordered_map<std::string, std::vector<std::string>> privateLines;
+    //TODO lines for only players -> no spectators
 };
 
 class GameEngine {
