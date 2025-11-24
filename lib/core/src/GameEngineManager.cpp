@@ -510,16 +510,16 @@ GameEngineManager::joinSession(networking::Connection c, const std::string& code
             return r;
         }
         sess.addPlayer(c);
+        if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
+            GameOutput out;
+            itE->second->addPlayer(r.username, out);
+        }
     } else
         sess.addAudience(c);
     userCurrentSession_[c] = code;
     lobbyMuted_.insert(c);
-    if (auto itE = g_sessionEngines.find(code); itE != g_sessionEngines.end()) {
-        GameOutput out;
-        itE->second->addPlayer(r.username, out);
-    }
     r.success = true;
-	setUserRoom(c, code);
+    setUserRoom(c, code);
     return r;
 }
 
