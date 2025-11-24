@@ -97,6 +97,14 @@ bool ValueTypeWrapper::operator==(const ValueTypeWrapper& value) const {
 }
 
 // Helper methods
+
+bool ValueTypeWrapper::isEmptyMap() const{
+    if (const auto *val = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value)){
+        return val->empty();
+    }
+    return false;
+}
+
 bool ValueTypeWrapper::equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b) {
     const auto& valueA = a.value;
     const auto& valueB = b.value;
