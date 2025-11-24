@@ -419,16 +419,13 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     GameOutput out;
     g_sessionEngines[code]->addPlayer(owner, out);
     for (auto& line : out.publicLines)
-        sendToGameSession(sessions_.at(code), "[GAME] " + line);
+        broadcastToSession(sessions_.at(code), "[GAME] " + line);
     if (broadcastToLobby && pc.roomVisibility)
         broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
     return code;
 }
 
-// ===========================================================
-// TODO - IO
-// ===========================================================
-void
+void // Internal; Private for GEM
 GameEngineManager::deliverToSession(const GameSession& gs, const std::string& text) {
     if (!addPendingMessage) return;
     for (auto& kv : userCurrentSession_)
@@ -436,25 +433,38 @@ GameEngineManager::deliverToSession(const GameSession& gs, const std::string& te
             addPendingMessage(kv.first, text);
 }
 
-void  // Room Chat
-GameEngineManager::sendToRoom(const std::string& code, const std::string& text) {
+void // broadcast chat message to all Users within a room
+GameEngineManager::sendChatMessage(const std::string& code, const std::string& text) {
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
     deliverToSession(it->second, text);
 }
 
-void // Game play
-GameEngineManager::sendToGameSession(const GameSession& gs, const std::string& text) {
-    deliverToSession(gs, text);
+void // broadcast to entire session (audience and players, via Session obj)
+GameEngineManager::broadcastToSession(const GameSession& gs, const std::string& message) {
+    deliverToSession(gs, message);
 }
-// TODO END
+
+void // broadcast to entire session (audience and players, via roomID)
+GameEngineManager::broadcastToSession(const std::string& code, const std::string& message) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) return;
+    deliverToSession(it->second, message);
+}
+
+void // broadcast to session (only players, no audience, via Session obj)
+GameEngineManager::broadcastToPlayers(const GameSession& gs, const std::string& message) {
+    for (auto& conn : gs.getPlayerConnections()) {
+        addPendingMessage(conn, message);
+    }
+}
 
 void
 GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput& out) {
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
     const GameSession& sess = it->second;
-// Send all PRIVATE lines
+	// Send all PRIVATE lines
     for (const auto& kv : out.privateLines) {
         const std::string& playerName = kv.first;
         const auto& lines = kv.second;
@@ -473,7 +483,7 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
     }
     // Send all PUBLIC lines
     for (const auto& line : out.publicLines) {
-        sendToRoom(code, "[GAME] " + line);
+        broadcastToSession(code, "[GAME] " + line);
     }
 }
 
@@ -551,7 +561,6 @@ GameEngineManager::leaveSession(networking::Connection c) {
     }
     // Remove from GameEngine
     collectForEngineRemoval(r.code, {r.leaveCaller}, r);
-
     // Remove from session
     it->second.remove(c);
     // Session now empty?
@@ -674,8 +683,8 @@ GameEngineManager::executeCmdClose(networking::Connection c) {
     }
     ExitResult r = leaveSession(c);
     for (auto& line : r.engineMessages)
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
-    sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
+        broadcastToSession(r.code, "[ROOM " + r.code + "] " + line);
+    broadcastToSession(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
     broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
     TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
 }
@@ -689,15 +698,15 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
         return;
     }
     for (auto& line : r.engineMessages)
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
+        broadcastToSession(r.code, "[ROOM " + r.code + "] " + line);
     if (r.wasOwnerOfSession && r.sessionClosed) {
-        sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
+        broadcastToSession(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
         addPendingMessage(c, "[LEAVE] Returned to lobby.");
         broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
         TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
         return;
     }
-    sendToRoom(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
+    broadcastToSession(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
     addPendingMessage(c, "[LEAVE] Returned to lobby.");
     TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Left Session | Code:" << r.code);
     if (r.sessionClosed && broadcastToLobby)
@@ -776,7 +785,7 @@ GameEngineManager::executeCmdRoomChat(networking::Connection c, const std::strin
     }
     const std::string code = userCurrentSession_.at(c);
     std::string speaker = getUserNameOrDefault(c);
-    sendToRoom(code, "[ROOM " + code + "] " + speaker + ": " + msg);
+    sendChatMessage(code, "[ROOM " + code + "] " + speaker + ": " + msg);
 }
 
 void
@@ -883,7 +892,7 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
             addPendingMessage(c, r.error);
             return;
         }
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + r.username +
+        broadcastToSession(r.code, "[ROOM " + r.code + "] " + r.username +
             " has joined as " + (trimWhitespace(arg) == "1" ? "player." : "audience."));
         addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
         return;
@@ -983,7 +992,7 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
             oss << "  - " << m << "\n";
         }
     }
-    sendToRoom(code, oss.str());
+    broadcastToSession(code, oss.str());
 }
 
 // TODO Remove for final
