@@ -1,126 +1,116 @@
-#include "GameEngineManager.h"
 #include <random>
 #include <sstream>
 #include <algorithm>
 #include <cctype>
 #include <iostream>
-#include "TimeStamp.h"
-
 #include <dirent.h>
 #include <sys/types.h>
 #include <cstring>
 #include <optional>
-
-#include "TreeInterpreter.h"
-#include "GameEngine.h"
 #include <unordered_map>
 #include <memory>
 #include <variant>
 #include <boost/variant2/variant.hpp>
 
+#include "GameEngineManager.h"
+#include "TimeStamp.h"
+#include "TreeInterpreter.h"
+#include "GameEngine.h"
+
 namespace {
     std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
 
-    struct PromptVisitor {
-        std::string operator()(const IntegerConfig& c) const {
-            std::stringstream ss;
-            ss << c.prompt << " (Range: " << c.rangeMin << "-" << c.rangeMax;
-            if (c.defaultValue) ss << ", Default: " << *c.defaultValue;
-            ss << ")";
-            return ss.str();
+struct PromptVisitor {
+    std::string operator()(const IntegerConfig& c) const {
+        std::stringstream ss;
+        ss << c.prompt << " (Range: " << c.rangeMin << "-" << c.rangeMax;
+        if (c.defaultValue) ss << ", Default: " << *c.defaultValue;
+        ss << ")";
+        return ss.str();
+    }
+    std::string operator()(const BooleanConfig& c) const {
+        std::stringstream ss;
+        ss << c.prompt << " (y/n";
+        if (c.defaultValue) ss << ", Default: " << (*c.defaultValue ? "y" : "n");
+        ss << ")";
+        return ss.str();
+    }
+    std::string operator()(const StringConfig& c) const {
+        std::stringstream ss;
+        ss << c.prompt;
+        if (c.defaultValue) ss << " (Default: " << *c.defaultValue << ")";
+        return ss.str();
+    }
+    std::string operator()(const EnumConfig& c) const {
+        std::stringstream ss;
+        ss << c.prompt << " (Options: ";
+        bool first = true;
+        for (const auto& [key, desc] : c.choices) {
+            if (!first) ss << ", ";
+            ss << key;
+            first = false;
         }
-        std::string operator()(const BooleanConfig& c) const {
-            std::stringstream ss;
-            ss << c.prompt << " (y/n";
-            if (c.defaultValue) ss << ", Default: " << (*c.defaultValue ? "y" : "n");
-            ss << ")";
-            return ss.str();
-        }
-        std::string operator()(const StringConfig& c) const {
-            std::stringstream ss;
-            ss << c.prompt;
-            if (c.defaultValue) ss << " (Default: " << *c.defaultValue << ")";
-            return ss.str();
-        }
-        std::string operator()(const EnumConfig& c) const {
-            std::stringstream ss;
-            ss << c.prompt << " (Options: ";
-            bool first = true;
-            for (const auto& [key, desc] : c.choices) {
-                if (!first) ss << ", ";
-                ss << key;
-                first = false;
+        ss << ")";
+        if (c.defaultValue) ss << " [Default: " << *c.defaultValue << "]";
+        return ss.str();
+    }
+    template <typename T> std::string operator()(const T& c) const {
+        return c.prompt + " (Enter value)";
+    }
+};
+
+struct ParseVisitor {
+    std::string input;
+    ParseVisitor(std::string s) : input(std::move(s)) {}
+    std::string trim(const std::string& s) const {
+        auto first = s.find_first_not_of(' ');
+        if (std::string::npos == first) return "";
+        auto last = s.find_last_not_of(' ');
+        return s.substr(first, (last - first + 1));
+    }
+    std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
+        std::string s = trim(input);
+        if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
+        try {
+            int val = std::stoi(s);
+            if (val >= c.rangeMin && val <= c.rangeMax) {
+                return ValueTypeWrapper(val);
             }
-            ss << ")";
-            if (c.defaultValue) ss << " [Default: " << *c.defaultValue << "]";
-            return ss.str();
-        }
-        template <typename T> std::string operator()(const T& c) const {
-            return c.prompt + " (Enter value)";
-        }
-    };
-
-    struct ParseVisitor {
-
-        std::string input;
-        ParseVisitor(std::string s) : input(std::move(s)) {}
-
-        std::string trim(const std::string& s) const {
-            auto first = s.find_first_not_of(' ');
-            if (std::string::npos == first) return "";
-            auto last = s.find_last_not_of(' ');
-            return s.substr(first, (last - first + 1));
-        }
-
-        std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
-            std::string s = trim(input);
-            if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
-            try {
-                int val = std::stoi(s);
-                if (val >= c.rangeMin && val <= c.rangeMax) {
-                    return ValueTypeWrapper(val);
-                }
-            } catch (...) {}
-            return std::nullopt;
-        }
-
-        std::optional<ValueTypeWrapper> operator()(const BooleanConfig& c) {
-            std::string s = trim(input);
-            std::transform(s.begin(), s.end(), s.begin(), ::tolower);
-            if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
-            
-            if (s == "y" || s == "yes" || s == "true" || s == "1") return ValueTypeWrapper(true);
-            if (s == "n" || s == "no" || s == "false" || s == "0") return ValueTypeWrapper(false);
-            return std::nullopt;
-        }
-
-        std::optional<ValueTypeWrapper> operator()(const StringConfig& c) {
-            std::string s = trim(input);
-            if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
-            if (s.empty()) return std::nullopt;
-            return ValueTypeWrapper(s);
-        }
-
-        std::optional<ValueTypeWrapper> operator()(const EnumConfig& c) {
-            std::string s = trim(input);
-            if (s.empty() && c.defaultValue) s = *c.defaultValue;
-            if (c.choices.count(s)) return ValueTypeWrapper(s);
-            return std::nullopt;
-        }
-
-        template <typename T> std::optional<ValueTypeWrapper> operator()(const T&) {
-            if (input.empty()) return std::nullopt;
-            return ValueTypeWrapper(input);
-        }
-    };
-}
+        } catch (...) {}
+        return std::nullopt;
+    }
+    std::optional<ValueTypeWrapper> operator()(const BooleanConfig& c) {
+        std::string s = trim(input);
+        std::transform(s.begin(), s.end(), s.begin(), ::tolower);
+        if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
+        if (s == "y" || s == "yes" || s == "true" || s == "1") return ValueTypeWrapper(true);
+        if (s == "n" || s == "no" || s == "false" || s == "0") return ValueTypeWrapper(false);
+        return std::nullopt;
+    }
+    std::optional<ValueTypeWrapper> operator()(const StringConfig& c) {
+        std::string s = trim(input);
+        if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
+        if (s.empty()) return std::nullopt;
+        return ValueTypeWrapper(s);
+    }
+	std::optional<ValueTypeWrapper> operator()(const EnumConfig& c) {
+        std::string s = trim(input);
+        if (s.empty() && c.defaultValue) s = *c.defaultValue;
+        if (c.choices.count(s)) return ValueTypeWrapper(s);
+        return std::nullopt;
+    }
+    template <typename T> std::optional<ValueTypeWrapper> operator()(const T&) {
+        if (input.empty()) return std::nullopt;
+        return ValueTypeWrapper(input);
+    }
+};
+} // namespace
 
 // ===========================================================
 // Helper Functions (refactored repeated code blocks)
 // ===========================================================
 static std::string
-toLower(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(),
+toLower(std::string s) {std::transform(s.begin(), s.end(), s.begin(),
                    [](unsigned char c){ return std::tolower(c); });
     return s;
 }
@@ -128,10 +118,9 @@ toLower(std::string s) {
 std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
     std::string name = "A user";
-    if (getUserName) {
+    if (getUserName)
         if (auto n = getUserName(c)) name = *n;
-    }
-    return name;
+	return name;
 }
 
 bool
@@ -141,11 +130,11 @@ GameEngineManager::isOwnerOfSession(networking::Connection c, const std::string&
 }
 
 bool
-GameEngineManager::sessionExists(const std::string& code) const {
-    auto it = sessions_.find(code);
+GameEngineManager::sessionExists(const std::string code) const {
+	auto it = sessions_.find(code);
     if (it == sessions_.end())
-        return false;
-    return true;
+		return false;
+	return true;
 }
 
 // ===========================================================
@@ -238,7 +227,6 @@ GameEngineManager::onDisconnect(networking::Connection c) {
 std::vector<std::pair<std::string, networking::Connection>>
 GameEngineManager::getPlayers(const GameSession& session) const {
     std::vector<std::pair<std::string, networking::Connection>> result;
-
     for (auto& conn : session.getPlayerConnections()) {
         std::string name = "A user";
         if (users_) {
@@ -335,9 +323,10 @@ discoverGamesViaParser() {
         } catch (...) {}
     }
     closedir(dir);
-    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { 
-        return a.displayName < b.displayName; 
-    });
+    std::sort(out.begin(), out.end(),
+              [](const GameCatalogEntry& a, const GameCatalogEntry& b) {
+                  return a.displayName < b.displayName;
+              });
     return out;
 }
 // TODO End of temp
@@ -359,137 +348,8 @@ GameEngineManager::generateSessionCode() const {
     return code;
 }
 
-GameEngineManager::CreateResult
-GameEngineManager::handleChooseGame(PendingCreation& pc, const std::string& input) {
-    CreateResult r;
-    if (input.empty() || !std::all_of(input.begin(), input.end(), ::isdigit)) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Enter a number.";
-        return r;
-    }
-    size_t idx = std::stoul(input);
-    if (idx == 0 || idx > pc.catalog.size()) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[CREATE] Out of range.";
-        return r;
-    }
-    pc.gameType = pc.catalog[idx - 1];
-    TreeInterpreter ti;
-    pc.spec = ti.createSpecification(pc.gameType);
-    pc.step = PendingCreation::Step::ChooseMaxPlayers;
-    std::ostringstream oss;
-    oss << "[CREATE] Enter maximum number of players (range "
-        << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
-    r.status = CreateResult::Status::Prompt;
-    r.prompt = oss.str();
-    return r;
-}
-
-GameEngineManager::CreateResult
-GameEngineManager::handleChooseMaxPlayers(PendingCreation& pc, const std::string& input) {
-    CreateResult r;
-    if (input.empty() || !std::all_of(input.begin(), input.end(), ::isdigit)) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Enter a valid number.";
-        return r;
-    }
-    int chosenMax = std::stoi(input);
-    auto [minAllowed, maxAllowed] = pc.spec.player_range;
-
-    if (chosenMax < minAllowed || chosenMax > maxAllowed) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] MAX players must be in range "
-                  + std::to_string(minAllowed) + "-"
-                  + std::to_string(maxAllowed) + ".";
-        return r;
-    }
-    pc.maxPlayers = chosenMax;
-    pc.step = PendingCreation::Step::ChooseRounds;
-    std::ostringstream oss;
-    oss << "[CREATE] Enter number of rounds (range "
-        << pc.spec.num_rounds.first << "-" << pc.spec.num_rounds.second << "):";
-    r.status = CreateResult::Status::Prompt;
-    r.prompt = oss.str();
-    return r;
-}
-
-GameEngineManager::CreateResult
-GameEngineManager::handleChooseRounds(PendingCreation& pc, const std::string& input) {
-    CreateResult r;
-    if (input.empty() || !std::all_of(input.begin(), input.end(), ::isdigit)) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Enter a valid number.";
-        return r;
-    }
-    int value = std::stoi(input);
-    auto [minRounds, maxRounds] = pc.spec.num_rounds;
-    if (value < minRounds || value > maxRounds) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Out of range (" +
-                  std::to_string(minRounds) + "-" +
-                  std::to_string(maxRounds) + ").";
-        return r;
-    }
-    pc.rounds = value;
-
-    // Bypasses Audience and Room Visibility for now
-    //pc.audienceAllowed = true;
-    //pc.roomVisibility = true;
-    //r.status = CreateResult::Status::Complete;
-
-    // Uncomment this when active
-    pc.step = PendingCreation::Step::ChooseAudience;
-    r.status = CreateResult::Status::Prompt;
-    r.prompt = "[CREATE] Allow audience? (yes/no)";
-    return r;
-}
-
-GameEngineManager::CreateResult
-GameEngineManager::handleChooseAudience(PendingCreation& pc, const std::string& input) {
-    CreateResult r;
-    std::string reply = toLower(trimWhitespace(input));
-    if (reply.empty()) {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Please type 'yes' or 'no'.";
-        return r;
-    }
-    if (reply == "yes" || reply[0] == 'y') {
-        pc.audienceAllowed = true;
-    }
-    else if (reply == "no" || reply[0] == 'n') {
-        pc.audienceAllowed = false;
-    }
-    else {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Please type 'yes' or 'no'.";
-        return r;
-    }
-    pc.step = PendingCreation::Step::ChooseVisibility;
-    r.status = CreateResult::Status::Prompt;
-    r.prompt = "[CREATE] Make session PUBLIC or PRIVATE?";
-    return r;
-}
-
-GameEngineManager::CreateResult
-GameEngineManager::handleChooseVisibility(PendingCreation& pc, const std::string& input) {
-    CreateResult r;
-    std::string reply = toLower(input);
-    if (reply == "public") {
-        pc.roomVisibility = true;
-    }
-    else if (reply == "private") {
-        pc.roomVisibility = false;
-    }
-    else {
-        r.status = CreateResult::Status::Error;
-        r.error = "[ERROR] Please enter 'public' or 'private'.";
-        return r;
-    }
-    r.status = CreateResult::Status::Complete;
-    return r;
-}
-
-std::string GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& pc) {
+std::string
+GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& pc) {
     // 1. Extract rounds from gathered configs if present
     if (pc.gatheredConfigs.count("rounds")) {
         try {
@@ -500,11 +360,9 @@ std::string GameEngineManager::finalizeCreation(networking::Connection c, Pendin
         } catch(...) {}
     }
     if (pc.rounds == 0) pc.rounds = 1; // Default
-
     // Create Session using Infrastructure
     std::string code = generateSessionCode();
     std::shared_ptr<const GameSpecification> specPtr = std::make_shared<GameSpecification>(pc.spec);
-    
     // [FIX] Using boolean for visibility, passing minPlayers
     GameSession gs{
         code,
@@ -515,11 +373,9 @@ std::string GameEngineManager::finalizeCreation(networking::Connection c, Pendin
         pc.rounds,
         pc.roomVisibility
     };
-    
     auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
     GameState& state = sessionIt->second.gameState();
     state.initializeFromSpec();
-    
     // Inject gathered dynamic configs into GameState variables
     if (!pc.gatheredConfigs.empty()) {
         ValueTypeWrapper configWrapper;
@@ -530,19 +386,28 @@ std::string GameEngineManager::finalizeCreation(networking::Connection c, Pendin
         configWrapper.value = mapForState;
         state.getVariables()["configuration"] = configWrapper;
     }
-
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
-    auto owner = getUserNameOrDefault(c);
-    g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
-    GameOutput out;
-    g_sessionEngines[code]->addPlayer(owner, out);
-    for (auto& line : out.publicLines)
-        sendToGameSession(sessions_.at(code), "[GAME] " + line);
-    if (broadcastToLobby && pc.roomVisibility)
-        broadcastToLobby("[INFO] New PUBLIC session " + code + " created.");
+    std::string ownerName = getUserNameOrDefault(c);
+    // Initialize Engine
+    try {
+        g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
+		GameOutput out;
+		g_sessionEngines[code]->addPlayer(ownerName, out);
+		for (auto& line : out.publicLines)
+    		sendToRoom(code, "[ROOM " + code + "] " + line);
+	}
+    catch (...) {
+        // fallback cleanup if engine fails
+        sessions_.erase(code);
+        removeUserFromSessionMaps(c);
+        return "";
+    }
+    if (broadcastToLobby && pc.roomVisibility) {
+        broadcastToLobby("[LOBBY] New PUBLIC session created: " + code + " (" + pc.gameType + ")");
+    }
     return code;
 }
 
@@ -562,10 +427,6 @@ GameEngineManager::sendToRoom(const std::string& code, const std::string& text) 
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
     deliverToSession(it->second, text);
-}
-
-void GameEngineManager::sendToSession(const std::string& code, const std::string& text) {
-    sendToRoom(code, text);
 }
 
 void // Game play
@@ -601,7 +462,6 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
         sendToRoom(code, "[GAME] " + line);
     }
 }
-
 
 // =====================================
 // Join Command
@@ -676,7 +536,6 @@ GameEngineManager::leaveSession(networking::Connection c) {
     }
     // Remove from GameEngine
     collectForEngineRemoval(r.code, {r.leaveCaller}, r);
-
     // Remove from session
     it->second.remove(c);
     // Session now empty?
@@ -705,26 +564,16 @@ GameEngineManager::closeSession(ExitResult& r) {
         if (kv.second == r.code)
             toRemove.push_back(kv.first);
     }
-    std::vector<std::string> names;
-    names.reserve(toRemove.size());
-    for (auto cc : toRemove)
-        names.push_back(getUserNameOrDefault(cc));
-    r.removedPlayers = names;
-    collectForEngineRemoval(r.code, names, r);
+	std::vector<std::string> names;
+	names.reserve(toRemove.size());
+	for (auto cc : toRemove)
+    	names.push_back(getUserNameOrDefault(cc));
+	r.removedPlayers = names;
+	collectForEngineRemoval(r.code, names, r);
     sessions_.erase(it);
     g_sessionEngines.erase(r.code);
     for (auto cc : toRemove)
-        removeUserFromSessionMaps(cc);
-}
-
-void GameEngineManager::closeSessionIfOwner(networking::Connection c) {
-    if (!isInSession(c)) return;
-    std::string code = userCurrentSession_[c];
-    if (isOwnerOfSession(c, code)) {
-        executeCmdLeave(c);
-    } else {
-        if (addPendingMessage) addPendingMessage(c, "[ERROR] Only owner can close session.");
-    }
+	    removeUserFromSessionMaps(cc);
 }
 
 // ======================================
@@ -741,13 +590,6 @@ GameEngineManager::listActivePublicSessionCodes() const {
             out.push_back(kv.first);
     }
     std::sort(out.begin(), out.end());
-    return out;
-}
-
-std::vector<std::string>
-GameEngineManager::listActiveSessionsCodes() const {
-    std::vector<std::string> out;
-    for (auto& kv : sessions_) out.push_back(kv.first);
     return out;
 }
 
@@ -847,11 +689,6 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
 }
 
 void
-GameEngineManager::executeCmdClose(networking::Connection c) {
-    closeSessionIfOwner(c);
-}
-
-void
 GameEngineManager::executeCmdStart(networking::Connection c) {
     auto r = startSession(c);
     if (!r.success) {
@@ -902,7 +739,7 @@ GameEngineManager::executeCmdDebugList(networking::Connection c) {
     for (const auto& kv : sessions_) {
         const auto& code = kv.first;
         const auto& sess = kv.second;
-        bool isPublic = sess.getRoomVisibility();
+        bool isPublic = (sess.getRoomVisibility() == true);
         oss << "  - " << code
             << " (Players=" << sess.playersCount()
             << ", Audience=" << sess.audiencesCount() << ") "
@@ -966,57 +803,166 @@ GameEngineManager::executeCmdCreate(networking::Connection c, const std::string&
         addPendingMessage(c, "[CREATE] You are already in a game. Please '/leave' to be able to create a game.");
         return;
     }
-    if (!isCreating(c)) {
-        PendingCreation pc;
+    std::optional<std::string> arg = input.empty() ? std::nullopt : std::optional<std::string>{input};
+    handleCreateFlow(c, arg);
+}
+
+
+// TODO Wishlist: refactor into indidivual function pieces
+// [From Ash's Branch] Replaces individual handle functions
+void GameEngineManager::handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt) {
+    // TODO Wishlist: switch based on pc.step
+	if (!isCreating(c)) {
+        creating_[c] = PendingCreation{};
+        creating_[c].catalog.clear();
         auto cats = discoverGamesViaParser();
         if (cats.empty()) {
-            addPendingMessage(c, "[CREATE] No games available.");
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] No games found in specs directory.");
+            creating_.erase(c);
             return;
         }
-        for (auto& e : cats)
-            pc.catalog.push_back(e.filename);
-        pc.step = PendingCreation::Step::ChooseGame;
-        creating_[c] = std::move(pc);
-        std::ostringstream oss;
-        oss << "[CREATE] Select a game:\n";
-        for (size_t i = 0; i < cats.size(); ++i)
-            oss << "  " << (i+1) << ". " << cats[i].displayName << "\n";
-        oss << "[CREATE] Enter a number:";
-        addPendingMessage(c, oss.str());
+        for (auto& e : cats) creating_[c].catalog.push_back(e.filename);
+        if (addPendingMessage) {
+            std::ostringstream oss;
+            oss << "[CREATE] Please select the game type:\n";
+            for (size_t i=0; i<cats.size(); ++i) {
+                oss << "  " << (i+1) << ". " << cats[i].displayName << " (" << cats[i].filename << ")\n";
+            }
+            oss << "[CREATE] Enter a number (1-" << cats.size() << "):";
+            addPendingMessage(c, oss.str());
+        }
+        creating_[c].step = PendingCreation::Step::ChooseType;
         return;
     }
-    auto& pc = creating_.at(c);
-    std::string trimmed = trimWhitespace(input);
-    CreateResult r;
-    switch (pc.step) {
-        case PendingCreation::Step::ChooseGame:
-            r = handleChooseGame(pc, trimmed);
-            break;
-        case PendingCreation::Step::ChooseMaxPlayers:
-            r = handleChooseMaxPlayers(pc, trimmed);
-            break;
-        case PendingCreation::Step::ChooseRounds:
-            r = handleChooseRounds(pc, trimmed);
-            break;
-        case PendingCreation::Step::ChooseAudience:
-            r = handleChooseAudience(pc, trimmed);
-            break;
-        case PendingCreation::Step::ChooseVisibility:
-            r = handleChooseVisibility(pc, trimmed);
-            break;
-    }
-    if (r.status == CreateResult::Status::Error) {
-        addPendingMessage(c, r.error);
+    auto it = creating_.find(c);
+    if (it == creating_.end()) return;
+    auto& pc = it->second;
+    // Choose game type
+    if (pc.step == PendingCreation::Step::ChooseType) {
+        if (!inputOpt) {
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] Enter a number:");
+            return;
+        }
+        std::string t = trimWhitespace(*inputOpt);
+        if (!std::all_of(t.begin(), t.end(), ::isdigit) || t.empty()) {
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] Invalid selection. Enter a number.");
+            return;
+        }
+        size_t idx = std::stoul(t);
+        if (idx == 0 || idx > pc.catalog.size()) {
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] Out of range.");
+            return;
+        }
+        pc.gameType = pc.catalog[idx-1];
+        TreeInterpreter ti;
+        try {
+            pc.spec = ti.createSpecification(pc.gameType);
+        } catch(std::exception& e) {
+             if (addPendingMessage) addPendingMessage(c, std::string("[CREATE] Error loading spec: ") + e.what());
+             creating_.erase(it);
+             return;
+        }
+        pc.step = PendingCreation::Step::ChooseMaxPlayers;
+        if (addPendingMessage) {
+            std::ostringstream oss;
+            oss << "[CREATE] Please enter the maximum number of players (range: "
+                << pc.spec.player_range.first << "-" << pc.spec.player_range.second << "):";
+            addPendingMessage(c, oss.str());
+        }
         return;
     }
-    if (r.status == CreateResult::Status::Prompt) {
-        addPendingMessage(c, r.prompt);
+    // STEP 2: Max Players
+    if (pc.step == PendingCreation::Step::ChooseMaxPlayers) {
+        if (!inputOpt) return;
+        std::string t = trimWhitespace(*inputOpt);
+        if (!std::all_of(t.begin(), t.end(), ::isdigit) || t.empty()) {
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] Invalid input. Enter a number.");
+            return;
+        }
+        int val = std::stoi(t);
+        if (val < pc.spec.player_range.first || val > pc.spec.player_range.second) {
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] Out of range.");
+            return;
+        }
+        pc.maxPlayers = val;
+        //pc.minPlayers = pc.spec.player_range.first; // set minPlayers
+        // Setup dynamic configuration
+        pc.step = PendingCreation::Step::Configuring;
+        pc.configKeys.clear();
+        for(const auto& [key, _] : pc.spec.setupConfigs) {
+            pc.configKeys.push_back(key);
+        }
+        std::sort(pc.configKeys.begin(), pc.configKeys.end());
+        pc.configIndex = 0;
+        if (!pc.configKeys.empty()) {
+            const std::string& nextKey = pc.configKeys[pc.configIndex];
+            const auto& nextVariant = pc.spec.setupConfigs.at(nextKey);
+            std::string prompt = std::visit(PromptVisitor(), nextVariant);
+            if (addPendingMessage) addPendingMessage(c, "[CREATE] " + prompt + ":");
+            return;
+        }
+        // If no configs, fallthrough will handle transition to next step in next block
+    }
+    // Dynamic Configuring
+    if (pc.step == PendingCreation::Step::Configuring) {
+        // If we have items to configure
+        if (pc.configIndex < pc.configKeys.size()) {
+            const std::string& key = pc.configKeys[pc.configIndex];
+            const auto& variant = pc.spec.setupConfigs.at(key);
+            if (inputOpt) {
+                auto result = std::visit(ParseVisitor(*inputOpt), variant);
+                if (result) {
+                    pc.gatheredConfigs[key] = *result;
+                    pc.configIndex++;
+                } else {
+                    if (addPendingMessage) addPendingMessage(c, "[CREATE] Invalid input. Please try again.");
+                    if (addPendingMessage) {
+                        std::string prompt = std::visit(PromptVisitor(), variant);
+                        addPendingMessage(c, "[CREATE] " + prompt + ":");
+                    }
+                    return;
+                }
+            }
+            // Check if there's another config item
+            if (pc.configIndex < pc.configKeys.size()) {
+                const std::string& nextKey = pc.configKeys[pc.configIndex];
+                const auto& nextVariant = pc.spec.setupConfigs.at(nextKey);
+                std::string prompt = std::visit(PromptVisitor(), nextVariant);
+                if (addPendingMessage) addPendingMessage(c, "[CREATE] " + prompt + ":");
+                return;
+            }
+        }
+        // Config done -> Move to Visibility (Added from SPR3 requirements)
+        pc.step = PendingCreation::Step::ChooseVisibility;
+        if (addPendingMessage) {
+            addPendingMessage(c, "[CREATE] Make session PUBLIC or PRIVATE? (public/private)");
+        }
         return;
     }
-    if (r.status == CreateResult::Status::Complete) {
+    // STEP 4: Choose Visibility (Infrastructure requirement)
+    if (pc.step == PendingCreation::Step::ChooseVisibility) {
+        bool isPublic = true;
+        if (inputOpt) {
+            std::string val = trimWhitespace(*inputOpt);
+            std::transform(val.begin(), val.end(), val.begin(), ::tolower);
+
+            if (val == "private") {
+                isPublic = false;
+            } else if (val == "public") {
+                isPublic = true;
+            } else {
+                if (addPendingMessage) addPendingMessage(c, "[CREATE] Please enter 'public' or 'private'.");
+                return;
+            }
+        }
+        pc.roomVisibility = isPublic;
+        // Finalize
         std::string code = finalizeCreation(c, pc);
-        creating_.erase(c);
-        addPendingMessage(c, "[CREATE] Session created! Code: " + code);
+        creating_.erase(it); // Clear creation state
+        if (addPendingMessage)
+            addPendingMessage(c, "[CREATE] Session created! Role: Owner. Code: " + code +
+                                   (isPublic ? " [PUBLIC]" : " [PRIVATE]") +
+                                   "\n[Tip] Others can /join " + code);
         return;
     }
 }
@@ -1140,7 +1086,6 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
         addPendingMessage(c, "[ERROR] No user map bound.");
         return;
     }
-
     std::ostringstream oss;
     oss << "[DEBUG] Current User Status\n";
 
@@ -1151,7 +1096,8 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
         std::string name = user.getName().empty() ? "Unnamed" : user.getName();
         std::string roomID = user.getRoomID();
         std::string location = roomID.empty() ? "Lobby" : ("InRoom(" + roomID + ")");
-        bool muted   = isLobbyMuted(userConn);
+
+        bool muted    = isLobbyMuted(userConn);
         bool creating = isCreating(userConn);
         bool joining  = isJoining(userConn);
 
@@ -1160,20 +1106,18 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
             << " | " << location
             << " | muted=" << (muted ? "yes" : "no");
 
-        // Creation step info
         if (creating) {
             auto& pc = creating_.at(userConn);
-            oss << " | CreatingStep=";
-            switch (pc.step) {
-                case PendingCreation::Step::ChooseGame:      oss << "ChooseGame"; break;
-                case PendingCreation::Step::ChooseMaxPlayers:    oss << "ChooseMaxPlayers"; break;
-                case PendingCreation::Step::ChooseRounds:    oss << "ChooseRounds"; break;
-                case PendingCreation::Step::ChooseAudience:  oss << "ChooseAudience"; break;
-                case PendingCreation::Step::ChooseVisibility:oss << "ChooseVisibility"; break;
+            oss << " | CreatingStep = ";
+        switch (pc.step) {
+            case PendingCreation::Step::ChooseType:      			oss << "Choosing Game"; break;
+                case PendingCreation::Step::ChooseMaxPlayers:    	oss << "Choosing Maximum Players"; break;
+                case PendingCreation::Step::Configuring:    		oss << "Choosing Number of Rounds"; break;
+                case PendingCreation::Step::ChooseVisibility:		oss << "Choosing Session Visibility"; break;
             }
         }
         if (joining) {
-            oss << " | Joining=" << joining_.at(userConn);
+            oss << " | Joining = " << joining_.at(userConn);
         }
         oss << "\n";
     }
@@ -1181,19 +1125,48 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
 }
 
 // TODO Remove for final
-void GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
+void
+GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
         addPendingMessage(c, "[DEBUGCREATE] Leave current session first.");
         return;
     }
     TreeInterpreter ti;
-    GameSpecification spec = ti.createSpecification("RockPaperScissors.txt");
-    PendingCreation pc;
-    pc.spec = spec;
-    pc.maxPlayers = 2;
-    pc.rounds = 3;
-    pc.audienceAllowed = true;
-    pc.roomVisibility = true;
-    std::string code = finalizeCreation(c, pc);
-    addPendingMessage(c, "[DEBUGCREATE] Created debug session " + code);
+    GameSpecification spec;
+    try {
+        spec = ti.createSpecification("RockPaperScissors.txt");
+    } catch (...) {
+        addPendingMessage(c, "[ERROR] Failed to load RockPaperScissors.txt");
+        return;
+    }
+    const int maxPlayers = 2;
+    const int rounds     = 3;
+    const bool audienceAllowed = true;
+    const bool roomVisibility = true;
+    std::string code = generateSessionCode();
+    auto specPtr = std::make_shared<const GameSpecification>(spec);
+    GameSession gs{
+        code,
+        c,            // owner
+        specPtr,
+        maxPlayers,   // max players
+        rounds,       // rounds
+        roomVisibility
+    };
+    gs.setAudienceAllowed(audienceAllowed);
+    sessions_.emplace(code, std::move(gs));
+    userCurrentSession_[c] = code;
+    setUserRoom(c, code);
+    lobbyMuted_.insert(c);
+    // ensure g_sessionEngines is populated
+    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    std::string ownerName = getUserNameOrDefault(c);
+    GameOutput out;
+    g_sessionEngines[code]->addPlayer(ownerName, out);
+    for (auto& line : out.publicLines)
+    sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
+    if (broadcastToLobby && roomVisibility) {
+        broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
+    }
+    addPendingMessage(c, "[DEBUGCREATE] RPS session created instantly. Code: " + code);
 }

@@ -1,8 +1,12 @@
 #pragma once
 
+#include "ValueType.h"
 #include "Server.h"
 #include "GameSession.h"
 #include "GameEngine.h"
+#include "User.h"
+#include "GameSpecification.h"
+
 #include <unordered_set>
 #include <unordered_map>
 #include <string>
@@ -11,13 +15,9 @@
 #include <optional>
 #include <functional>
 #include <cstdlib>
-#include "User.h"
-#include "GameSpecification.h"
 
 class GameEngine;
 class CommandRouter;
-
-
 
 namespace networking { struct Message; }
 
@@ -64,7 +64,7 @@ struct JoinResult {                                 // event handling for '/join
     std::string username;                           // userName
 };
 // Returned when calling /start.
-struct StartResult {                                // event handling for '/start'
+struct StartResult {                                // evenxt handling for '/start'
     bool success = false;                           // did start successfully run
     std::string error;                              // error handling
     std::string code;                               // room code
@@ -83,16 +83,16 @@ struct CreateResult {                               // event handling for '/crea
     std::string error;    // if status == Error
     std::string code;     // filled when Complete
 };
-// WISHLIST: Create a GameConfigurations struct to hold details for game
+// TODO Wishlist: Create a GameConfigurations struct to hold details for game
 // Temporary structure holding /create state for a single user.
 struct PendingCreation {                           // event handling for '/create' -> includes creating the actual game engine
     enum class Step {                              // current step of user
-        ChooseGame,
-        ChooseMaxPlayers,
-        ChooseRounds,
-        ChooseAudience,
-        ChooseVisibility
-    } step = Step::ChooseType;                    // default init
+        ChooseType,
+		ChooseMaxPlayers,
+		Configuring,
+		ChooseVisibility
+    } step = Step::ChooseType;
+	// default init
     std::vector<std::string> catalog;             // options
     std::string gameType;                         // chosen game
     GameSpecification spec;                       // specification object for the game chosen
@@ -100,17 +100,18 @@ struct PendingCreation {                           // event handling for '/creat
     int maxPlayers = 0;                           // maximum players for the game
     int rounds = 0;                               // how many rounds to play
     bool audienceAllowed = true;                  // are audience allowed => current default: allowed
-    bool roomVisibility = true;                 // is the room visible to all?
+    bool roomVisibility = true;                   // is the room visible to all?
+	std::vector<std::string> configKeys;
+	size_t configIndex = 0;
+	std::unordered_map<std::string, ValueTypeWrapper> gatheredConfigs;
 };
-
 
 	// Gets all players (name + connection) in a given game session
 	// In: GameSession reference
 	// Return: vector of (player name, connection ID)
     std::vector<std::pair<std::string, networking::Connection>> getPlayers(const GameSession& session) const;
 
-
-    // TODO These will change with IOManager implementation
+	// TODO Wishlist: IOManager will handle (addPendingMessage, broadcastToLobby)
 
 	// Sends a message to an individual user
 	// In: Connection ID, Message Text
@@ -134,7 +135,6 @@ struct PendingCreation {                           // event handling for '/creat
 
 
     // TODO Work in progress - not finalized
-
 
     void parseSocialGamingFile(std::string filename);    //parsing of the SocialGaming files into abstract syntax tree
 
@@ -166,19 +166,17 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: true if public
     bool isSessionPublic(const std::string& code) const;
 
-
 	// -------------------------------------------------------------------------
 	// CREATE COMMAND
 	// -------------------------------------------------------------------------
 
-	// TODO Some GameSpecs will not have option to configure all steps
-		// TODO Plan how to handle this
+	// TODO Implement Ash's change
 
+/*
 	// Step 1: User selects which game to create
 	// In: PendingCreation object, Input text
 	// Return: CreateResult describing next step or errors
     CreateResult handleChooseGame(PendingCreation& pc, const std::string& t);
-
 
 	// Step 2: Choose maximum number of players
 	// In: PendingCreation object, Input text
@@ -204,6 +202,17 @@ struct PendingCreation {                           // event handling for '/creat
 	// In: Connection ID, PendingCreation object
 	// Return: generated session code
 	std::string finalizeCreation(networking::Connection c, PendingCreation& pc);
+*/
+
+	// TODO // relevant?
+	// void handleCommand(networking::Connection c, const std::string& cmdline);
+
+	// In: Connection ID, PendingCreation object
+	// Return: generated session code
+	std::string finalizeCreation(networking::Connection c, PendingCreation& pc);
+
+	// Ash's implementation
+	void handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt);
 
 	// COMMAND: Handles the full /create workflow
 	// In: Connection ID, Input text
