@@ -15,10 +15,6 @@
 #include <unordered_map>
 #include <memory>
 
-namespace {
-    std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
-}
-
 // ===========================================================
 // Helper Functions (refactored repeated code blocks)
 // ===========================================================
