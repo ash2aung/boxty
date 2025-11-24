@@ -107,8 +107,6 @@ bool Lobby::removeRegisteredUser(Connection c) {
 
     // Broadcast that the user left
     broadcastMessage("[INFO] " + name + " left the lobby.");
-    broadcastMessage(getOnlineUsersList());
-
     return true;
 }
 
@@ -165,7 +163,7 @@ void Lobby::addRegisteredUser(networking::Connection c, const std::string& name)
 
 void Lobby::announceUserJoined(const std::string& name) {
     broadcastMessage("[LOBBY] " + name + " joined the lobby.");
-    //broadcastMessage(getOnlineUsersList());
+    broadcastMessage(getOnlineUsersList());
 }
 
 // ============================================================================
@@ -207,7 +205,8 @@ Lobby::onConnect(Connection c) {
     // (also used to display usernames when users enter or leave a room)
     bindGemCallbacks();
     unregisteredConnections_.insert(c);
-    addPendingMessage(c, "[INFO] Welcome!\n[INFO] Please enter your username:");
+    addPendingMessage(c, "[SYSTEM] Welcome! \n[SYSTEM] Use '/help' to see a list of available commands.");
+    addPendingMessage(c, "[NAME] Please enter your username:");
     //addPendingMessage(c, getOnlineUsersList());
 }
 
@@ -221,7 +220,6 @@ Lobby::onDisconnect(Connection c) {
     // The purpose is to ensure, in a simple way, that any session owned by a disconnected user is properly closed and destroyed.
     // Similarly, when a user disconnects, they automatically leave the session.
     gem_->leaveSession(c);
-
     if (unregisteredConnections_.erase(c) > 0) { return; }
     removeRegisteredUser(c);
     gem_->onDisconnect(c);
@@ -306,6 +304,7 @@ void Lobby::executeCmdHelp(networking::Connection c) {
     "  /list            - List all public game session rooms\n"
     "  /help            - Show help message\n"
     " [Game Commands]                            \n"
+    "  /start           - Game creator can start the game when ready\n"
     "  /close           - Game creator can close and end a game session\n"
     "  /leave           - Leave current game session room\n"
     "  /mute            - Turn on/off Lobby chat"
@@ -332,7 +331,7 @@ Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate
         announceUserJoined(nameCandidate);
     if (result == Lobby::NameChangeResult::Renamed) {
         addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
-        //broadcastMessage(getOnlineUsersList());
+        broadcastMessage(getOnlineUsersList());
     }
 }
 

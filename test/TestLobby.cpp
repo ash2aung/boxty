@@ -1,146 +1,175 @@
 #include <gtest/gtest.h>
+
 #include "Lobby.h"
 #include "User.h"
 #include "Server.h"
+#include "GameEngineManager.h"
+#include <deque>
 
 // ------------------------------------------------------------
-// Command capitalization and name uniqueness tests
+// Set up for Lobby Testing
 // ------------------------------------------------------------
-/*
-TEST(LobbyCommandTest, AcceptsMixedCaseCommands) {
-    Lobby lobby;
-    networking::Connection c{1};
-
-    lobby.onConnect(c);
-    lobby.onMessage(c, "Alice");
-
-    // All variants of /create should be normalized to lowercase internally
-    EXPECT_TRUE(lobby.onMessage(c, "/Create"));
-    EXPECT_TRUE(lobby.onMessage(c, "/CrEaTe"));
-    EXPECT_TRUE(lobby.onMessage(c, "/CREATE"));
-    EXPECT_TRUE(lobby.onMessage(c, "/create"));
+static networking::Connection makeConn(int id) {
+    networking::Connection c;
+    c.id = id;
+    return c;
 }
 
-TEST(LobbyNameTest, RejectsNamesThatDifferOnlyByCase) {
-    Lobby lobby;
-    networking::Connection c1{1};
-    networking::Connection c2{2};
-
-    lobby.onConnect(c1);
-    EXPECT_TRUE(lobby.onMessage(c1, "TJ"));
-
-    lobby.onConnect(c2);
-    EXPECT_TRUE(lobby.test_isNameTaken("Tj"));
-    EXPECT_TRUE(lobby.test_isNameTaken("tj"));
-    EXPECT_TRUE(lobby.test_isNameTaken("TJ"));
-}
-
-TEST(LobbyNameTest, PreservesCapitalizationWhenAccepted) {
-    Lobby lobby;
-    networking::Connection c1{1};
-
-    lobby.onConnect(c1);
-    lobby.onMessage(c1, "TJ");
-
-    auto name = lobby.getName(c1);
-    ASSERT_TRUE(name.has_value());
-    EXPECT_EQ(name.value(), "TJ"); // preserves capitalization
-}
-
-// ------------------------------------------------------------
-// Edge case and behavior tests
-// ------------------------------------------------------------
-
-class LobbyEdgeCaseTest : public ::testing::Test {
+class LobbyTest : public ::testing::Test {
 protected:
-    Lobby lobby;
-    networking::Connection conn1{1};
-    networking::Connection conn2{2};
+    std::unique_ptr<GameEngineManager> gem;
+    std::unique_ptr<Lobby> lobby;
 
     void SetUp() override {
-        lobby.onConnect(conn1);
-        lobby.onConnect(conn2);
+        gem = std::make_unique<GameEngineManager>();
+        lobby = std::make_unique<Lobby>();
+        lobby->setGameEngineManager(gem.get());
+    }
+
+    void flushMessages(std::deque<networking::Message>& out) {
+        lobby->exportPendingMessages(out);
     }
 };
 
-// Username starting with '/' is rejected (non-alphanumeric)
-TEST_F(LobbyEdgeCaseTest, RejectsCommandLikeUsernames) {
-    std::string invalidName = "/hi";
-    EXPECT_FALSE(lobby.test_isNameValid(invalidName));
 
-    bool handled = lobby.onMessage(conn1, invalidName);
-    EXPECT_TRUE(handled); // processed as invalid
-}
+// ------------------------------------------------------------
+// TEST 1 — OnConnect sends welcome + username prompt
+    // This just checks that when a user connects, they get the welcome message and username prompt
+// ------------------------------------------------------------
 
-// Sending "/name" with no argument returns a usage hint
-TEST_F(LobbyEdgeCaseTest, NameCommandWithoutArgumentShowsUsage) {
-    lobby.onMessage(conn1, "Alice");
-    bool handled = lobby.onMessage(conn1, "/name");
-    EXPECT_TRUE(handled);
-}
-
-// "/name <newname>" changes the username properly
-TEST_F(LobbyEdgeCaseTest, NameCommandChangesUserName) {
-    lobby.onMessage(conn1, "Bob");
-    bool handled = lobby.onMessage(conn1, "/name Charlie");
-    EXPECT_TRUE(handled);
-
-    auto name = lobby.getName(conn1);
-    ASSERT_TRUE(name.has_value());
-    EXPECT_EQ(name.value(), "Charlie");
-}
-
-// Name uniqueness check prevents duplicates (case-insensitive)
-TEST_F(LobbyEdgeCaseTest, PreventsDuplicateNamesCaseInsensitive) {
-    lobby.onMessage(conn1, "Diana");
-
-    // Second user tries to take same name (different case)
-    bool handled = lobby.onMessage(conn2, "diana");
-    EXPECT_TRUE(handled); // handled as invalid input
-
-    // Second connection should remain unnamed
-    auto name2 = lobby.getName(conn2);
-    EXPECT_FALSE(name2.has_value());
-}
-
-// Sending blank usernames is rejected
-TEST_F(LobbyEdgeCaseTest, RejectsEmptyUsername) {
-    bool handled = lobby.onMessage(conn1, "   ");
-    EXPECT_TRUE(handled);
-}
-
-// "/help" works regardless of capitalization
-TEST_F(LobbyEdgeCaseTest, HelpCommandAlwaysWorks) {
-    lobby.onMessage(conn1, "Ella");
-    bool handled = lobby.onMessage(conn1, "/HELP");
-    EXPECT_TRUE(handled);
+TEST_F(LobbyTest, ConnectSendsWelcomeAndNamePrompt) {
+    networking::Connection c = makeConn(1);
+    lobby->onConnect(c);
+    std::deque<networking::Message> out;
+    flushMessages(out);
+    ASSERT_EQ(out.size(), 2);
+    EXPECT_EQ(out[0].connection, c);
+    EXPECT_NE(out[0].text.find("Welcome"), std::string::npos);
+    EXPECT_EQ(out[1].connection, c);
+    EXPECT_NE(out[1].text.find("Please enter your username"), std::string::npos);
 }
 
 // ------------------------------------------------------------
-// Additional targeted validation tests
+// TEST 2 — Invalid username produces an error message
+    // Ensures users can't use invalid usernames and are informed when they try / it fails
+// ------------------------------------------------------------
+TEST_F(LobbyTest, InvalidNameRejected) {
+    networking::Connection c = makeConn(2);
+    // Connect user
+    lobby->onConnect(c);
+    // Now send invalid name
+    lobby->onMessage(c, "/name !!bad user name is bad!!");
+    std::deque<networking::Message> out;
+    flushMessages(out);
+    EXPECT_EQ(out.size(), 3);
+    EXPECT_NE(out[2].text.find("Please enter your username first"), std::string::npos)
+        << "Message received: " << out[2].text;
+}
+// ------------------------------------------------------------
+// TEST 3 — Valid username registers and broadcasts join
+    // Ensures users can register and see the online list
+// ------------------------------------------------------------
+TEST_F(LobbyTest, ValidNameRegistersAndBroadcastsJoin) {
+    networking::Connection c = makeConn(3);
+    // Step 1: user connects
+    lobby->onConnect(c);
+    // Step 2: user sends valid username ***WITHOUT leading slash***
+    lobby->onMessage(c, "Alice");
+    // Step 3: collect ALL output
+    std::deque<networking::Message> out;
+    flushMessages(out);
+    ASSERT_GE(out.size(), 4);
+    bool foundJoin = false;
+    bool foundOnline = false;
+    for (auto& m : out) {
+        if (m.text.find("joined the lobby") != std::string::npos && m.text.find("Alice") != std::string::npos)
+            foundJoin = true;
+        if (m.text.find("Online:") != std::string::npos && m.text.find("Alice") != std::string::npos)
+           foundOnline = true;
+    }
+    EXPECT_TRUE(foundJoin) << "Did not see join broadcast message.";
+    EXPECT_TRUE(foundOnline) << "Did not see online user list.";
+}
+
+// ------------------------------------------------------------
+// TEST 4 — After registration, text is treated as lobby chat
+    // Ensures users can send chat messages after registration
+// ------------------------------------------------------------
+TEST_F(LobbyTest, UserChatAfterRegistration) {
+    networking::Connection c = makeConn(4);
+    // Step 1: user connects
+    lobby->onConnect(c);
+    // Step 2: user registers "Alice"
+    lobby->onMessage(c, "Alice");
+    // Step 3: user sends message "Bob"
+    lobby->onMessage(c, "Bob");
+    // Step 4: collect ALL messages
+    std::deque<networking::Message> out;
+    flushMessages(out);
+    ASSERT_EQ(out.size(), 5);
+    bool foundChat = false;
+    for (auto& m : out) {
+        if (m.text.find("[LOBBY] Alice: Bob") != std::string::npos) {
+            foundChat = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(foundChat)
+        << "Expected lobby chat message '[LOBBY] Alice: Bob' not found.";
+}
+
+
+// TODO Wishlist of Tests to write for Lobby if time
+
+
+// ------------------------------------------------------------
+// TEST 5 — Bare text while unregistered triggers naming flow
 // ------------------------------------------------------------
 
-// Rejects names with invalid characters
-TEST_F(LobbyEdgeCaseTest, RejectsInvalidCharactersInName) {
-    lobby.onMessage(conn1, "Alex");
+// ------------------------------------------------------------
+// TEST 6 — /name with no args enters renaming mode
+// ------------------------------------------------------------
 
-    bool handled = lobby.onMessage(conn1, "/name Al!ce");
-    EXPECT_TRUE(handled);
+// ------------------------------------------------------------
+// TEST 7 — Renaming flow (/name then new name) updates username
+// ------------------------------------------------------------
 
-    auto name = lobby.getName(conn1);
-    ASSERT_TRUE(name.has_value());
-    EXPECT_EQ(name.value(), "Alex"); // unchanged
-}
+// ------------------------------------------------------------
+// TEST 8 — Duplicate username is rejected
+// ------------------------------------------------------------
 
-// Rejects blank /name argument
-TEST_F(LobbyEdgeCaseTest, RejectsBlankNameArgument) {
-    lobby.onMessage(conn1, "Bob");
+// ------------------------------------------------------------
+// TEST 9 — /who lists all current registered users
+// ------------------------------------------------------------
 
-    bool handled = lobby.onMessage(conn1, "/name    ");
-    EXPECT_TRUE(handled);
+// ------------------------------------------------------------
+// TEST 10 — Lobby chat formats and broadcasts messages correctly
+// ------------------------------------------------------------
 
-    auto name = lobby.getName(conn1);
-    ASSERT_TRUE(name.has_value());
-    EXPECT_EQ(name.value(), "Bob"); // unchanged
-}
-*/
+// ------------------------------------------------------------
+// TEST 11 — Unregistered users cannot send lobby chat
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// TEST 12 — Renaming user causes broadcast of updated /who list
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// TEST 13 — Disconnect removes user and broadcasts leave message
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// TEST 14 — Disconnect of unregistered user does NOT broadcast
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// TEST 15 — onMessage routes to CommandRouter when named & command present
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// TEST 16 — getUser() returns nullptr for unregistered user
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// TEST 17 — getUser() returns User* after name registration
+// ------------------------------------------------------------
