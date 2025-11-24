@@ -96,15 +96,14 @@
       align-items:center;
     }
 
-    .system {
-      color: var(--accent-yellow);
-      font-style: italic;
-      font-weight: 600;
-      text-shadow: 0 0 8px rgba(241,250,140,0.4);
-    }
-    .lobby  { color: var(--accent-cyan); font-weight: 500; }
-    .room   { color: var(--accent-green); font-weight: 500; }
-
+    .system   { color: var(--accent-yellow); font-style: italic; font-weight: 500; }
+    .lobby    { color: var(--accent-cyan); font-weight: 500; }    /*chat*/
+    .room     { color: var(--accent-green); font-weight: 500; }   /*chat*/
+    .game     { color: var(--accent-orange); font-weight: 500; }  /*game play*/
+    .debug    { color: var(--accent-pink); font-weight: 500; }
+    .error    { color: var(--accent-pink); font-weight: 500; }
+    .info     { color: var(--fg); font-weight: 500;}
+    .command  { color: var(--accent-purple); font-weight: 500; }
 
   @media (max-width:600px){
       .connect-row{
@@ -121,11 +120,7 @@
   <script>
     $(function() {
       const $messages = $('#messages');
-
-      // auto-connect when page loads
-      // tga
       $('#connect').click();
-
       function atBottom() {
         return $messages[0].scrollHeight - $messages.scrollTop() - $messages.outerHeight() < 40;
       }
@@ -139,29 +134,15 @@
         if (text.startsWith("[SYSTEM]")) $line.addClass('system');
         else if (text.startsWith("[LOBBY]")) $line.addClass('lobby');
         else if (text.startsWith("[ROOM ")) $line.addClass('room');
+        else if (text.startsWith("[GAME]")) $line.addClass('game');
+        else if (text.startsWith("[ERROR")) $line.addClass('error');
+        else if (text.startsWith("[DEBUG]")) $line.addClass('debug');
+        else $line.addClass('command');
 
         $messages.append($line);
         if (stick) scrollToBottom();
 
-        // update user list
-        if (text.startsWith("[LOBBY] Online:")) {
-          const list = text.replace("[LOBBY] Online:", "").trim();
-          const $users = $('#onlineUsers');
-          $users.empty();
-          if (list !== "(none)") {
-            list.split(',').forEach(name => {
-              const clean = name.trim();
-              $('<li>').text(clean).appendTo($users);
-            });
-          }
-        }
       }
-      // Edited above to allow for Online Users popup(tga)
-      // function appendText(text) {
-      //  const stick = atBottom();
-      //  $messages.append(text);
-      //  if (stick) scrollToBottom();
-      //}
       const uriPieces = window.location.href.split('/');
       const wsLocation = (location.protocol === 'https:' ? 'wss://' : 'ws://') + uriPieces[2];
       $('#uri').val(wsLocation);
@@ -186,7 +167,7 @@
           $('#connect').show();
         };
         ws.onmessage = (ev) => appendText(ev.data + "\n");
-        ws.onerror = (ev) => { appendText("[error]\n"); console.log(ev); };
+        ws.onerror = (ev) => { appendText("[ERROR]\n"); console.log(ev); };
       });
       $('#disconnect').on('click', function () {if (ws) ws.close();});
 
@@ -206,6 +187,11 @@
 
       $('#toggleUsers').on('click', function() {
         $('#userPopup').toggle();
+
+        if ($('#userPopup').is(':visible')) {
+          if (ws && ws.readyState === 1)
+            ws.send("/internal_get_users"); // hidden, silent command
+        }
       });
 
       $(document).on('click', function(e) {

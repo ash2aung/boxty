@@ -1,18 +1,4 @@
 CPMAddPackage(
-  NAME boost_variant
-  GITHUB_REPOSITORY boostorg/variant
-  GIT_TAG boost-1.85.0
-  DOWNLOAD_ONLY YES
-)
-
-CPMAddPackage(
-  NAME boost_variant2
-  GITHUB_REPOSITORY boostorg/variant2
-  GIT_TAG boost-1.85.0
-  DOWNLOAD_ONLY YES
-)
-
-CPMAddPackage(
   NAME cpp-tree-sitter
   GIT_REPOSITORY https://github.com/nsumner/cpp-tree-sitter.git
   GIT_TAG v0.0.1
@@ -30,7 +16,6 @@ add_library(adapters
   src/Server.cpp
   src/Client.cpp
   src/GameSpecification.cpp
-  src/Rule.cpp
 )
 
 

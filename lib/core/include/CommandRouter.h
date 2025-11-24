@@ -1,20 +1,21 @@
 #pragma once
 
-#include "Commands.h"
-#include "Server.h"
-#include <unordered_map>
-#include <memory>
 #include <string>
-#include <sstream>
+#include "Server.h"
+#include "TimeStamp.h"
 
-class IOManager;
-namespace networking { struct Connection; }
+class Lobby;
+class GameEngineManager;
 
 class CommandRouter {
 public:
-    void registerCommand(std::unique_ptr<ICommand> cmd);
-    bool dispatch(IOManager& io, networking::Connection c, const std::string& text);
+	CommandRouter(Lobby& lobby, GameEngineManager& gem);
+
+	bool route(networking::Connection c,
+			   const std::string& cmd, // first input if starts with '/' by user
+			   const std::string& args); // room code in '/join 123456' or name requested in '/name Alice'
 
 private:
-    std::unordered_map<std::string, std::unique_ptr<ICommand>> commands_;
+	Lobby& lobby_;	// Dependency injection
+	GameEngineManager& gem_; // Dependency injection
 };

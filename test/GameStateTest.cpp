@@ -63,26 +63,6 @@ TEST_F(GameStateTests, VerifyVariablesInitialization)
     >(varsMap["winners"].get().value));
 }
 
-TEST_F(GameStateTests, DeepCopyOfVariables)
-{
-    auto& varsMap = GameState::getOrCreateMap(gameState->getVariables());
-    varsMap["winners"] = ValueTypeWrapper(
-        std::vector<boost::recursive_wrapper<ValueTypeWrapper>>{
-            ValueTypeWrapper(std::string("Drish"))
-        }
-    );
-
-    const auto& specVars = boost::variant2::get<
-        std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(spec->variables.value);
-    auto& gsList = boost::variant2::get<
-        std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(varsMap["winners"].get().value);
-    auto& specList = boost::variant2::get<
-        std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(specVars.at("winners").get().value);
-
-    EXPECT_EQ(gsList.size(), 1);
-    EXPECT_TRUE(specList.empty());
-}
-
 TEST_F(GameStateTests, AddAndRemovePlayer)
 {
     User player("Drish");

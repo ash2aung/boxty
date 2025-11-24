@@ -102,7 +102,7 @@ void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
 
 void GameEngine::start(GameOutput& out) {
     currentRound_ = 0;
-    out.lines.push_back("Game started. Use /<option> to make chose");
+    out.publicLines.push_back("Game started. Use /<option> to make a choice.");
     emitRoundPrompt(out);
 }
 
@@ -123,69 +123,91 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
     if (it == players_.end()) {
         return;
     }
-
-    if (!options_.empty()) {
-        auto ok = std::find(options_.begin(), options_.end(), move) != options_.end();
-        if (!ok) {
-            std::ostringstream oss;
-            oss << "[MOVE] Invalid option. Use one of: ";
-            for (size_t i=0;i<options_.size();++i) { if (i) oss<<", "; oss<<options_[i]; }
-            out.lines.push_back(oss.str());
-            return;
+    std::string mv = move;
+    std::transform(mv.begin(), mv.end(), mv.begin(), ::tolower);
+    std::vector<std::string> optionsLower;
+    optionsLower.reserve(options_.size());
+    for (const auto& opt : options_) {
+        std::string low = opt;
+        std::transform(low.begin(), low.end(), low.begin(), ::tolower);
+        optionsLower.push_back(low);
+    }
+    auto itOpt = std::find(optionsLower.begin(), optionsLower.end(), mv);
+    if (itOpt == optionsLower.end()) {
+        std::ostringstream oss;
+        oss << "Invalid option. Use one of: ";
+        for (size_t i = 0; i < options_.size(); ++i) {
+            if (i) oss << ", ";
+            oss << "/" << options_[i];   // prefix '/' and use lowercase
+        }
+        out.privateLines[name].push_back(oss.str());
+        return;
+    }
+    std::string canonicalMove = options_[std::distance(optionsLower.begin(), itOpt)];
+    it->second.choice = canonicalMove;
+    std::string confirmLine = "You selected " + canonicalMove;
+    bool allChosen = true;
+    for (const auto& kv : players_) {
+        const auto& player = kv.second;
+        if (!player.choice.has_value()) {
+            allChosen = false;
+            break;
         }
     }
-
-    it->second.choice = move;
-    out.lines.push_back("[MOVE] " + name + " = " + move);
-
-    bool allChosen = !players_.empty();
-    for (auto& kv : players_) {
-        if (!kv.second.choice.has_value()) { allChosen = false; break; }
+    if (!allChosen) {
+        out.privateLines[name].push_back(confirmLine);
+        return;
     }
-    if (allChosen) {
-        tallyRound(out);
-        clearChoices();
-        ++currentRound_;
-        if (isGameOver()) {
-            out.lines.push_back("--- GAME OVER ---");
-            out.lines.push_back(toString());
-        } else {
-            emitRoundPrompt(out);
-        }
+    // All players have chosen
+    out.privateLines[name].push_back(confirmLine);
+    // Finish round and emit outcome
+    tallyRound(out);
+    // Next round (or game over)
+    clearChoices();
+    ++currentRound_;
+    if (isGameOver()) {
+        out.publicLines.push_back("--- GAME OVER ---");
+        out.publicLines.push_back(toString());
+    } else {
+        emitRoundPrompt(out);
     }
 }
 
 void GameEngine::timer(GameOutput&) {
 }
 
+// TODO Hardcoded logic at the moment
+// TODO Public Lines should be only players
 void GameEngine::emitRoundPrompt(GameOutput& out) {
     winners_.clear();
-    {
+    {   // ---- PUBLIC ROUND PROMPT ----
         std::ostringstream oss;
-        oss << "Round " << (currentRound_ + 1) << ". Choose your weapon!";
-        out.lines.push_back(oss.str());
+        oss <<  "--- ROUND " << (currentRound_ + 1) << " START ---";
+        out.publicLines.push_back(oss.str());
     }
-
+        // ---- PRIVATE PLAYER PROMPTS ----
     for (auto& [name, p] : players_) {
         std::ostringstream oss;
-        oss << name << ", choose your weapon! [choices: ";
-        for (size_t i = 0; i < options_.size(); ++i) { if (i) oss << ", "; oss << options_[i]; }
+        oss << name << ", Choose your weapon! [choices: ";
+        for (size_t i = 0; i < options_.size(); ++i) {
+            if (i) oss << ", ";
+            oss << options_[i];
+        }
         oss << "]";
-        out.lines.push_back(oss.str());
+        // send only to that player
+        out.privateLines[name].push_back(oss.str());
     }
 }
 
 
 void GameEngine::tallyRound(GameOutput& out) {
-    out.lines.push_back("--- Round " + std::to_string(currentRound_ + 1) + " ---");
-
+    out.publicLines.push_back("--- ROUND " + std::to_string(currentRound_ + 1) + " END ---");
     std::unordered_map<std::string, std::vector<std::string>> whoChose;
     for (auto& [name, p] : players_) {
         if (p.choice) whoChose[*p.choice].push_back(name);
     }
-
     if (whoChose.size() != 2 || beats_.empty()) {
-        out.lines.push_back("Tie game!");
+        out.publicLines.push_back("Tie game!");
         return;
     }
 
@@ -203,7 +225,7 @@ void GameEngine::tallyRound(GameOutput& out) {
     else if (beat(b, a)) winners = playersB;
 
     if (winners.empty()) {
-        out.lines.push_back("Tie game!");
+        out.publicLines.push_back("Tie game!");
         return;
     }
 
@@ -214,7 +236,7 @@ void GameEngine::tallyRound(GameOutput& out) {
         oss << winners[i];
         players_[winners[i]].wins += 1;
     }
-    out.lines.push_back(oss.str());
+    out.publicLines.push_back(oss.str());
 }
 
 
@@ -231,7 +253,7 @@ std::string GameEngine::toString() const {
               [](auto& a, auto& b){ return a.second > b.second || (a.second==b.second && a.first<b.first); });
 
     std::ostringstream oss;
-    oss << "Scores [wins]: ";
+    oss << "Scores (wins): ";
     for (size_t i = 0; i < table.size(); ++i) {
         if (i) oss << " | ";
         oss << table[i].first << "=" << table[i].second;

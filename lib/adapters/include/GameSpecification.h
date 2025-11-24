@@ -7,35 +7,8 @@
 #include <vector>
 #include <optional>
 #include <memory>
-#include <boost/variant2/variant.hpp>
-#include <boost/variant/recursive_wrapper.hpp>
+#include "ValueType.h"
 
-
-
-
-struct Value;
-struct ValueTypeWrapper;
-
-using ValueType = boost::variant2::variant<
-    int,
-    double,
-    bool,
-    std::string,
-    std::vector<boost::recursive_wrapper<ValueTypeWrapper>>,
-    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>
->;
-
-struct ValueTypeWrapper{
-
-    ValueType value;
-    ValueTypeWrapper& operator[](int index);
-    ValueTypeWrapper& operator[](std::string key);
-    ValueTypeWrapper& operator=(ValueType other_value);
-    operator std::string();
-    operator std::vector<boost::recursive_wrapper<ValueTypeWrapper>>();
-    ValueTypeWrapper() : value(std::string{}) {}
-    ValueTypeWrapper(ValueType value);
-};
 
 // Base configuration item
 struct ConfigItem {

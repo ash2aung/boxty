@@ -9,7 +9,9 @@
 #include "TreeInterpreter.h"
 
 struct GameOutput {
-    std::vector<std::string> lines; // Send to session
+    std::vector<std::string> publicLines; // Send to session
+    std::unordered_map<std::string, std::vector<std::string>> privateLines;
+    //TODO lines for only players -> no spectators
 };
 
 class GameEngine {
@@ -23,6 +25,9 @@ public:
     void removePlayer(const std::string& name, GameOutput& out);
     void applyMove(const std::string& name, const std::string& move, GameOutput& out);
     void timer(GameOutput& out);
+
+    int getCurrentRound() const {    return currentRound_;    }
+    std::vector<std::string> getAvailableMoves() const {    return options_;    }
 
     std::string toString() const;
 

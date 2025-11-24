@@ -47,7 +47,6 @@ private:
     ValueTypeWrapper perPlayerDefaults_;
     ValueTypeWrapper perAudienceDefaults_;
     // helper func for deep copy of mutable parts
-    static ValueTypeWrapper copyMutables(const ValueTypeWrapper& src);
     // static std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>&
     //     getOrCreateMap(ValueTypeWrapper& wrapper);
 };

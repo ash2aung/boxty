@@ -1,34 +1,88 @@
 #include "CommandRouter.h"
-#include "IOManager.h"
-#include <iostream>
+#include "Lobby.h"
+#include "GameEngineManager.h"
 #include <algorithm>
+#include <sstream>
 
-void CommandRouter::registerCommand(std::unique_ptr<ICommand> cmd) {
-    commands_[cmd->name()] = std::move(cmd);
-}
 
-// parses the first command and naturalizes it to avoid capitilation conflicts
-bool CommandRouter::dispatch(IOManager& io, networking::Connection c, const std::string& text) {
-    if (text.empty() || text[0] != '/')
-        return false;
 
-    std::istringstream iss(text);
-    std::string cmd;
-    iss >> cmd; // e.g. "/help"
+CommandRouter::CommandRouter(Lobby& lobby, GameEngineManager& gem)
+    : lobby_(lobby), gem_(gem) {}
 
-    std::transform(cmd.begin(), cmd.end(), cmd.begin(),
-       [](unsigned char c) {return std::tolower(c); });
-
-    std::string args;
-    std::getline(iss, args);
-    args.erase(0, args.find_first_not_of(" \t"));
-
-    auto it = commands_.find(cmd);
-    if (it != commands_.end()) {
-        it->second->execute(io, c, args);
+bool CommandRouter::route(
+    networking::Connection c,
+    const std::string& cmd,
+    const std::string& args) {
+    if (lobby_.isRenaming(c)) { // user is in the process of renaming
+        lobby_.executeCmdName(c, args);
         return true;
     }
-
-    io.queueMessage(c, IOManager::Channel::Server, "Unknown command: " + cmd);
-    return true;
+    if (gem_.isCreating(c)) { // user is in the process of creating
+        gem_.executeCmdCreate(c, args);
+        return true;
+    }
+    if (gem_.isJoining(c)) { // user is in the process of joining
+        gem_.executeCmdJoin(c, args);
+        return true;
+    }
+    // ----- LOBBY Commands -----
+    if (cmd == "/help") {
+        lobby_.executeCmdHelp(c);
+        return true;
+    }
+    if (cmd == "/name") {
+        lobby_.executeCmdName(c, args);
+        return true;
+    }
+    if (cmd == "/who") {
+        lobby_.executeCmdWho(c);
+        return true;
+    }
+    // ----- GEM Commands -----
+    if (cmd == "/create") {
+        gem_.executeCmdCreate(c, args);
+        return true;
+    }
+    if (cmd == "/join") {
+        gem_.executeCmdJoin(c, args);
+        return true;
+    }
+    if (cmd == "/leave" || cmd == "/close") {
+        gem_.executeCmdLeave(c);
+        return true;
+    }
+    if (cmd == "/list") {
+        gem_.executeCmdList(c);
+        return true;
+    }
+    if (cmd == "/start") {
+        gem_.executeCmdStart(c);
+        return true;
+    }
+    if (cmd == "/mute") {
+        gem_.executeCmdMute(c, args);
+        return true;
+    }
+    if (cmd == "/debuglist") {
+        gem_.executeCmdDebugList(c);
+        return true;
+    }
+    if (cmd == "/debug") {
+        gem_.executeCmdDebug(c);
+        return true;
+    }
+    if (cmd == "/game") {
+        gem_.executeCmdGame(c);
+        return true;
+    }
+    if (cmd == "/debugcreate") {
+        gem_.executeCmdDebugCreate(c);
+        return true;
+    }
+    if (!cmd.empty() && cmd[0] == '/') {
+        	std::string move = cmd.substr(1);
+	        gem_.executeCmdGameAction(c, move);
+    	    return true;
+    }
+    return false;
 }

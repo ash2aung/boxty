@@ -1,7 +1,7 @@
 #include "Broadcaster.h"
 
 namespace networking {
-    Broadcaster::Broadcaster(const std::unordered_map<Connection, std::string, ConnectionHash>& namedUsers) : namedUsers_(namedUsers) {}
+    Broadcaster::Broadcaster(const std::unordered_map<Connection, std::string, ConnectionHash>& namedUsers) : registeredUsers_(namedUsers) {}
     
     void Broadcaster::addPendingMessage(Connection c, const std::string& text) {
     Message m;

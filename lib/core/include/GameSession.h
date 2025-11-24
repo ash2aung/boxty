@@ -1,8 +1,7 @@
 #pragma once
 
 #include "Server.h"
-#include "hardcodedRSP_GameState.h"
-#include "RoomVisibility.h"
+#include "GameState.h"
 
 #include <unordered_set>
 #include <unordered_map>
@@ -36,11 +35,20 @@ class GameSession {
 public:
     using Connection = networking::Connection;
 
+    void setAudienceAllowed(bool allowed) { audienceAllowed_ = allowed; }
+    bool audienceAllowed() const { return audienceAllowed_; }
+
     GameSession() = default;
 
     // Creates a session with the specified `code` and `owner`;
     // at the same time, automatically adds the `owner` to the player set (players_) to ensure the owner is inside the room (Owner are also player).
-    GameSession(std::string code, Connection owner, int maxPlayers, int maxRounds, RoomVisibility visibility = RoomVisibility::PUBLIC);
+    GameSession(std::string code,
+        Connection owner, 
+        std::shared_ptr<const GameSpecification> spec,
+        //int minPlayers,
+        int maxPlayers, 
+        int maxRounds, 
+        bool roomVisibility);
 
     const std::string& code() const { return code_; } // Retrieves the session's invite code / ID (Currently are same).
     Connection owner() const { return owner_; } // Retrieves the session owner's connection.
@@ -61,25 +69,39 @@ public:
         return players_.empty() && audiences_.empty();
     }
 
+	bool isPlayer(Connection c) const {
+    	return players_.count(c) > 0;
+	}
+
     std::size_t playersCount()   const { return players_.size(); } // Gets the number of players.
     std::size_t audiencesCount() const { return audiences_.size(); } // Gets the number of audiences.
 
-    game::GameState& gameState() { return gameState_; }
-    const game::GameState& gameState() const { return gameState_; }
+    GameState& gameState() { return gameState_; }
+    const GameState& gameState() const { return gameState_; }
 
-    void setVisibility(RoomVisibility v);
-    RoomVisibility visibility() const;
+    void setRoomVisibility(bool v);
+    bool getRoomVisibility() const;
 
+    //int minPlayers() const { return minPlayers_; }
     int maxPlayers() const { return maxPlayers_; }
     int maxRounds() const { return maxRounds_; }
+
+    std::vector<Connection> getPlayerConnections() const {
+        return std::vector<Connection>(players_.begin(), players_.end());
+    }
+
+    const GameSpecification& spec() const {    return *spec_;    }
 
 private:
     std::string code_; // The session's invite code / ID (Currently are same)
     Connection owner_{}; // The connection of the session owner.
     std::unordered_set<Connection, networking::ConnectionHash> players_; // set of players
     std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
-    game::GameState gameState_;
-    RoomVisibility visibility_ = RoomVisibility::PUBLIC;
+    std::shared_ptr<const GameSpecification> spec_; // immutable 
+    GameState gameState_;
+    //int minPlayers_ = 0;
     int maxPlayers_ = 0;
     int maxRounds_ = 0;
+    bool audienceAllowed_ = true;
+    bool roomVisibility_ = true;
 };

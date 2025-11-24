@@ -3,16 +3,26 @@
 #include <sstream>
 #include <algorithm>
 #include <cctype>
+#include <iostream>
 
-GameSession::GameSession(std::string code, Connection owner, int maxPlayers, int maxRounds, RoomVisibility visibility)
-  : code_(std::move(code)), owner_(owner), maxPlayers_(maxPlayers), maxRounds_(maxRounds), gameState_(code), visibility_(visibility) {
-    players_.insert(owner_);
+GameSession::GameSession(std::string code, 
+    Connection owner,
+    std::shared_ptr<const GameSpecification> spec,
+    //int minPlayers,
+    int maxPlayers,
+    int maxRounds,
+    bool roomVisibility)
+  : code_(std::move(code)), owner_(owner), spec_(std::move(spec)), 
+    gameState_(spec_), /*minPlayers_(minPlayers),*/ maxPlayers_(maxPlayers),
+    maxRounds_(maxRounds),
+    roomVisibility_(roomVisibility){
+        players_.insert(owner_);
 }
 
-void GameSession::setVisibility(RoomVisibility v) {
-    visibility_ = v;
+void GameSession::setRoomVisibility(bool v) {
+    roomVisibility_ = v;
 }
 
-RoomVisibility GameSession::visibility() const {
-    return visibility_;
+bool GameSession::getRoomVisibility() const {
+    return roomVisibility_;
 }
