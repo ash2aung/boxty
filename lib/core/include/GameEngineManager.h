@@ -474,4 +474,6 @@ private:
 	// Value: Target session code they want to join
 	// Reason: Supports “Leave this session and join X? (yes/no)” confirmation flow.
 	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_;
+	
+	std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
 };
