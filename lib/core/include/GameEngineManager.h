@@ -69,7 +69,7 @@ struct StartResult {                                // event handling for '/star
     std::string error;                              // error handling
     std::string code;                               // room code
     GameOutput engineLines;                         // output from GameEngine
-
+	bool isActive = false;							// has the game started already
 };
 // Returned during game creation sequence.
 struct CreateResult {                               // event handling for '/create'
@@ -365,6 +365,11 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: true if joining
 	bool isJoining(networking::Connection c) const;
 
+	// Checks if user is in the restart flow
+	// In: Connection ID
+	// Return: true if joining
+	bool isRestarting(networking::Connection c) const;
+
 	// Finds a connection ID by username
 	// In: Username
 	// Return: optional Connection ID; testing purposes
@@ -465,6 +470,9 @@ private:
 	// Value: Target session code they want to join
 	// Reason: Supports “Leave this session and join X? (yes/no)” confirmation flow.
 	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_;
+
+	// Restarting session
+	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> restarting_;
 	
 	std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
 };

@@ -18,6 +18,7 @@ class GameEngine {
 public:
     explicit GameEngine(const GameSpecification& spec, int maxRounds);
 
+    bool hasStarted() const { return gameStarted_; }
     void start(GameOutput& out);
     bool isGameOver() const;
 
@@ -51,6 +52,7 @@ private:
     void clearChoices();
     void loadOptionsFromConstants(const ValueTypeWrapper& constants);
 
+    bool gameStarted_ = false;
     static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
     static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
     static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);

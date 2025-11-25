@@ -561,6 +561,15 @@ GameEngineManager::leaveSession(networking::Connection c) {
     return r;
 }
 
+void
+GameEngineManager::restartSession(networking::Connection c, std::string& code) {
+	// TODO Create restart command
+
+	// Confirm restart
+	// Refreshes game
+	// Keeps existing players, audience, settings
+}
+
 // If the user is the owner, close the session and return all members to the lobby.
 void
 GameEngineManager::closeSession(ExitResult& r) {
@@ -646,6 +655,12 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
+        // Check if started
+        if (itE->second->hasStarted()) {
+			r. isActive = true;
+            r.error = "[ERROR] Session already started. \n[ERROR] Would you like to restart the game? Please enter 'yes' or 'no'.");
+            return r;
+        }
         GameOutput out;
         itE->second->start(out);
         r.engineLines = std::move(out);

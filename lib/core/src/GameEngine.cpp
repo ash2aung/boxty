@@ -101,6 +101,7 @@ void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
 }
 
 void GameEngine::start(GameOutput& out) {
+    gameStarted_ = true;
     currentRound_ = 0;
     out.publicLines.push_back("Game started. Use /<option> to make a choice.");
     emitRoundPrompt(out);
