@@ -302,7 +302,9 @@ struct PendingCreation {                           // event handling for '/creat
 	// RESTART SESSION
 	// -------------------------------------------------------------------------
 
-	//
+	// Handles restart confirmation from user to avoid accidental restarts
+	// In: Connection ID, input from user for answer
+	// Return: None
 	void handleRestartConfirmation(networking::Connection c, const std::string& args);
 
 	// COMMAND: /restart
@@ -334,29 +336,6 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: None
 	void executeCmdGame(networking::Connection c);
 
-
-	// -------------------------------------------------------------------------
-	// DEBUG COMMANDS
-	// -------------------------------------------------------------------------
-
-	// COMMAND: Shows detailed debug info about the current user,
-		// including room, mute state, creation/join flow, etc.
-	// Reason: Dev tool used to inspect internal state of a single user.
-	void executeCmdDebugLobby(networking::Connection c);
-
-	// COMMAND: Lists all active sessions, public and private, with full details.
-	// Reason: Dev tool for inspecting every running game session.
-	void executeCmdDebugList(networking::Connection c);
-
-	// COMMAND: Instantly creates a Rock-Paper-Scissors debug session
-		// (hardcoded values: 2 players, 3 rounds, public, audience allowed).
-	// Reason: Dev shortcut to quickly create a test game without running /create flow over and over
-	void executeCmdDebugCreate(networking::Connection c);
-
-
-	// COMMAND: Shows detailed debug info about the current game engine
-	// Reason: Dev tool used to inspect internal state of a single game engine.
-	void executeCmdDebugGame(networking::Connection c);
 
 	// -------------------------------------------------------------------------
 	// Disconnect Handler + Flow Checks
@@ -416,6 +395,31 @@ struct PendingCreation {                           // event handling for '/creat
 	// In: Session code, GameOutput
 	// Return: None
 	void deliverEngineOutput(const std::string& code, const GameOutput& out);
+
+	// -------------------------------------------------------------------------
+	// DEBUG COMMANDS
+	// -------------------------------------------------------------------------
+
+	// COMMAND: Shows detailed debug info about the current user,
+	// including room, mute state, creation/join flow, etc.
+	// Reason: Dev tool used to inspect internal state of a single user.
+	void executeCmdDebugLobby(networking::Connection c);
+
+	// COMMAND: Lists all active sessions, public and private, with full details.
+	// Reason: Dev tool for inspecting every running game session.
+	void executeCmdDebugList(networking::Connection c);
+
+	// COMMAND: Instantly creates a Rock-Paper-Scissors debug session
+	// (hardcoded values: 2 players, 3 rounds, public, audience allowed).
+	// Reason: Dev shortcut to quickly create a test game without running /create flow over and over
+	void executeCmdDebugCreate(networking::Connection c);
+
+
+	// COMMAND: Shows detailed debug info about the current game engine
+	// Reason: Dev tool used to inspect internal state of a single game engine.
+	void executeCmdDebugGame(networking::Connection c);
+
+
 
 private:
 
