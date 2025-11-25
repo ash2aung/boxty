@@ -187,6 +187,11 @@ GameEngineManager::isJoining(networking::Connection c) const {
     return joining_.contains(c);
 }
 
+bool
+GameEngineManager::isRestarting(networking::Connection c) const {
+    return restarting_.contains(c);
+}
+
 
 // ===========================================================
 // IO for GameEngine
@@ -562,13 +567,58 @@ GameEngineManager::leaveSession(networking::Connection c) {
 }
 
 void
-GameEngineManager::restartSession(networking::Connection c, std::string& code) {
-	// TODO Create restart command
-
-	// Confirm restart
-	// Refreshes game
-	// Keeps existing players, audience, settings
+GameEngineManager::handleRestartConfirmation(networking::Connection c, const std::string& args) {
+    std::string reply = toLower(trimWhitespace(args));
+    auto it = restarting_.find(c);
+    if (it == restarting_.end())
+        return;
+    std::string code = it->second;
+    if (reply == "yes" || reply == "y") {
+        restarting_.erase(c);
+        restartSession(c, code);
+        return;
+    }
+    if (reply == "no" || reply == "n") {
+        restarting_.erase(c);
+        addPendingMessage(c, "[RESTART] Cancelled.");
+        return;
+    }
+    addPendingMessage(c, "[RESTART] Please answer yes or no.");
 }
+
+void
+GameEngineManager::restartSession(networking::Connection owner, const std::string& code) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) {
+        addPendingMessage(owner, "[RESTART] Session not found.");
+        return;
+    }
+    GameSession& sess = it->second;
+    GameSpecification spec = sess.spec();
+    int rounds = sess.maxRounds();
+    g_sessionEngines.erase(code);
+    try {
+        g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    } catch (...) {
+        addPendingMessage(owner, "[RESTART] Failed to restart game.");
+        return;
+    }
+    GameOutput out;
+    for (auto& [name, conn] : getPlayers(sess)) {
+        g_sessionEngines[code]->addPlayer(name, out);
+    }
+    deliverEngineOutput(code, out);
+    sendToRoom(code, "[ROOM " + code + "] Game has been reset.");
+    StartResult r = startSession(owner);
+    if (!r.success) {
+        addPendingMessage(owner, r.error);
+        return;
+    }
+    deliverEngineOutput(code, r.engineLines);
+    sendToRoom(code, "[ROOM " + code + "] Game started.");
+    addPendingMessage(owner, "[RESTART] Restart complete. \n[RESTART] Game has begun...");
+}
+
 
 // If the user is the owner, close the session and return all members to the lobby.
 void
@@ -656,9 +706,9 @@ GameEngineManager::startSession(networking::Connection c) {
     }
     if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
         // Check if started
-        if (itE->second->hasStarted()) {
-			r. isActive = true;
-            r.error = "[ERROR] Session already started. \n[ERROR] Would you like to restart the game? Please enter 'yes' or 'no'.");
+        if (itE->second->hasGameStarted()) {
+			restarting_[c] = r.code;
+			r.error = "[START] Game has already started. Restart instead? (yes/no)";
             return r;
         }
         GameOutput out;
@@ -667,6 +717,22 @@ GameEngineManager::startSession(networking::Connection c) {
     }
     r.success = true;
     return r;
+}
+
+void
+GameEngineManager::executeCmdRestart(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[RESTART] You are not in a session.");
+        return;
+    }
+    std::string code = userCurrentSession_[c];
+    if (!isOwnerOfSession(c, code)) {
+        addPendingMessage(c, "[RESTART] Only the owner may restart the game.");
+        return;
+    }
+    // Ask for confirmation
+    addPendingMessage(c, "[RESTART] Restart the game? (yes/no)");
+    restarting_[c] = code;
 }
 
 // ============================================================================
@@ -965,18 +1031,34 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
     // --------------------------
     // SESSION OVERVIEW
     // --------------------------
-    oss << "[GAME] === SESSION INFO ===\n";
-    oss << "[GAME] Code: " << code << "\n";
+    oss << "[GAME] === SESSION OVERVIEW ===\n";
+    oss << "[GAME] Room Code: " << code << "\n";
     oss << "[GAME] Players in session:\n";
-
-    for (auto& [name, conn] : getPlayers(session)) {
+    for (auto& [name, conn] : getPlayers(session))
         oss << " - " << name << "\n";
+    oss << "[GAME] Audience:\n";
+    {
+        auto audienceConns = session.getAudience();
+        if (audienceConns.empty()) {
+            oss << " (none)\n";
+        } else {
+            for (auto& conn : audienceConns) {
+                std::string name = "A user";
+                if (users_) {
+                    auto itU = users_->find(conn);
+                    if (itU != users_->end() && !itU->second.getName().empty())
+                        name = itU->second.getName();
+                }
+                oss << " - " << name << "\n";
+            }
+        }
     }
+
     // --------------------------
     // GAME STATE
     // --------------------------
     oss << "\n[GAME] === GAME STATE ===\n";
-    oss << engine->toString() << "\n";
+    oss << engine->toString() << "\n"; // Scores
     if (engine->isGameOver()) {
         oss << "[GAME] State: GAME OVER\n";
     } else {
@@ -994,12 +1076,66 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
             oss << "  - " << m << "\n";
         }
     }
-    sendToRoom(code, oss.str());
+    addPendingMessage(c, oss.str());
 }
 
-// TODO Remove for final
+
+// TODO REMOVE BEFORE FINAL SUBMISSION
+// DEBUGGING USE ONLY
+
+
 void
-GameEngineManager::executeCmdDebug(networking::Connection c) {
+GameEngineManager::executeCmdDebugGame(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[DEBUGGAME] You are not in a session.");
+        return;
+    }
+    const std::string code = userCurrentSession_.at(c);
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) {
+        addPendingMessage(c, "[DEBUGGAME] Session vanished.");
+        return;
+    }
+    GameSession& session = it->second;
+    GameEngine* engine = getGameEngine(code);
+    if (!engine) {
+        addPendingMessage(c, "[DEBUGGAME] Engine missing.");
+        return;
+    }
+    std::ostringstream oss;
+    // Session metadata ----------------------------------------
+    oss << "[DEBUGGAME] === SESSION INFO ===\n";
+    oss << " Code:          " << code << "\n";
+    oss << " Owner:         " << getUserNameOrDefault(session.owner()) << "\n";
+    oss << " Public:        " << (session.getRoomVisibility() ? "yes" : "no") << "\n";
+    oss << " Max Players:   " << session.maxPlayers() << "\n";
+    oss << " Curr Players:  " << session.playersCount() << "\n";
+    oss << " Audience:      " << session.audiencesCount() << "\n\n";
+    // Player list ---------------------------------------------
+    oss << "=== PLAYERS ===\n";
+    for (auto& [name, conn] : getPlayers(session))
+        oss << " - " << name << (conn == session.owner() ? " (owner)" : "") << "\n";
+    // Game state ----------------------------------------------
+    oss << "\n=== ENGINE ===\n";
+    oss << " Started:       " << (engine->hasGameStarted() ? "yes" : "no") << "\n";
+    oss << " Game Over:     " << (engine->isGameOver() ? "yes" : "no") << "\n";
+    if (!engine->isGameOver())
+        oss << " Current Round: " << engine->getCurrentRound() << "\n";
+    oss << "\n--- Engine Summary ---\n";
+    oss << engine->toString() << "\n";
+    // Moves ---------------------------------------------------
+    oss << "\n=== AVAILABLE MOVES ===\n";
+    auto moves = engine->getAvailableMoves();
+    if (moves.empty())
+        oss << " (none)\n";
+    else
+        for (auto& m : moves) oss << " /" << m << "\n";
+    addPendingMessage(c, oss.str());
+}
+
+
+void
+GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
     if (!users_) {
         addPendingMessage(c, "[ERROR] No user map bound.");
         return;
@@ -1044,8 +1180,8 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
-// TODO Remove for final
-void GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
+void
+GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
         addPendingMessage(c, "[DEBUGCREATE] Leave current session first.");
         return;

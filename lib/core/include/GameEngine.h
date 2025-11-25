@@ -18,7 +18,7 @@ class GameEngine {
 public:
     explicit GameEngine(const GameSpecification& spec, int maxRounds);
 
-    bool hasStarted() const { return gameStarted_; }
+    bool hasGameStarted() const { return gameStarted_; }
     void start(GameOutput& out);
     bool isGameOver() const;
 

@@ -37,6 +37,9 @@ public:
 
     void setAudienceAllowed(bool allowed) { audienceAllowed_ = allowed; }
     bool audienceAllowed() const { return audienceAllowed_; }
+    std::vector<Connection> getAudience() const {    return std::vector<Connection>(audiences_.begin(), audiences_.end());    }
+
+
 
     GameSession() = default;
 

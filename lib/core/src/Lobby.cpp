@@ -271,6 +271,10 @@ Lobby::onMessage(Connection c, const std::string& text)  {
         gem_->executeCmdJoin(c, args); // pass args only
         return true;
     }
+    if (gem_->isRestarting(c)) {
+        gem_->handleRestartConfirmation(c, args);
+        return true;
+    }
     if (!cmd.empty())
         return router_->route(c, cmd, args);
     if (gem_->isInSession(c)) {

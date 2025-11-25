@@ -59,6 +59,14 @@ bool CommandRouter::route(
         gem_.executeCmdStart(c);
         return true;
     }
+    if (cmd == "/restart") {
+        gem_.executeCmdRestart(c);
+        return true;
+    }
+    if (cmd == "/game") {
+        gem_.executeCmdGame(c);
+        return true;
+    }
     if (cmd == "/mute") {
         gem_.executeCmdMute(c, args);
         return true;
@@ -67,12 +75,12 @@ bool CommandRouter::route(
         gem_.executeCmdDebugList(c);
         return true;
     }
-    if (cmd == "/debug") {
-        gem_.executeCmdDebug(c);
+    if (cmd == "/debugLobby") {
+        gem_.executeCmdDebugLobby(c);
         return true;
     }
-    if (cmd == "/game") {
-        gem_.executeCmdGame(c);
+    if (cmd == "/debuggame") {
+        gem_.executeCmdDebugGame(c);
         return true;
     }
     if (cmd == "/debugcreate") {
