@@ -49,7 +49,7 @@ struct Extend{
 struct Discard{
     ListName list_name;
     Expression expr;
-    Discard(Expression new_expr, ListName new_name) : expr(new_expr), list_name(new_name){}
+    Discard(Expression new_expr, ListName new_name) : list_name(new_name), expr(new_expr){}
 };
 
 

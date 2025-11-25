@@ -530,6 +530,7 @@ void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setup
             ts::Node valueNode = entry.getNamedChild(1);
             std::string key = extractStringValue(keyNode, source);
             specs.setupConfigs[key] = parseConfigItem(valueNode, source);
+            specs.setupConfigOrder.push_back(key);
         }
     }
 }
