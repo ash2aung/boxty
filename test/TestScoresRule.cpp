@@ -1,6 +1,20 @@
 #include "gtest/gtest.h"
 #include "FakedScoresRule.h"
 
+
+/*
+Design thoughts:
+- For RPS example, there's only scores ["wins"] but more are potentially possible with other .game file types.
+- Scores could potentially have multiple keys, e.g., ["wins", "choice"]
+- The output will be dependent on the key requested via the .game file
+    - If the key is missing, it should print "<missing>"
+    - If the key is present but the player does not have that attribute, it should print // TODO: ??
+    - If the key is present and the player does have that attribute, it should print the value
+    - If the attribute is present but the key for score doesn't include it, it should be skipped
+    - If the attribute is present but the key for score includes it but the value is empty, it should print // TODO: ??
+*/
+
+
 // 1. Basic Scoreboard
 // Ensures that the scoreboard is printed correctly
 TEST(RuleScoresTest, BasicScoreboard) {
@@ -272,7 +286,6 @@ TEST(RuleScoresTest, EmptyAttributeValue) {
     // - GameState value lookup
     // - GameEngine/GameEngineManager execution flow
 // This test cannot be implemented until the interpreter integration phase.
-
 
 
 
