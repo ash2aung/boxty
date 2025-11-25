@@ -71,6 +71,7 @@ bool CommandRouter::route(
         gem_.executeCmdMute(c, args);
         return true;
     }
+    // TODO Remove before final submission
     if (cmd == "/debuglist") {
         gem_.executeCmdDebugList(c);
         return true;
