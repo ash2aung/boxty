@@ -366,30 +366,25 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: optional Connection ID; testing purposes
 	std::optional<networking::Connection> findConnectionByName(const std::string& name) const;
 
-
-    // IOManager will use these functions to remain disconnected from User mappings
-    // TODO Rename for clarity
-
-	// Sends message to all users in a session
+	// Sends a(n internal) message to all PLAYERS within a game session (Only players)
 	// In: GameSession, Message Text
 	// Return: None
-	void deliverToSession(const GameSession& gs, const std::string& text);
+	void broadcastToPlayers(const GameSession& gs, const std::string& message);
 
-	// Sends message to a room given its session code
+	// Sends a(n internal) message to all Users within a game session (audience AND players)
 	// In: Session code, Message Text
 	// Return: None
-	void sendToRoom(const std::string& code, const std::string& message);
+	void broadcastToSession(const std::string& code, const std::string& message);
 
-	// Sends message to active players only
+	// Sends a(n internal) message to all Users within a game session (audience AND players)
 	// In: GameSession, Message Text
 	// Return: None
-	void sendToGameSession(const GameSession& gs, const std::string& message);
+	void broadcastToSession(const GameSession& gs, const std::string& msg);
 
-	// TODO GameOutput lines should have:
-		// Audience only
-		// Player only
-		// ALL
-		// Single User
+	// Sends chat message to all Users within a room (audience AND players)
+	// In: Session code, Message Text
+	// Return: None
+	void sendChatMessage(const std::string& code, const std::string& msg);
 
 	// Sends both private + public GameEngine output to correct targets
 	// In: Session code, GameOutput
@@ -422,6 +417,11 @@ struct PendingCreation {                           // event handling for '/creat
 
 
 private:
+
+	// Iterates over all users in a game session
+	// In: GameSession obj, Message text
+	// Return: None
+	void deliverToSession(const GameSession& gs, const std::string& text);
 
 	// Gets username or fallback of "A user"
 	// In: Connection ID
