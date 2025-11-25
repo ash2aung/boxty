@@ -12,6 +12,7 @@ TEST(RuleScoresTest, BasicScoreboard) {
     Scores rule = { {"wins"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 5);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "Alice        |   wins: 3 ");
@@ -32,6 +33,7 @@ TEST(RuleScoresTest, MultipleKeys) {
     Scores rule = { {"wins", "choice"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 5);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "Alice        |   wins: 3    |   choice: Rock ");
@@ -51,6 +53,7 @@ TEST(RuleScoresTest, MissingKey) {
     Scores rule = { {"wins", "health"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 4);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "Alice        |   wins: 5    |   health: <missing> ");
@@ -67,6 +70,7 @@ TEST(RuleScoresTest, NoPlayers) {
     Scores rule = { {"wins"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 2);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "===================");
@@ -83,6 +87,7 @@ TEST(RuleScoresTest, EmptyKeysList) {
     Scores rule = { { } };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 4);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "Alice     ");
@@ -102,6 +107,7 @@ TEST(RuleScoresTest, ExtraAttributes) {
     Scores rule = { {"wins", "health"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 4);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "Alice        |   wins: 5    |   health: 95 ");
@@ -128,6 +134,7 @@ TEST(RuleScoresTest, MixedDataTypes) {
     Scores rule = { {"wins", "team", "active"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 4);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1], "Alice        |   wins: 3    |   team: blue    |   active: true ");
@@ -146,6 +153,7 @@ TEST(RuleScoresTest, CaseSensitivity) {
     Scores rule = { {"Wins"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     EXPECT_EQ(out.publicLines[1], "Alice        |   Wins: <missing> ");
 }
 
@@ -164,6 +172,7 @@ TEST(RuleScoresTest, LargeNumberOfKeys) {
     Scores rule = { {"a1","a2","a3","a4","a5","a6","a7","a8","a9","a10"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 4);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     EXPECT_EQ(out.publicLines[1],
@@ -203,6 +212,7 @@ TEST(RuleScoresTest, WhitespaceHandling) {
     Scores rule = { {"wins", "choice"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 3);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     // Exact expected formatting:
@@ -224,6 +234,7 @@ TEST(RuleScoresTest, EmptyAttributeValue) {
     Scores rule = { {"wins", "choice"} };
     GameOutput out;
     ExecuteScoreRule(players, rule, out);
+    //PrintScoreOutput(out);
     ASSERT_EQ(out.publicLines.size(), 4);
     EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
     // Note: empty values should still print key =
