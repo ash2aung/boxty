@@ -118,7 +118,8 @@ std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
     std::string name = "A user";
     if (getUserName)
-        if (auto n = getUserName(c)) name = *n;
+    	if (auto n = getUserName(c))
+			name = *n;
 	return name;
 }
 
@@ -1272,7 +1273,8 @@ GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
-// TODO Remove for final
+// TODO Remove for final submission
+
 void
 GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
