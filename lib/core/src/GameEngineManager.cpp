@@ -402,7 +402,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
-    		sendToRoom(code, "[ROOM " + code + "] " + line);
+    		broadcastToSession(code, "[ROOM " + code + "] " + line);
 	}
     catch (...) {
         // fallback cleanup if engine fails
@@ -418,39 +418,46 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
 
 void // Internal; Private for GEM
 GameEngineManager::deliverToSession(const GameSession& gs, const std::string& text) {
-    if (!addPendingMessage) return;
+    if (!addPendingMessage)
+		return;
     for (auto& kv : userCurrentSession_)
         if (kv.second == gs.code())
             addPendingMessage(kv.first, text);
 }
 
-void // broadcast chat message to all Users within a room
+void // Chat is always broadcast to entire session (players + audience)
 GameEngineManager::sendChatMessage(const std::string& code, const std::string& text) {
-    auto it = sessions_.find(code);
-    if (it == sessions_.end()) return;
-    deliverToSession(it->second, text);
+    broadcastToSession(code, text);
 }
 
 void // broadcast to entire session (audience and players, via Session obj)
 GameEngineManager::broadcastToSession(const GameSession& gs, const std::string& message) {
-    deliverToSession(gs, message);
+	if (!addPendingMessage)
+		return;
+	for (auto& [conn, sessionCode] : userCurrentSession_) {
+		if (sessionCode == gs.code())
+			addPendingMessage(conn, message);
+	}
 }
 
 void // broadcast to entire session (audience and players, via roomID)
 GameEngineManager::broadcastToSession(const std::string& code, const std::string& message) {
     auto it = sessions_.find(code);
-    if (it == sessions_.end()) return;
+    if (it == sessions_.end())
+		return;
     deliverToSession(it->second, message);
 }
 
 void // broadcast to session (only players, no audience, via Session obj)
 GameEngineManager::broadcastToPlayers(const GameSession& gs, const std::string& message) {
+	if (!addPendingMessage)
+		return;
     for (auto& conn : gs.getPlayerConnections()) {
         addPendingMessage(conn, message);
     }
 }
 
-void
+void // PRIVATE to GEM
 GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput& out) {
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
@@ -459,7 +466,7 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
     for (const auto& kv : out.privateLines) {
         const std::string& playerName = kv.first;
         const auto& lines = kv.second;
-        networking::Connection targetConn{};
+        networking::Connection targetConn;
         bool found = false;
         for (auto& [name, conn] : getPlayers(sess)) {
             if (name == playerName) {
@@ -607,14 +614,14 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
         g_sessionEngines[code]->addPlayer(name, out);
     }
     deliverEngineOutput(code, out);
-    sendToRoom(code, "[ROOM " + code + "] Game has been reset.");
+    broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
     StartResult r = startSession(owner);
     if (!r.success) {
         addPendingMessage(owner, r.error);
         return;
     }
     deliverEngineOutput(code, r.engineLines);
-    sendToRoom(code, "[ROOM " + code + "] Game started.");
+    broadcastToSession(code, "[ROOM " + code + "] Game started.");
     addPendingMessage(owner, "[RESTART] Restart complete. \n[RESTART] Game has begun...");
 }
 
@@ -901,9 +908,8 @@ GameEngineManager::executeCmdCreate(networking::Connection c, const std::string&
 
 
 // TODO Wishlist: refactor into indidivual function pieces
-// [From Ash's Branch] Replaces individual handle functions
 void GameEngineManager::handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt) {
-    // TODO Wishlist: switch based on pc.step
+    // TODO Wishlist: switch based on pc.step instead of if-else
 	if (!isCreating(c)) {
         creating_[c] = PendingCreation{};
         creating_[c].catalog.clear();
@@ -1180,7 +1186,7 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
             oss << "  - " << m << "\n";
         }
     }
-    addPendingMessage(code, oss.str());
+    addPendingMessage(c, oss.str());
 }
 
 
@@ -1325,7 +1331,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
     for (auto& line : out.publicLines)
-    sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
+    broadcastToSession(sessions_.at(code), "[ROOM " + code + "] " + line);
     if (broadcastToLobby && roomVisibility) {
         broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
     }
