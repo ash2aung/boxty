@@ -18,7 +18,6 @@
 #include "GameEngine.h"
 
 namespace {
-    std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
 
 struct PromptVisitor {
     std::string operator()(const IntegerConfig& c) const {
@@ -888,11 +887,7 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
         //pc.minPlayers = pc.spec.player_range.first; // set minPlayers
         // Setup dynamic configuration
         pc.step = PendingCreation::Step::Configuring;
-        pc.configKeys.clear();
-        for(const auto& [key, _] : pc.spec.setupConfigs) {
-            pc.configKeys.push_back(key);
-        }
-        std::sort(pc.configKeys.begin(), pc.configKeys.end());
+        pc.configKeys = pc.spec.setupConfigOrder;
         pc.configIndex = 0;
         if (!pc.configKeys.empty()) {
             const std::string& nextKey = pc.configKeys[pc.configIndex];

@@ -88,4 +88,6 @@ struct GameSpecification{
     
     // maps config name to its definition
     std::unordered_map<std::string, ConfigVariant> setupConfigs;
+    // preserves the order of keys as they appeared in the file
+    std::vector<std::string> setupConfigOrder;
 };
