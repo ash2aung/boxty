@@ -149,9 +149,49 @@ TEST(RuleScoresTest, CaseSensitivity) {
     EXPECT_EQ(out.publicLines[1], "Alice        |   Wins: <missing> ");
 }
 
-// 9. Excessive Number of Keys
-// Stress test: ensure formatting holds even when many attributes are printed.
-// TODO: Wishlist; Not required for MVP.
+// 9. Large Number of Keys
+// Stress test: ensure formatting holds when many attributes are printed.
+TEST(RuleScoresTest, LargeNumberOfKeys) {
+    std::vector<FakePlayer> players = {
+        { "Alice", {
+                    {"a1", "V1"}, {"a2",""}, {"a3","V3"}, {"a4","V4"}, {"a5",""},
+                    {"a6","V6"}, {"a7","V7"}, {"a8",""}, {"a9","V9"}, {"a10","V10"}
+        }},
+        { "Bob", {
+                    {"a1",""}, {"a3","V3"}, {"a5","V5"}, {"a7",""}, {"a9","V9"}
+        }}
+    };
+    Scores rule = { {"a1","a2","a3","a4","a5","a6","a7","a8","a9","a10"} };
+    GameOutput out;
+    ExecuteScoreRule(players, rule, out);
+    ASSERT_EQ(out.publicLines.size(), 4);
+    EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
+    EXPECT_EQ(out.publicLines[1],
+        "Alice     "
+        "   |   a1: V1 "
+        "   |   a2:  "
+        "   |   a3: V3 "
+        "   |   a4: V4 "
+        "   |   a5:  "
+        "   |   a6: V6 "
+        "   |   a7: V7 "
+        "   |   a8:  "
+        "   |   a9: V9 "
+        "   |   a10: V10 ");
+    EXPECT_EQ(out.publicLines[2],
+        "Bob       "
+        "   |   a1:  "
+        "   |   a2: <missing> "
+        "   |   a3: V3 "
+        "   |   a4: <missing> "
+        "   |   a5: V5 "
+        "   |   a6: <missing> "
+        "   |   a7:  "
+        "   |   a8: <missing> "
+        "   |   a9: V9 "
+        "   |   a10: <missing> ");
+    EXPECT_EQ(out.publicLines[3], "===================");
+}
 
 // 10. Whitespace Handling
 // Ensure no trailing/leading unwanted whitespace beyond the specified behavior.
@@ -225,55 +265,4 @@ TEST(RuleScoresTest, EmptyAttributeValue) {
 
 
 
-// 9. Large Number of Keys
-// Stress test: ensure formatting holds when many attributes are printed.
-TEST(RuleScoresTest, LargeNumberOfKeys) {
-    std::vector<FakePlayer> players = {
-        { "Alice", {
-                {"a1", "V1"}, {"a2",""}, {"a3","V3"}, {"a4","V4"}, {"a5",""},
-                {"a6","V6"}, {"a7","V7"}, {"a8",""}, {"a9","V9"}, {"a10","V10"}
-        }},
-        { "Bob", {
-                {"a1",""}, {"a3","V3"}, {"a5","V5"}, {"a7",""}, {"a9","V9"}
-        }}
-    };
 
-    // Request many keys in order
-    Scores rule = { {"a1","a2","a3","a4","a5","a6","a7","a8","a9","a10"} };
-
-    GameOutput out;
-    ExecuteScoreRule(players, rule, out);
-
-    ASSERT_EQ(out.publicLines.size(), 4);
-    EXPECT_EQ(out.publicLines[0], "=== SCOREBOARD ===");
-
-    // Alice (name padded to 10 chars → "Alice     ")
-    EXPECT_EQ(out.publicLines[1],
-        "Alice     "
-        "   |   a1: V1 "
-        "   |   a2:  "
-        "   |   a3: V3 "
-        "   |   a4: V4 "
-        "   |   a5:  "
-        "   |   a6: V6 "
-        "   |   a7: V7 "
-        "   |   a8:  "
-        "   |   a9: V9 "
-        "   |   a10: V10 ");
-
-    // Bob (name padded → "Bob       ")
-    EXPECT_EQ(out.publicLines[2],
-        "Bob       "
-        "   |   a1:  "
-        "   |   a2: <missing> "
-        "   |   a3: V3 "
-        "   |   a4: <missing> "
-        "   |   a5: V5 "
-        "   |   a6: <missing> "
-        "   |   a7:  "
-        "   |   a8: <missing> "
-        "   |   a9: V9 "
-        "   |   a10: <missing> ");
-
-    EXPECT_EQ(out.publicLines[3], "===================");
-}
