@@ -3,6 +3,8 @@
 
 MockGameState::MockGameState(const ValueTypeWrapper& c){
     constants = c;
+    ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
+        variables = vt;
 }
 
 ValueTypeWrapper& MockGameState::operator[](std::string key){

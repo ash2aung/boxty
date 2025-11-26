@@ -29,6 +29,7 @@ class TreeInterpreter{
 public:
     
     void interactWithTree(ts::Node node);
+    void debugRule(ts::Node ruleNode);
     TreeInterpreter();
     
     GameSpecification createSpecification(std::string filename);
@@ -93,3 +94,4 @@ private:
 };
 
 std::string lexicalLeafRetrieval(ts::Node node, std::string &source);
+std::vector<ts::Node> getChildrenNodes(ts::Node parent);

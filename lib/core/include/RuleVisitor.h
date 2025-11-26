@@ -1,22 +1,29 @@
 #pragma once
 #include "ExpressionEval.h"
+#include "ListOps.h"
 // struct ExpressionEvaluator;
 
 //Rule Structs
 struct ForEach;
 struct Match;
 struct Extend;
+struct Discard;
 
+using List = ValueTypeWrapper::List;
+using Map = ValueTypeWrapper::Map;
 
 using RuleStructure = std::variant<
     std::monostate,
-    ForEach
+    ForEach,
+    Match,
+    Extend,
+    Discard
 >; //to be visited by RuleExecuter
 
 
 using ListName = std::string;
 using ControlVarName = std::string;
-using ListExpression = std::string;
+using ListExpression = Expression;
 using MatchExpression = std::string;
 using MatchCandidate = std::string;
 using Variable = std::string; //
@@ -42,14 +49,14 @@ struct Match{
 
 struct Extend{
     ListName list_name;
-    ListExpression expr_name;
-    Extend(ListName list_name, ListExpression expr_name);
+    ListExpression expression;
+    Extend(ListName listname, ListExpression expression) : list_name(listname), expression(expression){}
 };
 
 struct Discard{
     ListName list_name;
-    Expression expr;
-    Discard(Expression new_expr, ListName new_name) : list_name(new_name), expr(new_expr){}
+    ListExpression expression;
+    Discard(ListName listname, ListExpression expression) : list_name(listname), expression(expression){}
 };
 
 
@@ -60,8 +67,9 @@ struct RuleExecuter{
     RuleExecuter(ValueTypeWrapper new_context) : context(new_context){}
     void operator()(std::monostate mono);
     void operator()(const ForEach& structure);
-    // void operator()(const Match& structure);
-    // void operator()(const Extend& structure);
+    void operator()(const Match& structure);
+    void operator()(const Extend& structure);
+    void operator()(const Discard& structure);
 };
 
 void execute_statement(RuleStructure& structure, RuleExecuter& exec);

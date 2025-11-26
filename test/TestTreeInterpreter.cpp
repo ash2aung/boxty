@@ -182,4 +182,79 @@ TEST_F(TreeInterpreterTests, buildingCompoundExpression){
     EXPECT_EQ(num_of_rounds, 4); 
 }
 
+TEST_F(TreeInterpreterTests, interactWithTree){
+    std::string newpath = tree4->getGameSpecPath("testListOps.game");
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node bodyNode = rulesNode.getNamedChild(0);
+
+    // std::cout << "=== Testing Parsing ===\n\n";
+
+    // // Test extend (statement 0)
+    // ts::Node extendNode = bodyNode.getNamedChild(0);
+    // std::cout << "Statement 0 (extend):\n";
+    // tree4->debugRule(extendNode);
+    // std::vector<ts::Node> extendChildren = getChildrenNodes(extendNode);
+    // RuleStructure extendRule = tree4->handleRuleTypes(extendNode, extendChildren);
+
+    // if (std::holds_alternative<Extend>(extendRule)) {
+    //     auto extend = std::get<Extend>(extendRule);
+    //     std::cout << "✓ Parsed as Extend\n";
+    //     std::cout << "  List name: " << extend.list_name << "\n";
+    //     // Can't easily print expression, but structure is there
+    // } else {
+    //     std::cout << "✗ Failed to parse as Extend\n";
+    // }
+
+    // // Test discard (statement 2)
+    // ts::Node discardNode = bodyNode.getNamedChild(2);
+    // std::cout << "\nStatement 2 (discard):\n";
+    // tree4->debugRule(discardNode);
+    // std::vector<ts::Node> discardChildren = getChildrenNodes(discardNode);
+    // RuleStructure discardRule = tree4->handleRuleTypes(discardNode, discardChildren);
+
+    // if (std::holds_alternative<Discard>(discardRule)) {
+    //     auto discard = std::get<Discard>(discardRule);
+    //     std::cout << "✓ Parsed as Discard\n";
+    //     std::cout << "  List name: " << discard.list_name << "\n";
+    // } else {
+    //     std::cout << "✗ Failed to parse as Discard\n";
+    // }
+}
+
+TEST_F(TreeInterpreterTests, ParseExtendRule) {
+    std::string path = tree1->getGameSpecPath("testListOps.game");
+    ts::Tree parseTree = tree1->parseGameSpec(path);
+    ts::Node root = parseTree.getRootNode();
+    ts::Node rulesNode = root.getChildByFieldName("rules");
+    ts::Node bodyNode = rulesNode.getNamedChild(0);
+    
+    // Parse first statement (extend)
+    ts::Node ruleNode = bodyNode.getNamedChild(0);
+    std::vector<ts::Node> children = getChildrenNodes(ruleNode.getNamedChild(0));
+    RuleStructure extendRule = tree1->handleRuleTypes(ruleNode.getNamedChild(0), children);
+    
+    ASSERT_TRUE(std::holds_alternative<Extend>(extendRule));
+    
+    Extend extend = std::get<Extend>(extendRule);
+    EXPECT_EQ(extend.list_name, "winners");
+}
+
+TEST_F(TreeInterpreterTests, ParseDiscardRule) {
+    std::string path = tree1->getGameSpecPath("testListOps.game");
+    ts::Tree parseTree = tree1->parseGameSpec(path);
+    ts::Node root = parseTree.getRootNode();
+    ts::Node rulesNode = root.getChildByFieldName("rules");
+    ts::Node bodyNode = rulesNode.getNamedChild(0);
+    
+    ts::Node ruleNode = bodyNode.getNamedChild(2);
+    std::vector<ts::Node> children = getChildrenNodes(ruleNode.getNamedChild(0));
+    RuleStructure discardRule = tree1->handleRuleTypes(ruleNode.getNamedChild(0), children);
+    
+    ASSERT_TRUE(std::holds_alternative<Discard>(discardRule));
+    
+    Discard discard = std::get<Discard>(discardRule);
+    EXPECT_EQ(discard.list_name, "winners");
+}
 

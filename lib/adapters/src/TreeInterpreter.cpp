@@ -36,6 +36,16 @@ void TreeInterpreter::interactWithTree(ts::Node node)
     std::cout << "type: " << node.getType() << std::endl;
 }
 
+void TreeInterpreter::debugRule(ts::Node ruleNode) {
+    std::cout << "Rule type: " << ruleNode.getType() << "\n";
+    std::cout << "Children:\n";
+    for (size_t i = 0; i < ruleNode.getNumNamedChildren(); ++i) {
+        auto child = ruleNode.getNamedChild(i);
+        std::cout << "  [" << i << "] " << child.getType() 
+                  << " = '" << lexicalLeafRetrieval(child, source_code) << "'\n";
+    }
+}
+
 /*
 -------------------------------------------------------*/
 std::string TreeInterpreter::retrieveFileContent(std::string &path)
@@ -792,6 +802,24 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
         ControlVarName var_name = lexicalLeafRetrieval(children_nodes[0], source_code);
         ForEach structure{list_name, var_name};
         return structure;
+    }
+    else if (parent_type == "extend") {
+        // extend <named list> with <list expression>
+        assert(children_nodes.size() >= 2);
+        
+        std::string listName = lexicalLeafRetrieval(children_nodes[0], source_code);
+        Expression listExpr = buildExpression(children_nodes[1]); 
+        
+        return Extend(listName, listExpr);
+    }
+    else if (parent_type == "discard") {
+        // discard <integer expression> from <named list>
+        assert(children_nodes.size() >= 2);
+        
+        std::string listName = lexicalLeafRetrieval(children_nodes[1], source_code);
+        Expression listExpr = buildExpression(children_nodes[0]);
+        
+        return Discard(listName, listExpr);
     }
     else{  
         RuleStructure rs = std::monostate();

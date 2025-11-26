@@ -55,7 +55,10 @@ struct Expression{
 
 struct MockGameState{
     MockGameState(const ValueTypeWrapper& c);
+    MockGameState(const ValueTypeWrapper& c, const ValueTypeWrapper& v) : constants(c), variables(v) {}
+
     ValueTypeWrapper constants;
+    ValueTypeWrapper variables; 
     ValueTypeWrapper state;
     ValueTypeWrapper& operator[](std::string key);
 };
