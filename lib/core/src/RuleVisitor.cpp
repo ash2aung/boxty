@@ -53,7 +53,6 @@ void RuleExecuter::operator()(const ForEach& forEach){
 }
 
 void RuleExecuter::operator()(const Extend& extend) {
-    // 1. Get target list from game state
     Map* targetMap = nullptr;
     
     if (boost::variant2::holds_alternative<Map>(context.variables.value)) {
@@ -76,25 +75,20 @@ void RuleExecuter::operator()(const Extend& extend) {
     
     ValueTypeWrapper& targetList = (*targetMap)[extend.list_name].get();
     
-    // 2. Verify it's a list
     if (!boost::variant2::holds_alternative<List>(targetList.value)) {
         throw std::runtime_error("Extend: '" + extend.list_name + "' is not a list");
     }
     
-    // 3. Evaluate the expression to get source list
     ExpressionEvaluator eval(context);
     ValueTypeWrapper sourceValue = evaluateExpression(extend.expression, eval);
     
-    // 4. Verify source is a list
     if (!boost::variant2::holds_alternative<List>(sourceValue.value)) {
         throw std::runtime_error("Extend: expression does not evaluate to a list");
     }
     
-    // 5. Extract actual lists
     auto& targetListRef = boost::variant2::get<List>(targetList.value);
     const auto& sourceList = boost::variant2::get<List>(sourceValue.value);
     
-    // 6. Call ListOperations
     ListOperations::extend(targetListRef, sourceList);
 }
 
@@ -121,25 +115,20 @@ void RuleExecuter::operator()(const Discard& discard){
     
     ValueTypeWrapper& targetList = (*targetMap)[discard.list_name].get();
     
-    // 2. Verify it's a list
     if (!boost::variant2::holds_alternative<List>(targetList.value)) {
         throw std::runtime_error("Discard: '" + discard.list_name + "' is not a list");
     }
     
-    // 3. Evaluate count expression
     ExpressionEvaluator eval(context);
     ValueTypeWrapper countValue = evaluateExpression(discard.expression, eval);
     
-    // 4. Verify count is an integer
     if (!boost::variant2::holds_alternative<int>(countValue.value)) {
         throw std::runtime_error("Discard: count expression does not evaluate to int");
     }
     
-    // 5. Extract values
     auto& listRef = boost::variant2::get<List>(targetList.value);
     int count = boost::variant2::get<int>(countValue.value);
     
-    // 6. Call ListOperations
     ListOperations::discard(count, listRef);
 }
 
