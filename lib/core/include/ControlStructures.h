@@ -9,27 +9,18 @@
 #include <stdexcept>
 #include "ValueType.h"
 #include "GameState.h"
+#include "ExpressionEval.h"
 // #include "RuleVisitor.h"
 
-struct ForEach;
-struct Match;
-struct Loop;
-struct ParallelForEach;
-struct InParallel;
-struct IfStatement;
+struct RuleStructure;
+struct Expression;
 
-using RuleStructure = std::variant<std::monostate, 
-                                   ForEach, 
-                                   Match, 
-                                   Loop, 
-                                   InParallel, 
-                                   ParallelForEach, 
-                                   IfStatement>;
+using Rules = std::vector<std::shared_ptr<RuleStructure>>;
+using MatchPair = std::pair<Expression, Rules>;
+using ParallelRule = std::pair<std::shared_ptr<RuleStructure>, bool>;
+using ParallelRules = std::vector<ParallelRule>;
 
-using Rules = std::vector<RuleStructure>;
-using MatchPair = std::pair<RuleStructure, Rules>;
-using ParallelRules = std::vector<std::pair<RuleStructure, bool>>;
-
+namespace ControlStructs {
 
 /*
     expression_ is the list of variables we iterate over
@@ -46,11 +37,12 @@ using ParallelRules = std::vector<std::pair<RuleStructure, bool>>;
 struct ForEach {
     std::string expression_;
     std::string identifier_;
-    Rules& ruleList_;
-    // TODO: Add a key member to be used to access the identifiers
+    Rules ruleList_;
 
-    ForEach(std::string expression, std::string identifier, Rules& ruleList) 
-    : expression_(std::move(expression)), 
+    ForEach(std::string expression,
+            std::string identifier,
+            Rules ruleList)
+    : expression_(std::move(expression)),
       identifier_(std::move(identifier)),
       ruleList_(ruleList) { }
 };
@@ -78,10 +70,10 @@ struct ForEach {
         candidates_[0].second = "message all "Tie game!";"
 */
 struct Match {
-    RuleStructure& expression_;
+    Expression& expression_;
     std::vector<MatchPair>& candidates_;
 
-    Match(RuleStructure& expression, std::vector<MatchPair>& candidates)
+    Match(Expression& expression, std::vector<MatchPair>& candidates)
     : expression_(expression), 
       candidates_(candidates) { }
 };
@@ -92,11 +84,11 @@ struct Match {
     ruleList_ is the series of rules to be ran in the for-each loop
 */
 struct Loop {
-    std::string loopCondition_;
-    Rules& ruleList_;
+    Expression& loopCondition_;
+    Rules ruleList_;
 
-    Loop(std::string loopCondition, Rules& ruleList)
-    : loopCondition_(std::move(loopCondition)),
+    Loop(Expression loopCondition, Rules ruleList)
+    : loopCondition_(loopCondition),
       ruleList_(ruleList) { }
 };
 
@@ -114,15 +106,14 @@ struct Loop {
         ruleList_ = { winner.wins <- winner.wins + 1 }
 */
 struct ParallelForEach {
-    std::string expression_;
+    std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expression_;
     std::string identifier_;
-    ParallelRules& ruleList_;
-    // TODO: Add a key member to be used to access the identifiers
+    ParallelRules ruleList_;
 
-    ParallelForEach(std::string expression, 
+    ParallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>> expression, 
                     std::string identifier, 
-                    ParallelRules& ruleList)
-    : expression_(std::move(expression)),
+                    ParallelRules ruleList)
+    : expression_(expression),
       identifier_(std::move(identifier)),
       ruleList_(ruleList) { }
 };
@@ -137,18 +128,13 @@ struct ParallelForEach {
         ruleList_ = { winner.wins <- winner.wins + 1 }
 */
 struct InParallel {
-    ParallelRules& ruleList_;
+    ParallelRules ruleList_;
 
-    InParallel(ParallelRules& ruleList) : ruleList_(ruleList) { }
+    InParallel(ParallelRules ruleList) : ruleList_(ruleList) { }
 };
 
+} // namespace ControlStructs
 
-/* Placeholder for Eshean's evaluator that returns a bool */
-struct IfStatement {
-    RuleStructure& espression_;
-
-    IfStatement(RuleStructure& espression) : espression_(espression) { }
-};
 
 
 class ControlStructures {
@@ -156,27 +142,23 @@ public:
     ControlStructures(GameState& context): context_(context) { }
 
     void 
-    forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list,
-            std::string key, 
-            const Rules& ruleList);
+    forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+            std::string identifier,
+            Rules ruleList);
     
     void
-    match(RuleStructure& expression, const std::vector<MatchPair>& candidates);
+    match(Expression& expression, const std::vector<MatchPair>& candidates);
 
     void
-    loop(RuleStructure& loopCondition, const Rules& ruleList);
+    loop(Expression& loopCondition, const Rules ruleList);
 
     void
-    parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list,
-                                   std::string key,
-                                   const ParallelRules& ruleList);
+    parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+                    std::string identifier,
+                    const ParallelRules ruleList);
 
     void
-    inParallel(const ParallelRules& ruleList);
-
-    /* Placeholder for Eshean's Evaluator that returns bool */
-    ValueTypeWrapper
-    ifStatement(const RuleStructure& expression);
+    inParallel(const ParallelRules ruleList);
 
 private:
     GameState& context_;
@@ -185,7 +167,7 @@ private:
         Used by the above functions to execute a series of rules
     */
     void
-    executeBody(const Rules& ruleList);
+    executeBody(const Rules ruleList);
 
     /*
         Same as the above function, but with ParallelRules and a pointer to the blocking calls
@@ -195,5 +177,5 @@ private:
 
 
     std::vector<std::vector<ParallelRules::const_iterator>>
-    initializeBlockingPointers(const ParallelRules& ruleList, const size_t numPlayers);
+    initializeBlockingPointers(const ParallelRules ruleList, const size_t numPlayers);
 };
