@@ -2,71 +2,71 @@
 #include <algorithm>
 
 void 
-ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list,
-                           std::string key, 
-                           const Rules& ruleList) {
+ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+                           std::string identifier, 
+                           Rules ruleList) {
     if (ruleList.empty()) {
         return;
     }
 
     // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context_.constants.value);
     
-    std::for_each(list.begin(), list.end(), [&](auto& item) {
-        // map[key] = item;
+    std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
+        // map[identifier] = item;
 
-        // TODO: How do we pass the item to the execution?
         ControlStructures::executeBody(ruleList);
     });
 }
 
 void
-ControlStructures::match(RuleStructure& expression, const std::vector<MatchPair>& candidates) {
-    if (candidates.empty()) {
-        return;
-    }
+ControlStructures::match(Expression& expression, const std::vector<MatchPair>& candidates) {
+    // TODO: Uncomment me! Waiting for Eshean's expressionEvaluator to be finished
+    // if (candidates.empty()) {
+    //     return;
+    // }
 
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    // ExpressionEvaluator evaluator(context_);
     
-    // Evaluate the expression
-        // TODO: Placeholder for Eshean's EvaluateRule function
-    auto result = ControlStructures::ifStatement(expression);
+    // // Evaluate the expression
+    // auto result = evaluator(expression);
 
-    // Find the first MatchCandidate that evaluates to the same value as the condition
-    auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
-        return result.value == ControlStructures::ifStatement(candidate.first).value;
-    });
+    // // Find the first MatchCandidate that evaluates to the same value as the condition
+    // auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
+    //     return result.value == evaluator(candidate.first).value;
+    // });
 
-    // Execute that candidate's rules
-    if (it != candidates.end()) {
-        ControlStructures::executeBody(it->second);
-    }
+    // // Execute that candidate's rules
+    // if (it != candidates.end()) {
+    //     ControlStructures::executeBody(it->second);
+    // }
 
 }
 
 
 void
-ControlStructures::loop(RuleStructure &loopCondition, const Rules& ruleList) {
-    if (ruleList.empty()) {
-        return;
-    }
+ControlStructures::loop(Expression &loopCondition, const Rules ruleList) {
+    // TODO: Uncomment me! Waiting for Eshean's expressionEvaluator to be finished
+    // if (ruleList.empty()) {
+    //     return;
+    // }
 
-    auto result = ControlStructures::ifStatement(loopCondition);
+    // ExpressionEvaluator evaluator(context_);
+    // auto result = evaluator(loopCondition);
 
-    while (result.getType<bool>()) {
-        ControlStructures::executeBody(ruleList);
+    // while (result.getType<bool>()) {
+    //     ControlStructures::executeBody(ruleList);
 
-        // Revaluate the loopCondition
-        result = ControlStructures::ifStatement(loopCondition).value;
-    }
+    //     // Revaluate the loopCondition
+    //     result = evaluator(loopCondition);
+    // }
 }
 
 // Assumption: this funciton will only be executed on players: "parallel for player in players"
 void
-ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list,
-                                   std::string key,
-                                   const ParallelRules& ruleList) {
+ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+                                   std::string identifier,
+                                   const ParallelRules ruleList) {
     
     if (ruleList.empty()) {
         return;
@@ -75,15 +75,15 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
     // auto& map = boost::variant2::get<std::unordered_map<std::string, 
     //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
-    size_t numPlayers = list.size(); // TODO: Validate this gets the correct number of players
+    size_t numPlayers = expressions.size(); // TODO: Validate this gets the correct number of players
 
     std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs = 
         ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
 
     size_t ruleIdx = 0;
     while (!rulePtrs.empty()) {
-        std::for_each(list.begin(), list.end(), [&](auto& item) {
-            // map[key] = item;
+        std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
+            // map[identifier] = item;
 
             // TODO: Convert item into a (player) number to be used as the index to replace ruleIdx
                 // Waiting on rule and gamestate implementation
@@ -93,7 +93,7 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
 
                 if (!rule.second) {
                     // Run as normal
-                    // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
+                    // RuleVisitor::execute_statement(rule, exec);
 
                     // remove the pointer for this player
                     it = rules.erase(it);
@@ -120,7 +120,7 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
 }
 
 void
-ControlStructures::inParallel(const ParallelRules& ruleList) {
+ControlStructures::inParallel(const ParallelRules ruleList) {
     size_t numPlayers = 4; // TODO: figure out how to get numPlayers from GameState
         // Waiting on rule and gamestate implementation
 
@@ -142,16 +142,9 @@ ControlStructures::inParallel(const ParallelRules& ruleList) {
     }
 }
 
-
-// Placeholder for Eshean's rule
-ValueTypeWrapper
-ControlStructures::ifStatement(const RuleStructure& expression) {
-    return {true};
-}
-
 void
-ControlStructures::executeBody(const Rules& ruleList) {
-    std::for_each(ruleList.begin(), ruleList.end(), [&](const RuleStructure& rule) {
+ControlStructures::executeBody(const Rules ruleList) {
+    std::for_each(ruleList.begin(), ruleList.end(), [&](const std::shared_ptr<RuleStructure> rule) {
         // RuleVisitor::execute_statement(rule, exec);
     });
 }
@@ -185,7 +178,7 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
 }
 
 std::vector<std::vector<ParallelRules::const_iterator>>
-ControlStructures::initializeBlockingPointers(const ParallelRules& ruleList, 
+ControlStructures::initializeBlockingPointers(const ParallelRules ruleList, 
                                               const size_t numPlayers) {
     std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs(numPlayers);
 
