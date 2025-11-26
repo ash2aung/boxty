@@ -9,6 +9,8 @@ enum ExprType {
   CALLING_EXPR,
   IDENTIFIER_EXPR,
   COMPOUND_EXPR,
+  EQUALITY,
+  NUMBER,
   NONE
 };
 
@@ -18,7 +20,7 @@ struct Expression;
 using BuiltIn = std::string;
 using Number = int;
 
-struct ArgumentListExpression{
+struct ArgumentList{
     std::vector<std::shared_ptr<Expression>> base_expr;
     bool empty;
 };
@@ -26,7 +28,7 @@ struct ArgumentListExpression{
 struct CallingExpression{
     std::shared_ptr<Expression> base_expr;
     BuiltIn method_name;
-    ArgumentListExpression list;
+    ArgumentList list;
 };
 
 
@@ -36,6 +38,12 @@ struct CompoundExpression{
     std::vector<IdentifierExpression> exprs;
 };
 
+//examples: ||, =, &&
+struct BooleanExpression{
+    std::shared_ptr<Expression> lefthand;
+    std::shared_ptr<Expression> righthand;
+    std::string _operator;
+};
 
 using ExpressionType = std::variant<
     std::monostate,
@@ -43,7 +51,7 @@ using ExpressionType = std::variant<
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
-    ArgumentListExpression
+    BooleanExpression
 >; //to be visited by ExpressionEvaluator
 
 
@@ -58,18 +66,24 @@ struct MockGameState{
     ValueTypeWrapper constants;
     ValueTypeWrapper state;
     ValueTypeWrapper& operator[](std::string key);
+    void setValue(std::string key, ValueTypeWrapper& v);
 };
 
 struct ExpressionEvaluator{
     // ExpressionEvaluator
     std::shared_ptr<MockGameState> context;
+    std::optional<ValueTypeWrapper> handleContains(ValueTypeWrapper& callee, ArgumentList args);
+    std::optional<ValueTypeWrapper> handleCollect(ValueTypeWrapper& callee, ArgumentList args);
+    std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args);
+
     ExpressionEvaluator(MockGameState& gs);
     ValueTypeWrapper operator()(const CallingExpression& structure);
     ValueTypeWrapper operator()(const IdentifierExpression& structure);
     ValueTypeWrapper operator()(const CompoundExpression& structure);
-    ValueTypeWrapper operator()(const ArgumentListExpression& structure);
+    ValueTypeWrapper operator()(const BooleanExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
     ValueTypeWrapper operator()(std::monostate mono);
 };
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec);
+std::vector<ValueTypeWrapper> handleArgumentList(const ArgumentList& structure,  ExpressionEvaluator& eval);

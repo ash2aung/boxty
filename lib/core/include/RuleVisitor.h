@@ -39,7 +39,6 @@ struct Match{
     std::vector<MatchPair> candidates;
 };
 
-
 struct Extend{
     ListName list_name;
     ListExpression expr_name;
@@ -51,6 +50,7 @@ struct Discard{
     Expression expr;
     Discard(Expression new_expr, ListName new_name) : expr(new_expr), list_name(new_name){}
 };
+
 
 
 //Visitor pattern to be used here

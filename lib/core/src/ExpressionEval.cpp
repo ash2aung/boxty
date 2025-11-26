@@ -5,6 +5,12 @@ MockGameState::MockGameState(const ValueTypeWrapper& c){
     constants = c;
 }
 
+void MockGameState::setValue(std::string key, ValueTypeWrapper& v){
+    ValueMap& map = state;
+    state[key] = v;
+    std::cout<< "Key: " << key << " set " << std::endl;
+}
+
 ValueTypeWrapper& MockGameState::operator[](std::string key){
     try{
         ValueType& stateMap = state.value;
@@ -13,7 +19,6 @@ ValueTypeWrapper& MockGameState::operator[](std::string key){
             // ValueTypeWrapper& wrapper = actualizedStateMap[key].get();
             ValueTypeWrapper& v = state[key];
             return v;
-
         }else{
 
             ValueTypeWrapper& v = constants[key];
@@ -26,20 +31,78 @@ ValueTypeWrapper& MockGameState::operator[](std::string key){
 }
 
 
-ValueTypeWrapper ExpressionEvaluator::operator()(const ArgumentListExpression& structure){
-    return ValueTypeWrapper();
+std::vector<ValueTypeWrapper> handleArgumentList(const ArgumentList& structure, ExpressionEvaluator& eval){
+    std::cout << "handleArgumentList called! " << std::endl;
+    std::vector<ValueTypeWrapper> list;
+    for(auto item : structure.base_expr){
+        Expression expr = *item;
+        ValueTypeWrapper value = evaluateExpression(expr, eval);
+        list.emplace_back(std::move(value));
+    }
+    return list;
 }
+
+
 ValueTypeWrapper ExpressionEvaluator::operator()(std::monostate mono){
     return ValueTypeWrapper();
 }
 
-std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& value){
+
+std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrapper& callee, ArgumentList args){
+    ValueList calleeList = callee;
+    ValueList returnList;
+    MockGameState& c = *context;
+    std::string key = std::string(evaluateExpression(*args.base_expr[0], *this));
+    for(auto item : calleeList){
+        c.setValue(key, item.get());
+        bool insert = static_cast<bool>(evaluateExpression(*args.base_expr[1], *this));
+        if(insert)
+            returnList.emplace_back(item);
+    }
+    ValueTypeWrapper returnValue;
+    returnValue.value = returnList;
+    return returnValue;
+}
+
+std::optional<ValueTypeWrapper> ExpressionEvaluator::handleContains(ValueTypeWrapper& callee, ArgumentList args){
+    ValueList calleeList = callee;
+    std::vector<ValueTypeWrapper> arg_list = handleArgumentList(args, *this);
+    assert(arg_list.size() == 1);
+    
+    bool contains = false;
+    ValueTypeWrapper arg = arg_list[0];
+    for(auto item : calleeList){
+        if(item == arg)
+            contains = true;
+    }
+    ValueTypeWrapper returnValue;
+    returnValue.value = contains;
+    return returnValue;
+}
+
+ 
+
+std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args){
     std::cout << "handleBuiltIn called! " << std::endl;
     if(method_name == "size"){
-        auto list = boost::variant2::get_if<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&(value.value));
-        int x = list->size();
+        ValueList list = callee; //implicit conversion to list
+        int x = list.size();
         ValueTypeWrapper v(x);
         return v;
+
+    }else if(method_name == "upfrom"){
+        std::vector<ValueTypeWrapper> arg_list = handleArgumentList(args, *this);
+        assert(arg_list.size() == 1);
+        int limit = static_cast<int>(callee);
+        ValueTypeWrapper arg1 = arg_list[0];
+        int curr = static_cast<int>(arg1);
+
+        ValueList ret_list;
+        for(curr; curr <= limit;  curr++){
+            ret_list.emplace_back(ValueTypeWrapper{curr});
+        }
+        return ValueTypeWrapper(ret_list);
+        
     }else{
         return std::nullopt;
     }
@@ -72,6 +135,23 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& struc
     return curr;
 }
 
+
+ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& structure){
+    std::cout << "BooleanExpression visited! " << std::endl;
+    std::shared_ptr<Expression> left_hand = structure.lefthand;
+    std::shared_ptr<Expression> right_hand = structure.righthand;
+    std::string centerOperator = structure._operator;
+
+     if(centerOperator == "="){
+        ValueTypeWrapper left = evaluateExpression(*left_hand, *this);
+        ValueTypeWrapper right = evaluateExpression(*right_hand, *this);
+        bool equal = (right == left);
+        return ValueTypeWrapper(equal);
+    }else{
+        return ValueTypeWrapper{};
+    }
+}
+
 ValueTypeWrapper ExpressionEvaluator::operator()(const Number& structure){
     ValueTypeWrapper reduced_expr;
     reduced_expr.value = structure;
@@ -84,25 +164,17 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& struct
     std::shared_ptr<Expression> base_expr = structure.base_expr;
 
     BuiltIn method_name = structure.method_name;
-    ArgumentListExpression args = structure.list;
-    args.empty = true;
+    ArgumentList arg_list = structure.list;
 
-    if(args.empty){
-        ValueTypeWrapper reducedExpression = evaluateExpression(*base_expr, *this);
-        std::optional<ValueTypeWrapper> methodReturn = handleBuiltIn(method_name, reducedExpression);
+    ValueTypeWrapper reducedExpression = evaluateExpression(*base_expr, *this);
+    // std::vector<ValueTypeWrapper> args = handleArgumentList(arg_list, *this);
+    std::optional<ValueTypeWrapper> methodReturn = handleBuiltIn(method_name, reducedExpression, arg_list);
 
-        if(methodReturn.has_value())
-            return methodReturn.value();
+    if(methodReturn.has_value())
+        return methodReturn.value();
 
-        ValueTypeWrapper failed;
-        return failed;
-
-    }else{   
-        /*this else block will handle the case 
-        where there are arguments, stil TODO*/
-        ValueTypeWrapper emptyValue; 
-        return emptyValue;
-    } 
+    ValueTypeWrapper failed;
+    return failed;
 }
 
 ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs){
