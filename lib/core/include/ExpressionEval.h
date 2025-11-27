@@ -12,6 +12,7 @@ enum ExprType {
   COMPOUND_EXPR,
   EQUALITY,
   OR,
+  ADD,
   NEGATED,
   NUMBER,
   NONE
@@ -32,6 +33,12 @@ struct CallingExpression{
     std::shared_ptr<Expression> base_expr;
     BuiltIn method_name;
     ArgumentList list;
+};
+
+struct MathExpression{
+    std::shared_ptr<Expression> lefthand;
+    std::shared_ptr<Expression> righthand;
+    std::string _operator;
 };
 
 struct NegatedExpression{
@@ -58,7 +65,8 @@ using ExpressionType = std::variant<
     IdentifierExpression,
     CompoundExpression,
     BooleanExpression,
-    NegatedExpression
+    NegatedExpression,
+    MathExpression
 >; //to be visited by ExpressionEvaluator
 
 
@@ -90,6 +98,7 @@ struct ExpressionEvaluator{
     ValueTypeWrapper operator()(const CompoundExpression& structure);
     ValueTypeWrapper operator()(const BooleanExpression& structure);
     ValueTypeWrapper operator()(const NegatedExpression& structure);
+    ValueTypeWrapper operator()(const MathExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
     ValueTypeWrapper operator()(std::monostate mono);
 };

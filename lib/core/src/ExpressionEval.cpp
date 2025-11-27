@@ -49,10 +49,12 @@ ValueTypeWrapper ExpressionEvaluator::operator()(std::monostate mono){
 
 
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrapper& callee, ArgumentList args){
+    std::cout << "handleCollect called! " << std::endl;
     ValueList calleeList = callee;
     ValueList returnList;
     GameState& c = *context;
-    std::string key = std::string(evaluateExpression(*args.base_expr[0], *this));
+    Expression keyExpr = *(args.base_expr[0]);
+    std::string key = std::get<IdentifierExpression>(keyExpr.type);
     for(auto item : calleeList){
         c.setValue(key, item.get());
         bool insert = static_cast<bool>(evaluateExpression(*args.base_expr[1], *this));
@@ -104,9 +106,10 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn metho
             ret_list.emplace_back(ValueTypeWrapper{curr});
         }
         return ValueTypeWrapper(ret_list);
-        
     }else if(method_name == "contains"){
         return(handleContains(callee, args));
+    }else if(method_name == "collect"){
+        return(handleCollect(callee, args));
     }else{
         return std::nullopt;
     }
@@ -170,6 +173,23 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& struct
         bool booleanRight = static_cast<bool>(right);
         return ValueTypeWrapper((booleanLeft || booleanRight)); 
 
+    }else{
+        return ValueTypeWrapper{};
+    }
+}
+
+ValueTypeWrapper ExpressionEvaluator::operator()(const MathExpression& structure){
+    std::cout << "MathExpression visited! " << std::endl;
+    std::shared_ptr<Expression> left_hand = structure.lefthand;
+    std::shared_ptr<Expression> right_hand = structure.righthand;
+    std::string centerOperator = structure._operator;
+
+     if(centerOperator == "+"){
+        ValueTypeWrapper left = evaluateExpression(*left_hand, *this);
+        ValueTypeWrapper right = evaluateExpression(*right_hand, *this);
+        int leftNumber = static_cast<int>(left);
+        int rightNumber = static_cast<int>(right);
+        return ValueTypeWrapper{leftNumber+rightNumber};
     }else{
         return ValueTypeWrapper{};
     }

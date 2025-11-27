@@ -157,8 +157,6 @@ size is the builtIn method name, and the list of arguments inside ().
 */
 
 TEST_F(TreeInterpreterTests, evaluatingCallExpression){
-
-   
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     ts::Tree tree = tree4->parseGameSpec(newpath);
 
@@ -379,7 +377,6 @@ TEST_F(TreeInterpreterTests, callingExpressionContains){
 
     ExpressionEvaluator eval(gs);
     ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
-    std::cout << "CONTAINS TEST: " << reduced_expr.value.index() << std::endl;
     bool contains = static_cast<bool>(reduced_expr);
     EXPECT_EQ(contains, true);
 }
@@ -468,3 +465,51 @@ TEST_F(TreeInterpreterTests, evaluatingORExpression){
     bool result = static_cast<bool>(reduced_expr);
     EXPECT_EQ(result, true); //true since the winners array should be of size 0
 }
+
+//
+TEST_F(TreeInterpreterTests, evaluatingCollectBuiltIn){
+    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+    std::string source = tree4->retrieveFileContent(newpath);
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node collect_expr = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(3).getNamedChild(0).getNamedChild(2).getNamedChild(0).getNamedChild(0).getNamedChild(1).getNamedChild(1).getNamedChild(0).getNamedChild(0).getNamedChild(1);
+    Expression expression = tree4->buildExpression(collect_expr);
+    ExpressionType exprType = expression.type;
+    CallingExpression ce = std::get<CallingExpression>(exprType);
+
+    std::string weapon = "Rock";
+    ValueTypeWrapper weapon_wrapper;
+    weapon_wrapper.value = weapon;
+    ValueMap player;
+    player["weapon"] = weapon_wrapper;
+    ValueTypeWrapper player_wrapper;
+    player_wrapper.value = player;
+
+    ValueList elements;
+    elements.emplace_back(player_wrapper);
+    ValueTypeWrapper wrap_elements;
+    wrap_elements.value = elements;
+
+    ValueMap holdElements;
+    holdElements["elements"] = wrap_elements;
+    
+    ValueTypeWrapper outer;
+    outer.value = holdElements;
+    gs.setValue("players", outer);
+
+    ValueMap beats;
+    beats["beats"] = ValueTypeWrapper("Rock");
+    ValueTypeWrapper beats_wrapper;
+    beats_wrapper.value = beats;
+    gs.setValue("weapon", beats_wrapper);
+    ExpressionEvaluator eval(gs);
+    ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
+    ValueList winners = reduced_expr;
+    EXPECT_EQ(winners.size(), 1);
+    EXPECT_EQ(std::string(reduced_expr[0]["weapon"]), "Rock");
+}
+

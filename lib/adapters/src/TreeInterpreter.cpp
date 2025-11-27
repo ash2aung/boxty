@@ -818,6 +818,17 @@ TreeInterpreter::handleBooleanExpression(ts::Node parent){
 }
 
 ExpressionType 
+TreeInterpreter::handleMathExpression(ts::Node parent){
+    std::vector<ts::Node> children = getUnnamedChildrenNodes(parent);
+    assert(children.size() == 3);
+    MathExpression expression;
+    expression.lefthand = std::make_shared<Expression>(buildExpression(children[0]));
+    expression.righthand = std::make_shared<Expression>(buildExpression(children[2]));
+    expression._operator = lexicalLeafRetrieval(children[1], source_code);
+    return expression;
+}
+
+ExpressionType 
 TreeInterpreter::handleNegatedExpression(ts::Node parent){
     std::vector<ts::Node> children = getChildrenNodes(parent);
     assert(children.size() == 1);
@@ -842,22 +853,34 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<std::string_view> equalityComposition = {"expression", "=", "expression"};
     std::vector<std::string_view> orComposition = {"expression", "||", "expression"};
     std::vector<std::string_view> negatedExprComposition = {"!", "expression"};
+    std::vector<std::string_view> additionExprComposition = {"expression", "+", "expression"};
 
     if(expressionNodeCompositionV2 == negatedExprComposition){
         return NEGATED;
     }else if(expressionNodeCompositionV2 == orComposition){
         return OR;
-    }else if(expressionNodeComposition == callingExprComposition){
-        return CALLING_EXPR;
-    }else if(expressionNodeComposition == identifierExprComposition){
-        return IDENTIFIER_EXPR;
-    }else if(expressionNodeComposition == compoundExprComposition){
-        return COMPOUND_EXPR;
-    }else if(expressionNodeComposition == numLiteralComposition)
-        return NUMBER;
+    }
+    else if(expressionNodeCompositionV2 == additionExprComposition){
+        return ADD;
+    }
     else if(expressionNodeCompositionV2 == equalityComposition){
         return EQUALITY;
-    }else{
+    }
+    else if(expressionNodeComposition == callingExprComposition){
+        return CALLING_EXPR;
+    }
+    else if(expressionNodeComposition == callingExprComposition){
+        return CALLING_EXPR;
+    }
+    else if(expressionNodeComposition == identifierExprComposition){
+        return IDENTIFIER_EXPR;
+    }
+    else if(expressionNodeComposition == compoundExprComposition){
+        return COMPOUND_EXPR;
+    }
+    else if(expressionNodeComposition == numLiteralComposition)
+        return NUMBER;
+    else{
         return NONE;
     }
 }
@@ -887,6 +910,9 @@ ExpressionType TreeInterpreter::handleExpressionType(ExprType exprType, ts::Node
             break;
         case NEGATED:
             return handleNegatedExpression(expressionNode);
+            break;
+        case ADD:
+            return handleMathExpression(expressionNode);
             break;
         default:
             return std::monostate();
