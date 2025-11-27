@@ -30,12 +30,52 @@ void GameState::initializeFromSpec() {
 
     // Deep copy mutables from spec
     variables_     = vars;
+    ensureMap(variables_);
     perPlayer_     = ValueTypeWrapper(std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{});
     perAudience_   = ValueTypeWrapper(std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{});
 
     // Stores immutable for perplayer peraudience state
     perPlayerDefaults_   = perP;
     perAudienceDefaults_ = perA;
+    initializeLocalState();
+    initializeConfiguration();
+}
+void GameState::initializeLocalState(){
+     localState = ValueTypeWrapper(
+        std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{}
+    );
+}
+
+void GameState::initializeConfiguration() {
+    configuration_ = ValueTypeWrapper(
+        std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{}
+    );
+
+    auto& configMap = getOrCreateMap(configuration_);
+    for (const auto& key : spec_->setupConfigOrder) {
+        const auto& variant = spec_->setupConfigs.at(key);
+        std::visit([&](auto&& cfg){
+            using T = std::decay_t<decltype(cfg)>;
+            if constexpr (std::is_same_v<T, IntegerConfig>) {
+                if (cfg.defaultValue) configMap[key] = ValueTypeWrapper(*cfg.defaultValue);
+            }
+            else if constexpr (std::is_same_v<T, BooleanConfig>) {
+                if (cfg.defaultValue) configMap[key] = ValueTypeWrapper(*cfg.defaultValue);
+            }
+            else if constexpr (std::is_same_v<T, StringConfig>) {
+                if (cfg.defaultValue) configMap[key] = ValueTypeWrapper(*cfg.defaultValue);
+            }
+            else if constexpr (std::is_same_v<T, EnumConfig>) {
+                if (cfg.defaultValue) configMap[key] = ValueTypeWrapper(*cfg.defaultValue);
+            }
+            // JSON/QA/MC has no defaults so empty for now
+            else {
+                configMap[key] = ValueTypeWrapper(
+                    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{}
+                );
+            }
+        }, variant);
+    }
 }
 
 bool GameState::hasSpec() const noexcept {
@@ -45,6 +85,27 @@ bool GameState::hasSpec() const noexcept {
 const GameSpecification& GameState::getSpec() const noexcept {
     assert(spec_ && "GameState not attached to a GameSpecification");
     return *spec_;
+}
+
+void GameState::setConfiguration(
+    const std::unordered_map<std::string, ValueTypeWrapper>& configs) noexcept {
+
+    auto& base = getOrCreateMap(configuration_);
+    for (auto& [k, v] : configs) {
+        if (!validateConfigType(k, v)) {
+            std::cerr << std::format("Warning: invalid config type for key, ignoring\n", k);
+            continue;
+        }
+        base[k] = v; 
+    }
+}
+
+ValueTypeWrapper& GameState::getConfiguration() noexcept {
+    return configuration_;
+}
+
+const ValueTypeWrapper& GameState::getConfiguration() const noexcept {
+    return configuration_;
 }
 
 void GameState::addPlayer(const User& user) {
@@ -103,3 +164,48 @@ const ValueTypeWrapper& GameState::getPerAudience() const noexcept {
     return perAudience_; 
 }
 
+bool GameState::validateConfigType(const std::string& key,const ValueTypeWrapper& value) const {
+    const auto it = spec_->setupConfigs.find(key);
+    if (it == spec_->setupConfigs.end()) return false;
+
+    const ConfigVariant& variant = it->second;
+
+    return std::visit([&](auto&& cfg) -> bool {
+        using T = std::decay_t<decltype(cfg)>;
+
+        if constexpr (std::is_same_v<T, IntegerConfig>) {
+            return boost::variant2::holds_alternative<int>(value.value);
+        }
+        else if constexpr (std::is_same_v<T, BooleanConfig>) {
+            return boost::variant2::holds_alternative<bool>(value.value);
+        }
+        else if constexpr (std::is_same_v<T, StringConfig>) {
+            return boost::variant2::holds_alternative<std::string>(value.value);
+        }
+        else if constexpr (std::is_same_v<T, EnumConfig>) {
+            if (!boost::variant2::holds_alternative<std::string>(value.value)) 
+                return false;
+
+            const std::string& s = boost::variant2::get<std::string>(value.value);
+            return cfg.choices.contains(s);
+        }
+        else {
+            // for JSON/QA/MC empties 
+            return boost::variant2::holds_alternative<
+               std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>
+            >(value.value);
+        }
+    }, variant);
+}
+
+ValueTypeWrapper& GameState::operator[](const std::string& key){
+    std::vector<ValueTypeWrapper*> gameStateProperties = {&variables_, &configuration_, &perPlayer_, &perAudience_, &localState};
+    for(auto property : gameStateProperties){
+        ValueMap map = *property;
+        if(map.contains(key)){
+            return map[key].get();
+        }
+    }
+    static ValueTypeWrapper failed;
+    return failed;
+}

@@ -2,6 +2,7 @@
 #include "GameState.h"
 #include "User.h"
 #include "GameSpecification.h"
+#include "TreeInterpreter.h"
 #include <iostream>
 
 class GameStateTests : public ::testing::Test
@@ -80,3 +81,124 @@ TEST_F(GameStateTests, VerifyAudienceIsEmptyByDefault)
     auto& audMap = GameState::getOrCreateMap(gameState->getPerAudience());
     EXPECT_TRUE(audMap.empty());
 }
+
+// config tests
+TEST_F(GameStateTests, ConfigInitializesWithSpecDefaults)
+{
+    spec->setupConfigs.clear();
+    spec->setupConfigOrder.clear();
+    IntegerConfig ic;
+    ic.prompt = "Rounds";
+    ic.rangeMin = 1;
+    ic.rangeMax = 10;
+    ic.defaultValue = 3;
+
+    spec->setupConfigs["rounds"] = ic;
+    spec->setupConfigOrder = {"rounds"};
+    gameState = std::make_unique<GameState>(spec);
+    auto& map = GameState::getOrCreateMap(gameState->getConfiguration());
+    ASSERT_TRUE(map.contains("rounds"));
+    EXPECT_EQ(boost::variant2::get<int>(map["rounds"].get().value), 3);
+}
+
+TEST_F(GameStateTests, ConfigMutationDoesNotAffectSpec)
+{
+    IntegerConfig ic;
+    ic.prompt = "Rounds";
+    ic.rangeMin = 1;
+    ic.rangeMax = 10;
+    ic.defaultValue = 3;
+
+    spec->setupConfigs["rounds"] = ic;
+    spec->setupConfigOrder = {"rounds"};
+
+    gameState = std::make_unique<GameState>(spec);
+    // mutate config
+    gameState->setConfiguration({{"rounds", ValueTypeWrapper(4)}});
+    auto& stateMap = GameState::getOrCreateMap(gameState->getConfiguration());
+    EXPECT_EQ(boost::variant2::get<int>(stateMap["rounds"].get().value), 4);
+
+    const auto& specCfg = std::get<IntegerConfig>(spec->setupConfigs["rounds"]);
+    EXPECT_EQ(specCfg.defaultValue.value(), 3);
+}
+
+TEST_F(GameStateTests, SetConfigurationMergesWithDefaults)
+{
+    IntegerConfig ic;
+    ic.defaultValue = 3;
+    spec->setupConfigs["rounds"] = ic;
+
+    BooleanConfig bc;
+    bc.defaultValue = true;
+    spec->setupConfigs["publicVoting"] = bc;
+
+    spec->setupConfigOrder = {"rounds", "publicVoting"};
+    gameState = std::make_unique<GameState>(spec);
+
+    gameState->setConfiguration({{"rounds", ValueTypeWrapper(5)}});
+    auto& map = GameState::getOrCreateMap(gameState->getConfiguration());
+
+    EXPECT_EQ(boost::variant2::get<int>(map["rounds"].get().value), 5);
+    EXPECT_EQ(boost::variant2::get<bool>(map["publicVoting"].get().value), true);
+}
+
+TEST_F(GameStateTests, InvalidConfigKeyDoesNotOverride)
+{
+    // One valid config
+    IntegerConfig ic;
+    ic.defaultValue = 3;
+    spec->setupConfigs["rounds"] = ic;
+    spec->setupConfigOrder = {"rounds"};
+
+    gameState = std::make_unique<GameState>(spec);
+
+    // Invalid config entry
+    gameState->setConfiguration({{"nonsense", ValueTypeWrapper(100)}});
+
+    auto& map = GameState::getOrCreateMap(gameState->getConfiguration());
+
+    // default rounds should still exist
+    EXPECT_TRUE(map.contains("rounds"));
+    EXPECT_FALSE(map.contains("nonsense"));
+}
+TEST_F(GameStateTests, JsonLikeConfigsCreateEmpty)
+{
+    JsonConfig jc;
+    jc.prompt = "Enter JSON";
+
+    spec->setupConfigs["jsondata"] = jc;
+    spec->setupConfigOrder = {"jsondata"};
+
+    gameState = std::make_unique<GameState>(spec);
+
+    auto& map = GameState::getOrCreateMap(gameState->getConfiguration());
+    ASSERT_TRUE(map.contains("jsondata"));
+
+    // to check ValueMap, should be nothing else
+    using MapType = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
+    EXPECT_TRUE(boost::variant2::holds_alternative<MapType>(map["jsondata"].get().value));
+}
+
+TEST_F(GameStateTests, EnumConfigInitializesDefault)
+{
+    EnumConfig ec;
+    ec.prompt = "Choose mode";
+    ec.choices = {{"fast", "Fast mode"}, {"standard", "Standard mode"}};
+    ec.defaultValue = "fast";
+
+    spec->setupConfigs["mode"] = ec;
+    spec->setupConfigOrder = {"mode"};
+
+    gameState = std::make_unique<GameState>(spec);
+
+    auto& map = GameState::getOrCreateMap(gameState->getConfiguration());
+    EXPECT_EQ(boost::variant2::get<std::string>(map["mode"].get().value), "fast");
+}
+
+TEST_F(GameStateTests, InitializeFromGameSpec)
+{
+    TreeInterpreter interpreter;
+    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+}
+

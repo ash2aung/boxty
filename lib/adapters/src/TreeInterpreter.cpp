@@ -531,6 +531,7 @@ void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setup
             ts::Node valueNode = entry.getNamedChild(1);
             std::string key = extractStringValue(keyNode, source);
             specs.setupConfigs[key] = parseConfigItem(valueNode, source);
+            specs.setupConfigOrder.push_back(key);
         }
     }
 }
@@ -888,8 +889,7 @@ GameSpecification TreeInterpreter::createSpecification(std::string filename)
 
 void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_node)
 {
-    game_spec.name = "Rock_Paper_Scissors";
-    game_spec.num_rounds = std::pair(1, 5);
+    game_spec.name = "RockPaperScissors";
     game_spec.player_range = std::pair(2, 4);
     game_spec.audience = false;
     game_spec.public_voting = false;

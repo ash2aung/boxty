@@ -172,11 +172,14 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& struct
 
     if(methodReturn.has_value())
         return methodReturn.value();
-
     ValueTypeWrapper failed;
     return failed;
 }
 
+ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs, GameState& state){
+    context = std::make_shared<MockGameState>(gs);
+    sharedContext = std::make_shared<GameState>(state);
+}
 ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs){
     context = std::make_shared<MockGameState>(gs);
 }

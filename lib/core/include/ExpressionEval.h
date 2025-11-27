@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include "ValueType.h"
+#include "GameState.h"
 #include <variant>
 #include <utility>
 #include <memory>
@@ -69,14 +70,17 @@ struct MockGameState{
     void setValue(std::string key, ValueTypeWrapper& v);
 };
 
+
 struct ExpressionEvaluator{
     // ExpressionEvaluator
     std::shared_ptr<MockGameState> context;
+    std::shared_ptr<GameState> sharedContext;
     std::optional<ValueTypeWrapper> handleContains(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleCollect(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args);
 
     ExpressionEvaluator(MockGameState& gs);
+    ExpressionEvaluator(MockGameState& gs, GameState& state);
     ValueTypeWrapper operator()(const CallingExpression& structure);
     ValueTypeWrapper operator()(const IdentifierExpression& structure);
     ValueTypeWrapper operator()(const CompoundExpression& structure);
