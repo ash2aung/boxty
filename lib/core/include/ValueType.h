@@ -53,6 +53,7 @@ struct ValueTypeWrapper{
     operator std::string();
     operator std::string() const;
     operator List() const;
+    operator List&();
     operator Map() const;
     operator const Map&() const;
     operator Map&();

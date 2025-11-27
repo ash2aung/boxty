@@ -45,7 +45,8 @@ public:
     bool validateConfigType(const std::string& key,const ValueTypeWrapper& value) const;
     void initializeLocalState();
     ValueTypeWrapper& operator[](const std::string& key);
-    
+    void setValue(const std::string& key, ValueTypeWrapper& value);
+
 private:
     std::shared_ptr<const GameSpecification> spec_; 
     ValueTypeWrapper configuration_;

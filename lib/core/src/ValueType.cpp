@@ -103,6 +103,16 @@ ValueTypeWrapper::operator List() const{
         throw std::runtime_error("implicit conversion to vector failed");
     }
 }
+ValueTypeWrapper::operator List&(){
+   if (auto *val = boost::variant2::get_if<List>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to read-only map failed");
+    }
+}
 
 ValueTypeWrapper::operator Map() const{
      if (const Map *val = boost::variant2::get_if<Map>(&value))

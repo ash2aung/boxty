@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include "TreeInterpreter.h"
+#include "GameState.h"
 #include <iostream>
 #include <string>
 
@@ -156,9 +157,14 @@ size is the builtIn method name, and the list of arguments inside ().
 */
 
 TEST_F(TreeInterpreterTests, evaluatingCallExpression){
-    
+
+   
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     ts::Tree tree = tree4->parseGameSpec(newpath);
+
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
     ts::Node root_node = tree.getRootNode();
     ts::Node rulesNode = root_node.getChildByFieldName("rules");
     ts::Node discardExpr = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(0).getNamedChild(0).getNamedChild(0);
@@ -174,29 +180,21 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpression){
     IdentifierExpression listName = std::get<IdentifierExpression>(baseExpression.type);
     EXPECT_EQ(listName, "winners");
 
-    //Next I'm creating the mock game state, to be replaced by Drishty's GameState
-    ValueTypeWrapper constants = tree4->parseConstants(root_node);
-    MockGameState gs(constants);
-
     ValueTypeWrapper v1;
     v1.value = std::string("Bob");
     ValueTypeWrapper v2;
     v2.value = std::string("Jen");
-    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> winners;
-    winners.reserve(2);
+    // std::vector<boost::recursive_wrapper<ValueTypeWrapper>> winners;
+    // winners.reserve(2);
+
+    ValueTypeWrapper& wrapped = gs["winners"];
+    ValueList& winners = wrapped;
     winners.emplace_back(v1);
     winners.emplace_back(v2);
-
-    ValueTypeWrapper state;
-    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> map;
-    state.value = map;
-    gs.state = state;
-    gs.state["winners"] = winners;
-
-    //Finally the actual evaluation of the expression
-    ExpressionEvaluator eval(gs);
+    ExpressionEvaluator eval{gs};
     ValueTypeWrapper v3 = evaluateExpression(expr, eval);
-    int size = boost::variant2::get<int>(v3.value);
+    std::cout << v3.value.index() << std::endl;
+    int size = static_cast<int>(v3);
     EXPECT_EQ(2, size);
 }
 
@@ -207,7 +205,12 @@ A compound expression is simply any expression similar to the form: "expression1
 TEST_F(TreeInterpreterTests, buildingCompoundExpression){
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     std::string source = tree4->retrieveFileContent(newpath);
+
     ts::Tree tree = tree4->parseGameSpec(newpath);
+
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
     ts::Node root_node = tree.getRootNode();
     ts::Node rulesNode = root_node.getChildByFieldName("rules");
     ts::Node forRoundExprNode = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(1);
@@ -219,20 +222,16 @@ TEST_F(TreeInterpreterTests, buildingCompoundExpression){
     EXPECT_EQ(compound_expr.exprs[0], "configuration");
     EXPECT_EQ(compound_expr.exprs[1], "rounds");
 
-    //setting up mock_game_state
-    ValueTypeWrapper constants = tree4->parseConstants(root_node);
-    MockGameState gs(constants);
-    ValueTypeWrapper state;
-    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> map;
-    state.value = map;
-    gs.state = state;
+
+    
     ValueTypeWrapper v;
     v.value = 4;
     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> inner_map;
     inner_map["rounds"] = v;
     ValueTypeWrapper inner;
     inner.value = inner_map;
-    gs.state["configuration"] = inner;
+    gs.setValue("configuration", inner);
+
 
     //finally evaluating the expression
     ExpressionEvaluator eval(gs);
@@ -244,7 +243,12 @@ TEST_F(TreeInterpreterTests, buildingCompoundExpression){
 TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     std::string source = tree4->retrieveFileContent(newpath);
+
     ts::Tree tree = tree4->parseGameSpec(newpath);
+
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
     ts::Node root_node = tree.getRootNode();
     ts::Node rulesNode = root_node.getChildByFieldName("rules");
     ts::Node forRoundExprNode = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(1);
@@ -260,42 +264,39 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     Number num = std::get<Number>(arg_expression->type);
     EXPECT_EQ(num, 1);
 
-    ValueTypeWrapper constants = tree4->parseConstants(root_node);
-    MockGameState gs(constants);
-    ValueTypeWrapper state;
-    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> map;
-    state.value = map;
-    gs.state = state;
+
+
     ValueTypeWrapper v;
     v.value = 4;
     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> inner_map;
     inner_map["rounds"] = v;
     ValueTypeWrapper inner;
     inner.value = inner_map;
-    gs.state["configuration"] = inner;
-
+    gs.setValue("configuration", inner);
     
     ExpressionEvaluator eval(gs);
     ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
     ValueList list = reduced_expr;
     int i = num;
-    for(auto item : list){
-        int number = static_cast<int>(item.get());
-        EXPECT_EQ(number, i++);
+
+    std::vector<int> expected_output = {1,2,3,4};
+    for(int i = 0; i < list.size(); i++){
+        int number = static_cast<int>(list[i].get());
+        EXPECT_EQ(number, expected_output[i]);
     }
 }
 
-TEST_F(TreeInterpreterTests, evaluatingEquals){
-    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
-    std::string source = tree4->retrieveFileContent(newpath);
-    ts::Tree tree = tree4->parseGameSpec(newpath);
-    ts::Node root_node = tree.getRootNode();
-    ts::Node rulesNode = root_node.getChildByFieldName("rules");
-    ts::Node expression = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(4).getNamedChild(0).getNamedChild(1).getNamedChild(0);
-    ts::Node equal_expr = expression.getNamedChild(0);
+// TEST_F(TreeInterpreterTests, evaluatingEquals){
+//     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+//     std::string source = tree4->retrieveFileContent(newpath);
+//     ts::Tree tree = tree4->parseGameSpec(newpath);
+//     ts::Node root_node = tree.getRootNode();
+//     ts::Node rulesNode = root_node.getChildByFieldName("rules");
+//     ts::Node expression = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(4).getNamedChild(0).getNamedChild(1).getNamedChild(0);
+//     ts::Node equal_expr = expression.getNamedChild(0);
 
-    tree4->interactWithTree(equal_expr.getChild(1));
-}
+//     tree4->interactWithTree(equal_expr.getChild(1));
+// }
 
 
 

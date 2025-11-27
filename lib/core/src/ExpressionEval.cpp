@@ -51,7 +51,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(std::monostate mono){
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrapper& callee, ArgumentList args){
     ValueList calleeList = callee;
     ValueList returnList;
-    MockGameState& c = *context;
+    GameState& c = *context;
     std::string key = std::string(evaluateExpression(*args.base_expr[0], *this));
     for(auto item : calleeList){
         c.setValue(key, item.get());
@@ -87,6 +87,7 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn metho
     if(method_name == "size"){
         ValueList list = callee; //implicit conversion to list
         int x = list.size();
+        std::cout << "LIST_SIZE: " << x << std::endl;
         ValueTypeWrapper v(x);
         return v;
 
@@ -112,7 +113,7 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn metho
 ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& structure){
     std::cout << "IdentifierExpression visited! " << std::endl;
     std::string key = structure;
-    MockGameState& c = *context;
+    GameState& c = *context;
     ValueTypeWrapper& v = c[key];
     return v;
 }
@@ -121,7 +122,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& struc
     std::cout << "CompoundExpression visited! " << std::endl;
     std::vector<IdentifierExpression> list = structure.exprs;
     assert(list.size() > 1);
-    MockGameState& gameContext = *context;
+    GameState& gameContext = *context;
     ValueTypeWrapper curr;
     bool hasValue = false;
     for(IdentifierExpression identifier : list){
@@ -145,8 +146,11 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& struct
      if(centerOperator == "="){
         ValueTypeWrapper left = evaluateExpression(*left_hand, *this);
         ValueTypeWrapper right = evaluateExpression(*right_hand, *this);
-        bool equal = (right == left);
+        bool equal = false;
+        if(left == right)
+            equal = true;
         return ValueTypeWrapper(equal);
+        
     }else{
         return ValueTypeWrapper{};
     }
@@ -176,12 +180,15 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& struct
     return failed;
 }
 
-ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs, GameState& state){
-    context = std::make_shared<MockGameState>(gs);
-    sharedContext = std::make_shared<GameState>(state);
-}
-ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs){
-    context = std::make_shared<MockGameState>(gs);
+// ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs, GameState& state){
+//     context = std::make_shared<MockGameState>(gs);
+//     sharedContext = std::make_shared<GameState>(state);
+// }
+// ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs){
+//     context = std::make_shared<MockGameState>(gs);
+// }
+ExpressionEvaluator::ExpressionEvaluator(GameState& gs){
+    context = std::make_shared<GameState>(gs);
 }
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec){
