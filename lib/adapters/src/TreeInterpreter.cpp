@@ -752,6 +752,12 @@ TreeInterpreter::handleNumber(ts::Node parent){
     Number expression = std::stoi(lexicalLeafRetrieval(child, source_code)); //string to int
     return expression;
 }
+ExpressionType TreeInterpreter::handleBoolean(ts::Node parent){
+    std::cout << "handleBoolean called!" << std::endl;
+    ts::Node child = parent.getNamedChild(0);
+    Boolean expression = lexicalLeafRetrieval(child.getNamedChild(0), source_code) == "true" ? true : false; 
+    return expression;
+}
 
 ExpressionType
 TreeInterpreter::handleCompoundExpression(ts::Node parent){
@@ -850,6 +856,7 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<std::string_view> identifierExprComposition = {"identifier"};
     std::vector<std::string_view> compoundExprComposition = {"expression", "identifier"};
     std::vector<std::string_view> numLiteralComposition = {"number"};
+    std::vector<std::string_view> booleaniteralComposition = {"boolean"};
     std::vector<std::string_view> equalityComposition = {"expression", "=", "expression"};
     std::vector<std::string_view> orComposition = {"expression", "||", "expression"};
     std::vector<std::string_view> negatedExprComposition = {"!", "expression"};
@@ -913,6 +920,9 @@ ExpressionType TreeInterpreter::handleExpressionType(ExprType exprType, ts::Node
             break;
         case ADD:
             return handleMathExpression(expressionNode);
+            break;
+        case BOOL:
+            return handleBoolean(expressionNode);
             break;
         default:
             return std::monostate();

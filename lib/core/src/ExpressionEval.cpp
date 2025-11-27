@@ -200,6 +200,11 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const Number& structure){
     reduced_expr.value = structure;
     return reduced_expr;
 }
+ValueTypeWrapper ExpressionEvaluator::operator()(const Boolean& structure){
+    ValueTypeWrapper reduced_expr;
+    reduced_expr.value = structure;
+    return reduced_expr;
+}
 
 
 ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& structure){

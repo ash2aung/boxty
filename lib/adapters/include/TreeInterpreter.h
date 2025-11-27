@@ -81,6 +81,7 @@ public:
     ExpressionType handleNegatedExpression(ts::Node parent);
     ExpressionType handleMathExpression(ts::Node parent);
     ExpressionType handleNumber(ts::Node parent);
+    ExpressionType handleBoolean(ts::Node parent);
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
 
 private:

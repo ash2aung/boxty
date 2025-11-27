@@ -15,6 +15,7 @@ enum ExprType {
   ADD,
   NEGATED,
   NUMBER,
+  BOOL,
   NONE
 };
 
@@ -58,9 +59,12 @@ struct BooleanExpression{
     std::string _operator;
 };
 
+using Boolean = bool;
+
 using ExpressionType = std::variant<
     std::monostate,
     Number,
+    Boolean,
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
@@ -100,6 +104,7 @@ struct ExpressionEvaluator{
     ValueTypeWrapper operator()(const NegatedExpression& structure);
     ValueTypeWrapper operator()(const MathExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
+    ValueTypeWrapper operator()(const Boolean& structure);
     ValueTypeWrapper operator()(std::monostate mono);
 };
 
