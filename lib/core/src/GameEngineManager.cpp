@@ -766,24 +766,21 @@ GameEngineManager::executeCmdClose(networking::Connection c) {
 
 void
 GameEngineManager::executeCmdGameHelp(networking::Connection c) {
-    if (!isInSession(c)) { // Allow users to view general game help even if not in a session
-        addPendingMessage(c, "[HELP] You are not in a session.");
-        return;
-    }    addPendingMessage(c, "[HELP] Use the following commands: \n"
+    addPendingMessage(c, "[HELP] Use the following commands: \n"
     " === [Help Commands] ====                            \n"
-    "  /name            - Change your user name\n"
-    "  /create          - Create a new game\n"
-    "  /join            - Join an existing game by invite code\n"
-    "  /list            - List all public game session rooms\n"
-    "  /help            - Show help message\n"
+    "  /name <new name>         - Change your user name\n"
+    "  /create                  - Create a new game\n"
+    "  /join <invite code>      - Join an existing game by invite code\n"
+    "  /list                    - List all public game session rooms\n"
+    "  /help                    - Show help message\n"
     " === [Game Commands] ===                           \n"
-    "  /start           - Game creator can start the game when ready\n"
-    "  /restart         - Game creator can restart the game if it has already started\n"
-    "  /close           - Game creator can close and end a game session\n"
-    "  /leave           - Leave current game session room\n"
-    "  /mute            - Turn on/off Lobby chat"
-    "  /game            - See game info, including list of available moves\n"
-    "  /lobby <message> - Send a message to the lobby chat\n"
+    "  /start                   - Game creator can start the game when ready\n"
+    "  /restart                 - Game creator can restart the game if it has already started\n"
+    "  /close                   - Game creator can close and end a game session\n"
+    "  /leave                   - Leave current game session room\n"
+    "  /mute                    - Turn on/off Lobby chat\n"
+    "  /game                    - See game info, including list of available moves\n"
+    "  /lobby <message>         - Send a message to the lobby chat\n"
     );
 }
 
