@@ -9,7 +9,6 @@
 #include <memory>
 #include "ValueType.h"
 
-
 // Base configuration item
 struct ConfigItem {
     std::string kind;

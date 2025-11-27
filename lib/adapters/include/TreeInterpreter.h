@@ -59,6 +59,9 @@ public:
     
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
+    ValueTypeWrapper parseVariables(ts::Node variables_node);
+    ValueTypeWrapper parsePerPlayer(ts::Node per_player_node);
+    ValueTypeWrapper parsePerAudience(ts::Node per_audience_node);
 
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
