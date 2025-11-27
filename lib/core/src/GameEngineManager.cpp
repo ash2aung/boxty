@@ -782,7 +782,7 @@ GameEngineManager::executeCmdGameHelp(networking::Connection c) {
     "  /close           - Game creator can close and end a game session\n"
     "  /leave           - Leave current game session room\n"
     "  /mute            - Turn on/off Lobby chat"
-    "  /game            - See game info\n"
+    "  /game            - See game info, including list of available moves\n"
     "  /lobby <message> - Send a message to the lobby chat\n"
     );
 }

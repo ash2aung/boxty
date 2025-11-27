@@ -336,7 +336,7 @@ struct PendingCreation {                           // event handling for '/creat
 	void executeCmdGame(networking::Connection c);
 
 	// -------------------------------------------------------------------------
-	// Disconnect Handler + Flow Checks
+	// Game Help
 	// -------------------------------------------------------------------------
 
 	// Shows game help information
