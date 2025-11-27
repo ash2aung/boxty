@@ -1214,27 +1214,26 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
-
-// TODO REMOVE BEFORE FINAL SUBMISSION
-// DEBUGGING USE ONLY
-
+// ============================================================================
+//  TODO: Remove before Final
+// ============================================================================
 
 void
 GameEngineManager::executeCmdDebugGame(networking::Connection c) {
     if (!isInSession(c)) {
-        addPendingMessage(c, "[DEBUGGAME] You are not in a session.");
+        addPendingMessage(c, "[DEBUG GAME] You are not in a session.");
         return;
     }
     const std::string code = userCurrentSession_.at(c);
     auto it = sessions_.find(code);
     if (it == sessions_.end()) {
-        addPendingMessage(c, "[DEBUGGAME] Session vanished.");
+        addPendingMessage(c, "[DEBUG GAME] Session vanished.");
         return;
     }
     GameSession& session = it->second;
     GameEngine* engine = getGameEngine(code);
     if (!engine) {
-        addPendingMessage(c, "[DEBUGGAME] Engine missing.");
+        addPendingMessage(c, "[DEBUG GAME] Engine missing.");
         return;
     }
     std::ostringstream oss;
@@ -1312,8 +1311,6 @@ GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
-// TODO Remove for final submission
-
 void
 GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
@@ -1352,3 +1349,61 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
         broadcastToLobby("[INFO] New PRIVATE DEBUG session created.");
     addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
 }
+
+void GameEngineManager::executeCmdDebugAdd(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[DEBUG ADD] You are not in a session.");
+        return;
+    }
+    if (!users_) {
+        addPendingMessage(c, "[DEBUG ADD] Internal error: users_ pointer not set.");
+        return;
+    }
+    std::string code = userCurrentSession_[c];
+    auto& session = sessions_.at(code);
+    auto* engine = getGameEngine(code);
+    if (!engine) {
+        addPendingMessage(c, "[DEBUG ADD] Engine not running for this session.");
+        return;
+    }
+    int maxPlayers = session.maxPlayers();
+    int existingPlayers = session.playersCount();
+    int freeSlots = maxPlayers - existingPlayers;
+    int addedPlayers = 0;
+    int addedAudience = 0;
+    for (auto& [conn, user] : *users_) {
+        if (conn == c) continue;                         // skip owner
+        if (userCurrentSession_.contains(conn)) continue; // skip users already in a session
+        std::string name = user.getName();
+        // Add as PLAYER if possible
+        if (freeSlots > 0) {
+            session.addPlayer(conn);
+            freeSlots--;
+            GameOutput out;
+            engine->addPlayer(name, out);
+            deliverEngineOutput(code, out);
+            userCurrentSession_[conn] = code;
+            setUserRoom(conn, code);
+            lobbyMuted_.insert(conn);
+            // tell the user and the room
+            addPendingMessage(conn, "[ROOM " + code + "] You were added as PLAYER.");
+            broadcastToSession(code, "[ROOM " + code + "] " + name + " joined as a player.");
+            addedPlayers++;
+            continue;
+        }
+        // Otherwise add as AUDIENCE (if allowed)
+        if (session.audienceAllowed()) {
+            session.addAudience(conn);
+            userCurrentSession_[conn] = code;
+            setUserRoom(conn, code);
+            lobbyMuted_.insert(conn);
+            addPendingMessage(conn, "[ROOM " + code + "] You were added as AUDIENCE.");
+            broadcastToSession(code, "[ROOM " + code + "] " + name + " joined as audience.");
+            addedAudience++;
+        }
+    }
+    addPendingMessage(c,
+        "[DEBUG ADD] Done. Added " + std::to_string(addedPlayers) +
+        " players, " + std::to_string(addedAudience) + " audience.");
+}
+

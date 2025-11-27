@@ -28,6 +28,7 @@ CommandRouter::CommandRouter(Lobby& lobby, GameEngineManager& gem)
     commands_["/debuglobby"]  = [this](auto c, auto a){ gem_.executeCmdDebugLobby(c); };
     commands_["/debuggame"]   = [this](auto c, auto a){ gem_.executeCmdDebugGame(c); };
     commands_["/debugcreate"] = [this](auto c, auto a){ gem_.executeCmdDebugCreate(c); };
+    commands_["/debugadd"]   = [this](auto c, auto a){ gem_.executeCmdDebugAdd(c); };
 }
 
 

@@ -402,7 +402,12 @@ struct PendingCreation {                           // event handling for '/creat
 	// DEBUG COMMANDS
 	// -------------------------------------------------------------------------
 
-	// COMMAND: Shows detailed debug info about the current user,
+
+    // COMMAND: Automatically adds all existing players to session.
+    // Reason: Laziness, ease of testing, and formally: Dev tool used to quickly add all players to a session for testing purposes.
+    void executeCmdDebugAdd(networking::Connection c);
+
+	// COMMAND: Shows detailed debug info about the current users,
 	// including room, mute state, creation/join flow, etc.
 	// Reason: Dev tool used to inspect internal state of a single user.
 	void executeCmdDebugLobby(networking::Connection c);
