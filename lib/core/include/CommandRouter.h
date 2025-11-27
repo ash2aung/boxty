@@ -18,4 +18,5 @@ public:
 private:
 	Lobby& lobby_;	// Dependency injection
 	GameEngineManager& gem_; // Dependency injection
+	std::unordered_map<std::string, std::function<void(networking::Connection, const std::string&)>> commands_; // Map of commands to their respective handlers
 };

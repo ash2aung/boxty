@@ -250,7 +250,7 @@ bool
 Lobby::onMessage(Connection c, const std::string& text)  {
     std::string cmd, args;
     splitUserInput(text, cmd, args);
-    if (isUnregistered(c)) {
+    if (isUnregistered(c)) { // user is not registered, using '/' commands is not allowed
         if (!text.empty() && text[0] == '/') {
             rejectCommandBeforeNaming(c);
             return true;
@@ -258,12 +258,12 @@ Lobby::onMessage(Connection c, const std::string& text)  {
         executeCmdName(c, text);
         return true;
     }
-    if (isRenaming(c)) {
+    if (isRenaming(c)) { // user is in the process of renaming
         renaming_.erase(c);
         executeCmdName(c, args);
         return true;
     }
-    if (gem_->isCreating(c)) {
+    if (gem_->isCreating(c)) { // user is in the process of creating
         gem_->executeCmdCreate(c, args);  // pass args only
         return true;
     }
@@ -277,14 +277,11 @@ Lobby::onMessage(Connection c, const std::string& text)  {
     }
     if (!cmd.empty())
         return router_->route(c, cmd, args);
-    if (gem_->isInSession(c)) {
-        gem_->executeCmdRoomChat(c, args);
-        return true;
-    }
-    else {
-        executeCmdLobbyChat(c, args);
-        return true;
-    }
+    if (gem_->isInSession(c))
+        gem_->executeCmdRoomChat(c, text);
+    else
+        executeCmdLobbyChat(c, text);
+    return true;
 }
 
 // TODO IOMANAGER
@@ -300,19 +297,17 @@ Lobby::exportPendingMessages(std::deque<Message>& outbox) {
 // /help
 // -----------------------------------------------------------------------------
 void Lobby::executeCmdHelp(networking::Connection c) {
+    if (gem_->isInSession(c)) {
+        gem_->executeCmdGameHelp(c); // When in session specific commands, along with regular commands
+        return;
+    }
     addPendingMessage(c, "[HELP] Use the following commands: \n"
     " [Help Commands]                            \n"
     "  /name            - Change your user name\n"
     "  /create          - Create a new game\n"
     "  /join            - Join an existing game by invite code\n"
     "  /list            - List all public game session rooms\n"
-    "  /help            - Show help message\n"
-    " [Game Commands]                            \n"
-    "  /start           - Game creator can start the game when ready\n"
-    "  /close           - Game creator can close and end a game session\n"
-    "  /leave           - Leave current game session room\n"
-    "  /mute            - Turn on/off Lobby chat"
-    "  /game            - See game info\n");
+    "  /help            - Show help message");
 }
 
 // -----------------------------------------------------------------------------

@@ -765,6 +765,31 @@ GameEngineManager::executeCmdClose(networking::Connection c) {
 
 
 void
+GameEngineManager::executeCmdGameHelp(networking::Connection c) {
+    if (!isInSession(c)) { // Allow users to view general game help even if not in a session
+        addPendingMessage(c, "[HELP] You are not in a session.");
+        return;
+    }    addPendingMessage(c, "[HELP] Use the following commands: \n"
+    " === [Help Commands] ====                            \n"
+    "  /name            - Change your user name\n"
+    "  /create          - Create a new game\n"
+    "  /join            - Join an existing game by invite code\n"
+    "  /list            - List all public game session rooms\n"
+    "  /help            - Show help message\n"
+    " === [Game Commands] ===                           \n"
+    "  /start           - Game creator can start the game when ready\n"
+    "  /restart         - Game creator can restart the game if it has already started\n"
+    "  /close           - Game creator can close and end a game session\n"
+    "  /leave           - Leave current game session room\n"
+    "  /mute            - Turn on/off Lobby chat"
+    "  /game            - See game info\n"
+    "  /lobby <message> - Send a message to the lobby chat\n"
+    );
+}
+
+
+
+void
 GameEngineManager::executeCmdLeave(networking::Connection c) {
     ExitResult r = leaveSession(c);
     if (!r.wasInSession) {
@@ -1250,10 +1275,8 @@ GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
         addPendingMessage(c, "[ERROR] No user map bound.");
         return;
     }
-
     std::ostringstream oss;
     oss << "[DEBUG] Current User Status\n";
-
     for (auto& kv : *users_) {
         networking::Connection userConn = kv.first;
         const User& user = kv.second;
@@ -1270,7 +1293,6 @@ GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
             << " | Conn=" << userConn.id
             << " | " << location
             << " | muted=" << (muted ? "yes" : "no");
-
         // Creation step info
         if (creating) {
             auto& pc = creating_.at(userConn);
@@ -1295,45 +1317,38 @@ GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
 void
 GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
-        addPendingMessage(c, "[DEBUGCREATE] Leave current session first.");
+        addPendingMessage(c, "[DEBUG CREATE] Leave current session first.");
         return;
     }
     TreeInterpreter ti;
-    GameSpecification spec;
-    try {
-        spec = ti.createSpecification("RockPaperScissors.txt");
-    } catch (...) {
-        addPendingMessage(c, "[ERROR] Failed to load RockPaperScissors.txt");
-        return;
-    }
+    auto specPtr = std::make_shared<GameSpecification>(ti.createSpecification("RockPaperScissors.txt"));
     const int maxPlayers = 2;
-    const int rounds     = 3;
-    const bool audienceAllowed = true;
-    const bool roomVisibility = true;
+    const int rounds = 3;
+    const bool isPublic = true;
     std::string code = generateSessionCode();
-    auto specPtr = std::make_shared<const GameSpecification>(spec);
+    std::shared_ptr<const GameSpecification> constSpecPtr = specPtr;
     GameSession gs{
-        code,
+        code,         // room ID
         c,            // owner
-        specPtr,
+        constSpecPtr, // spec
         maxPlayers,   // max players
         rounds,       // rounds
-        roomVisibility
+        isPublic,     // public
     };
-    gs.setAudienceAllowed(audienceAllowed);
+    gs.setAudienceAllowed(false);
     sessions_.emplace(code, std::move(gs));
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
-    // ensure g_sessionEngines is populated
-    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    g_sessionEngines[code] = std::make_unique<GameEngine>(*specPtr, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
     for (auto& line : out.publicLines)
     broadcastToSession(sessions_.at(code), "[ROOM " + code + "] " + line);
-    if (broadcastToLobby && roomVisibility) {
+    if (broadcastToLobby && isPublic)
         broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
-    }
-    addPendingMessage(c, "[DEBUGCREATE] RPS session created instantly. Code: " + code);
+    else if (!isPublic)
+        broadcastToLobby("[INFO] New PRIVATE DEBUG session created.");
+    addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
 }

@@ -134,7 +134,6 @@ struct PendingCreation {                           // event handling for '/creat
 
 	// TODO Wishlist: IOManager will handle (addPendingMessage, broadcastToLobby)
 
-
 	// Sends a message to an individual user
 	// In: Connection ID, Message Text
 	// Return: None
@@ -336,6 +335,14 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: None
 	void executeCmdGame(networking::Connection c);
 
+	// -------------------------------------------------------------------------
+	// Disconnect Handler + Flow Checks
+	// -------------------------------------------------------------------------
+
+	// Shows game help information
+	// In: Connection ID
+	// Return: None
+	void executeCmdGameHelp(networking::Connection c);
 
 	// -------------------------------------------------------------------------
 	// Disconnect Handler + Flow Checks
@@ -409,12 +416,9 @@ struct PendingCreation {                           // event handling for '/creat
 	// Reason: Dev shortcut to quickly create a test game without running /create flow over and over
 	void executeCmdDebugCreate(networking::Connection c);
 
-
 	// COMMAND: Shows detailed debug info about the current game engine
 	// Reason: Dev tool used to inspect internal state of a single game engine.
 	void executeCmdDebugGame(networking::Connection c);
-
-
 
 private:
 
