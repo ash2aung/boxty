@@ -66,6 +66,7 @@ TEST_F(TreeInterpreterTests, parseGameSpecs)
     EXPECT_EQ(end, 1294);
     //the above EXPECT_EQ just checks if the tree was properly parsed based off the root node's byte range
 }
+
 TEST_F(TreeInterpreterTests, parsingOfConstants)
 {
     std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
@@ -88,6 +89,64 @@ TEST_F(TreeInterpreterTests, parsingOfConstants)
         std::string beats = (constants["weapons"][i]["beats"]);
         EXPECT_EQ(beats, validationListBeats[i]);
     }
+}
+
+TEST_F(TreeInterpreterTests, parseVariables)
+{
+    std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos) {
+        newpath = newpath.substr(pos);
+    }
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree3->parseGameSpec(newpath);
+    ts::Node root = tree.getRootNode();
+    ValueTypeWrapper variables = tree3->parseVariables(root);
+    // debug 
+    std::cout << "VARIABLE KEYS:\n";
+    for (auto &pair : boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(variables.value)) {
+        std::cout << "[" << pair.first << "]\n";
+    }
+    //  Check that "winners" exists
+    ASSERT_NO_THROW(variables["winners"]);
+    // Check it's a list
+    ValueTypeWrapper winnersWrapper = variables["winners"];
+    ASSERT_TRUE(boost::variant2::holds_alternative<
+        std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(winnersWrapper.value));
+
+    auto &list = boost::variant2::get<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(winnersWrapper.value);
+    EXPECT_EQ(list.size(), 0);
+}
+
+TEST_F(TreeInterpreterTests, parsePerPlayer)
+{
+    std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos){
+        newpath = newpath.substr(pos);
+    }
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree3->parseGameSpec(newpath);
+    ts::Node root = tree.getRootNode();
+    ValueTypeWrapper perPlayer = tree3->parsePerPlayer(root);
+    ValueTypeWrapper winsWrapper = perPlayer["wins"];
+    ASSERT_TRUE(boost::variant2::holds_alternative<int>(winsWrapper.value));
+    int wins = boost::variant2::get<int>(winsWrapper.value);
+    EXPECT_EQ(wins, 0);
+}
+
+TEST_F(TreeInterpreterTests, parsePerAudience)
+{
+    std::string newpath = tree3->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos){
+        newpath = newpath.substr(pos);
+    }
+    EXPECT_EQ("bin/resources/specs/RockPaperScissors.txt", newpath);
+    ts::Tree tree = tree3->parseGameSpec(newpath);
+    ts::Node root = tree.getRootNode();
+    ValueTypeWrapper perAudience = tree3->parsePerAudience(root);
+    EXPECT_TRUE(perAudience.isEmptyMap());
 }
 
 /*
@@ -181,5 +240,3 @@ TEST_F(TreeInterpreterTests, buildingCompoundExpression){
     int num_of_rounds = static_cast<int>(reduced_expr); /*You can explicitly cast a ValueTypeWrapper into an int.*/
     EXPECT_EQ(num_of_rounds, 4); 
 }
-
-
