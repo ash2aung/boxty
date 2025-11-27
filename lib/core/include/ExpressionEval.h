@@ -11,6 +11,7 @@ enum ExprType {
   IDENTIFIER_EXPR,
   COMPOUND_EXPR,
   EQUALITY,
+  NEGATED,
   NUMBER,
   NONE
 };
@@ -32,6 +33,9 @@ struct CallingExpression{
     ArgumentList list;
 };
 
+struct NegatedExpression{
+    std::shared_ptr<Expression> base;
+};
 
 using IdentifierExpression = std::string;
 
@@ -52,7 +56,8 @@ using ExpressionType = std::variant<
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
-    BooleanExpression
+    BooleanExpression,
+    NegatedExpression
 >; //to be visited by ExpressionEvaluator
 
 
@@ -72,20 +77,18 @@ struct MockGameState{
 
 
 struct ExpressionEvaluator{
-    // ExpressionEvaluator
-    // std::shared_ptr<MockGameState> context;
+    
     std::shared_ptr<GameState> context;
     std::optional<ValueTypeWrapper> handleContains(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleCollect(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args);
 
     ExpressionEvaluator(GameState& gs);
-    // ExpressionEvaluator(MockGameState& gs);
-    // ExpressionEvaluator(MockGameState& gs, GameState& state);
     ValueTypeWrapper operator()(const CallingExpression& structure);
     ValueTypeWrapper operator()(const IdentifierExpression& structure);
     ValueTypeWrapper operator()(const CompoundExpression& structure);
     ValueTypeWrapper operator()(const BooleanExpression& structure);
+    ValueTypeWrapper operator()(const NegatedExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
     ValueTypeWrapper operator()(std::monostate mono);
 };

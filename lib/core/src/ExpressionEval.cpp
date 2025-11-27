@@ -65,6 +65,7 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrap
 }
 
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleContains(ValueTypeWrapper& callee, ArgumentList args){
+    std::cout << "handleContains called! " << std::endl;
     ValueList calleeList = callee;
     std::vector<ValueTypeWrapper> arg_list = handleArgumentList(args, *this);
     assert(arg_list.size() == 1);
@@ -104,6 +105,8 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn metho
         }
         return ValueTypeWrapper(ret_list);
         
+    }else if(method_name == "contains"){
+        return(handleContains(callee, args));
     }else{
         return std::nullopt;
     }
@@ -137,6 +140,16 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& struc
 }
 
 
+ValueTypeWrapper ExpressionEvaluator::operator()(const NegatedExpression& structure){
+    std::cout << "NegatedExpression visited! " << std::endl;
+    std::shared_ptr<Expression> base = structure.base;
+    ValueTypeWrapper b = evaluateExpression(*base, *this);
+    bool negated = !(static_cast<bool>(b));
+    ValueTypeWrapper wrapper;
+    wrapper.value = negated;
+    return wrapper;
+}
+
 ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& structure){
     std::cout << "BooleanExpression visited! " << std::endl;
     std::shared_ptr<Expression> left_hand = structure.lefthand;
@@ -149,8 +162,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& struct
         bool equal = false;
         if(left == right)
             equal = true;
-        return ValueTypeWrapper(equal);
-        
+        return ValueTypeWrapper(equal); 
     }else{
         return ValueTypeWrapper{};
     }

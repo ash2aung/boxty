@@ -193,7 +193,6 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpression){
     winners.emplace_back(v2);
     ExpressionEvaluator eval{gs};
     ValueTypeWrapper v3 = evaluateExpression(expr, eval);
-    std::cout << v3.value.index() << std::endl;
     int size = static_cast<int>(v3);
     EXPECT_EQ(2, size);
 }
@@ -252,7 +251,6 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     ts::Node root_node = tree.getRootNode();
     ts::Node rulesNode = root_node.getChildByFieldName("rules");
     ts::Node forRoundExprNode = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(1);
-    tree4->interactWithTree(forRoundExprNode);
 
     Expression expression = tree4->buildExpression(forRoundExprNode);
     CallingExpression ce = std::get<CallingExpression>(expression.type);
@@ -286,17 +284,158 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     }
 }
 
-// TEST_F(TreeInterpreterTests, evaluatingEquals){
-//     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
-//     std::string source = tree4->retrieveFileContent(newpath);
-//     ts::Tree tree = tree4->parseGameSpec(newpath);
-//     ts::Node root_node = tree.getRootNode();
-//     ts::Node rulesNode = root_node.getChildByFieldName("rules");
-//     ts::Node expression = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(4).getNamedChild(0).getNamedChild(1).getNamedChild(0);
-//     ts::Node equal_expr = expression.getNamedChild(0);
+//Specifically checking if winners.size() = players.size()
+TEST_F(TreeInterpreterTests, evaluatingEqualsExpression){
+    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+    std::string source = tree4->retrieveFileContent(newpath);
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
 
-//     tree4->interactWithTree(equal_expr.getChild(1));
-// }
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node expr_node = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(4).getNamedChild(0).getNamedChild(1).getNamedChild(0);
+    ts::Node equal_expr = expr_node.getNamedChild(0);
+    Expression expression = tree4->buildExpression(equal_expr);
 
+    BooleanExpression equality_expr = std::get<BooleanExpression>(expression.type);
+    std::string _operator = equality_expr._operator;
+    std::shared_ptr<Expression> lefthand = equality_expr.lefthand;
+    std::shared_ptr<Expression> righthand = equality_expr.righthand;
+
+    CallingExpression left = std::get<CallingExpression>(lefthand->type);
+    CallingExpression right = std::get<CallingExpression>(righthand->type);
+    EXPECT_EQ(_operator, "=");
+
+    ValueList players;
+    ValueTypeWrapper player;
+    player.value = std::string("Bob");
+    players.emplace_back(player);
+    ValueTypeWrapper wrapper;
+    wrapper.value = players;
+    gs.setValue("players", wrapper);
+    
+    ExpressionEvaluator eval(gs);
+    ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
+    bool sameSize = static_cast<bool>(reduced_expr);
+    EXPECT_EQ(sameSize, false); //since players.size() == 1 and winners.size() == 0
+}
+
+
+
+
+//Specifically checking if players.elements.weapon.contains(weapon.name) is true
+TEST_F(TreeInterpreterTests, callingExpressionContains){
+    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+    std::string source = tree4->retrieveFileContent(newpath);
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node expr_node = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(3).getNamedChild(0);
+    ts::Node contains_expr_node = expr_node.getNamedChild(2).getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(0);
+    tree4->interactWithTree(contains_expr_node);
+
+    Expression expression = tree4->buildExpression(contains_expr_node);
+    ExpressionType exprType = expression.type;
+    CallingExpression ce = std::get<CallingExpression>(exprType);
+    EXPECT_EQ(ce.method_name, "contains");
+    ArgumentList argList = ce.list;
+    EXPECT_EQ(argList.empty, false);
+    std::shared_ptr<Expression> arg_expression = argList.base_expr[0];
+    CompoundExpression compound_expr = std::get<CompoundExpression>(arg_expression->type);
+
+    ValueList weapon;
+    ValueTypeWrapper weapon1;
+    weapon1.value = std::string("Rock");
+    ValueTypeWrapper weapon2;
+    weapon2.value = std::string("Paper");
+    weapon.emplace_back(weapon1);
+    weapon.emplace_back(weapon2);
+    
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> inner_map;
+    ValueTypeWrapper weaponWrapped;
+    weaponWrapped.value = weapon;
+
+    inner_map["weapon"] = weaponWrapped;
+    ValueTypeWrapper inner;
+    inner.value = inner_map;
+
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> holdElements;
+    holdElements["elements"] = inner;
+    ValueTypeWrapper outer;
+    outer.value = holdElements;
+    gs.setValue("players", outer);
+
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> names;
+    ValueTypeWrapper name;
+    name.value = std::string("Rock");
+    names["name"] = name;
+    ValueTypeWrapper wrapper;
+    wrapper.value = names;
+    gs.setValue("weapon", wrapper);
+
+    ExpressionEvaluator eval(gs);
+    ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
+    std::cout << "CONTAINS TEST: " << reduced_expr.value.index() << std::endl;
+    bool contains = static_cast<bool>(reduced_expr);
+    EXPECT_EQ(contains, true);
+}
+
+
+TEST_F(TreeInterpreterTests, negatedExpression){
+    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+    std::string source = tree4->retrieveFileContent(newpath);
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node expr_node = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(3).getNamedChild(0);
+    ts::Node negated_expr = expr_node.getNamedChild(2).getNamedChild(0).getNamedChild(0).getNamedChild(0);
+    tree4->interactWithTree(negated_expr);
+
+    Expression expression = tree4->buildExpression(negated_expr);
+    ExpressionType exprType = expression.type;
+    NegatedExpression negated = std::get<NegatedExpression>(exprType);
+    ValueList weapon;
+    ValueTypeWrapper weapon1;
+    weapon1.value = std::string("Rock");
+    ValueTypeWrapper weapon2;
+    weapon2.value = std::string("Paper");
+    weapon.emplace_back(weapon1);
+    weapon.emplace_back(weapon2);
+    
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> inner_map;
+    ValueTypeWrapper weaponWrapped;
+    weaponWrapped.value = weapon;
+
+    inner_map["weapon"] = weaponWrapped;
+    ValueTypeWrapper inner;
+    inner.value = inner_map;
+
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> holdElements;
+    holdElements["elements"] = inner;
+    ValueTypeWrapper outer;
+    outer.value = holdElements;
+    gs.setValue("players", outer);
+
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> names;
+    ValueTypeWrapper name;
+    name.value = std::string("Rock");
+    names["name"] = name;
+    ValueTypeWrapper wrapper;
+    wrapper.value = names;
+    gs.setValue("weapon", wrapper);
+
+    ExpressionEvaluator eval(gs);
+    ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
+    // std::cout << "CONTAINS TEST: " << reduced_expr.value.index() << std::endl;
+    bool contains = static_cast<bool>(reduced_expr);
+    EXPECT_EQ(contains, false);
+}
 
 

@@ -78,6 +78,7 @@ public:
     ExpressionType handleCallExpression(ts::Node parent);
     ExpressionType handleCompoundExpression(ts::Node parent);
     ExpressionType handleBooleanExpression(ts::Node parent);
+    ExpressionType handleNegatedExpression(ts::Node parent);
     ExpressionType handleNumber(ts::Node parent);
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
 

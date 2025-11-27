@@ -812,8 +812,18 @@ TreeInterpreter::handleBooleanExpression(ts::Node parent){
     assert(children.size() == 3);
     BooleanExpression expression;
     expression.lefthand = std::make_shared<Expression>(buildExpression(children[0]));
-    expression.righthand = std::make_shared<Expression>(buildExpression(children[0]));
-    expression._operator = lexicalLeafRetrieval(children[0], source_code);
+    expression.righthand = std::make_shared<Expression>(buildExpression(children[2]));
+    expression._operator = lexicalLeafRetrieval(children[1], source_code);
+    return expression;
+}
+
+ExpressionType 
+TreeInterpreter::handleNegatedExpression(ts::Node parent){
+    std::vector<ts::Node> children = getChildrenNodes(parent);
+    assert(children.size() == 1);
+    NegatedExpression expression;
+    Expression base = buildExpression(children[0]);
+    expression.base = std::make_shared<Expression>(base);
     return expression;
 }
 
@@ -830,8 +840,11 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<std::string_view> compoundExprComposition = {"expression", "identifier"};
     std::vector<std::string_view> numLiteralComposition = {"number"};
     std::vector<std::string_view> equalityComposition = {"expression", "=", "expression"};
-    
-    if(expressionNodeComposition == callingExprComposition){
+    std::vector<std::string_view> negatedExprComposition = {"!", "expression"};
+
+    if(expressionNodeCompositionV2 == negatedExprComposition){
+        return NEGATED;
+    }else if(expressionNodeComposition == callingExprComposition){
         return CALLING_EXPR;
     }else if(expressionNodeComposition == identifierExprComposition){
         return IDENTIFIER_EXPR;
@@ -865,6 +878,9 @@ ExpressionType TreeInterpreter::handleExpressionType(ExprType exprType, ts::Node
             break;
         case EQUALITY:
             return handleBooleanExpression(expressionNode);
+            break;
+        case NEGATED:
+            return handleNegatedExpression(expressionNode);
             break;
         default:
             return std::monostate();
