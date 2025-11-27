@@ -163,6 +163,13 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& struct
         if(left == right)
             equal = true;
         return ValueTypeWrapper(equal); 
+    }else if(centerOperator == "||"){
+        ValueTypeWrapper left = evaluateExpression(*left_hand, *this);
+        ValueTypeWrapper right = evaluateExpression(*right_hand, *this);
+        bool booleanLeft = static_cast<bool>(left);
+        bool booleanRight = static_cast<bool>(right);
+        return ValueTypeWrapper((booleanLeft || booleanRight)); 
+
     }else{
         return ValueTypeWrapper{};
     }

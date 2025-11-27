@@ -11,6 +11,7 @@ enum ExprType {
   IDENTIFIER_EXPR,
   COMPOUND_EXPR,
   EQUALITY,
+  OR,
   NEGATED,
   NUMBER,
   NONE

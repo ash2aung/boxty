@@ -840,10 +840,13 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<std::string_view> compoundExprComposition = {"expression", "identifier"};
     std::vector<std::string_view> numLiteralComposition = {"number"};
     std::vector<std::string_view> equalityComposition = {"expression", "=", "expression"};
+    std::vector<std::string_view> orComposition = {"expression", "||", "expression"};
     std::vector<std::string_view> negatedExprComposition = {"!", "expression"};
 
     if(expressionNodeCompositionV2 == negatedExprComposition){
         return NEGATED;
+    }else if(expressionNodeCompositionV2 == orComposition){
+        return OR;
     }else if(expressionNodeComposition == callingExprComposition){
         return CALLING_EXPR;
     }else if(expressionNodeComposition == identifierExprComposition){
@@ -877,6 +880,9 @@ ExpressionType TreeInterpreter::handleExpressionType(ExprType exprType, ts::Node
             return handleNumber(expressionNode);
             break;
         case EQUALITY:
+            return handleBooleanExpression(expressionNode);
+            break;
+        case OR:
             return handleBooleanExpression(expressionNode);
             break;
         case NEGATED:

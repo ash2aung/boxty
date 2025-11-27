@@ -384,7 +384,7 @@ TEST_F(TreeInterpreterTests, callingExpressionContains){
     EXPECT_EQ(contains, true);
 }
 
-
+//Specifically checking if !players.elements.weapon.contains(weapon.name) is false
 TEST_F(TreeInterpreterTests, negatedExpression){
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     std::string source = tree4->retrieveFileContent(newpath);
@@ -433,9 +433,38 @@ TEST_F(TreeInterpreterTests, negatedExpression){
 
     ExpressionEvaluator eval(gs);
     ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
-    // std::cout << "CONTAINS TEST: " << reduced_expr.value.index() << std::endl;
     bool contains = static_cast<bool>(reduced_expr);
     EXPECT_EQ(contains, false);
 }
 
+//specificaly checking -> winners.size() = players.size() || winners.size() = 0
+TEST_F(TreeInterpreterTests, evaluatingORExpression){
+    std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
+    std::string source = tree4->retrieveFileContent(newpath);
+    ts::Tree tree = tree4->parseGameSpec(newpath);
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
 
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    ts::Node expr_node = rulesNode.getNamedChild(0).getNamedChild(0).getNamedChild(0).getNamedChild(2).getNamedChild(4).getNamedChild(0).getNamedChild(1).getNamedChild(0);
+    ts::Node or_expr = expr_node;
+    tree4->interactWithTree(or_expr);
+    Expression expression = tree4->buildExpression(or_expr);
+    BooleanExpression or_expression = std::get<BooleanExpression>(expression.type);
+    std::string _operator = or_expression._operator;
+    EXPECT_EQ(_operator, "||");
+
+    ValueList players;
+    ValueTypeWrapper player;
+    player.value = std::string("Bob");
+    players.emplace_back(player);
+    ValueTypeWrapper wrapper;
+    wrapper.value = players;
+    gs.setValue("players", wrapper);
+    
+    ExpressionEvaluator eval(gs);
+    ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
+    bool result = static_cast<bool>(reduced_expr);
+    EXPECT_EQ(result, true); //true since the winners array should be of size 0
+}
