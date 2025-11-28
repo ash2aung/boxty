@@ -31,7 +31,6 @@ struct Extend{
 // };
 
 
-
 //Visitor pattern to be used here
 struct RuleExecuter{
     std::shared_ptr<ExpressionEvaluator> evaluator;

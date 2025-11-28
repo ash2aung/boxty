@@ -554,10 +554,10 @@ TEST_F(TreeInterpreterTests, ParseMessageRule)
         RuleStructure rs = tree1->handleRuleTypes(messageNode, children);
         
         // Verify it's a MessageRule, not monostate
-        EXPECT_TRUE(std::holds_alternative<MessageRule>(rs));
+        EXPECT_TRUE(std::holds_alternative<MessageRule>(rs.data));
         
-        if (std::holds_alternative<MessageRule>(rs)) {
-            MessageRule& rule = std::get<MessageRule>(rs);
+        if (std::holds_alternative<MessageRule>(rs.data)) {
+            MessageRule& rule = std::get<MessageRule>(rs.data);
             // Target should be "all"
             EXPECT_TRUE(std::holds_alternative<std::string>(rule.target));
             if (std::holds_alternative<std::string>(rule.target)) {
@@ -611,10 +611,10 @@ TEST_F(TreeInterpreterTests, ParseInputChoiceRule)
         RuleStructure rs = tree2->handleRuleTypes(inputChoiceNode, children);
         
         // Verify it's an InputChoiceRule
-        EXPECT_TRUE(std::holds_alternative<InputChoiceRule>(rs));
+        EXPECT_TRUE(std::holds_alternative<InputChoiceRule>(rs.data));
         
-        if (std::holds_alternative<InputChoiceRule>(rs)) {
-            InputChoiceRule& rule = std::get<InputChoiceRule>(rs);
+        if (std::holds_alternative<InputChoiceRule>(rs.data)) {
+            InputChoiceRule& rule = std::get<InputChoiceRule>(rs.data);
             // Verify we got a target variable
             EXPECT_FALSE(rule.targetVar.empty());
         }

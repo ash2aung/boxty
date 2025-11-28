@@ -1,6 +1,7 @@
 #pragma once
 #include <variant>
 #include "ControlStructures.h"
+#include "IORules.hpp"
 
 struct RuleStructure {
     using Variant = std::variant<
@@ -8,7 +9,12 @@ struct RuleStructure {
         ControlStructs::ForEach,
         ControlStructs::Match,
         ControlStructs::Loop,
-        ControlStructs::ParallelForEach
+        ControlStructs::ParallelForEach,
+        MessageRule,
+        InputChoiceRule,
+        InputTextRule,
+        InputRangeRule,
+        InputVoteRule
     >; //to be visited by RuleExecuter
 
     Variant data;

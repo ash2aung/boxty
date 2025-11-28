@@ -958,17 +958,17 @@ RuleStructure TreeInterpreter::parseMessage(ts::Node parent_node) {
     ts::Node playersNode = parent_node.getChildByFieldName("players");
     ts::Node contentNode = parent_node.getChildByFieldName("content");
 
-    MessageRule rule;
+    RuleStructure rule { MessageRule{} };
     
     //hHandle "players" (can be 'all' or expression)
     std::string playerText = extractStringValue(playersNode, source_code);
     if (playerText == "all") {
-        rule.target = "all";
+        std::get<MessageRule>(rule.data).target = "all";
     } else {
-        rule.target = buildExpression(playersNode);
+        std::get<MessageRule>(rule.data).target = buildExpression(playersNode);
     }
 
-    rule.content = buildExpression(contentNode);
+    std::get<MessageRule>(rule.data).content = buildExpression(contentNode);
     return rule;
 }
 
@@ -976,70 +976,70 @@ RuleStructure TreeInterpreter::parseInput(ts::Node parent_node) {
     std::string_view parent_type = parent_node.getType();
 
     if (parent_type == "input_choice") {
-        InputChoiceRule rule;
+        RuleStructure rule { InputChoiceRule{} };
         
-        rule.player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
-        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        std::get<InputChoiceRule>(rule.data).player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
+        std::get<InputChoiceRule>(rule.data).targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
         
-        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
-        rule.choices = buildExpression(parent_node.getChildByFieldName("choices"));
+        std::get<InputChoiceRule>(rule.data).prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        std::get<InputChoiceRule>(rule.data).choices = buildExpression(parent_node.getChildByFieldName("choices"));
         
         ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
         if (!timeoutNode.isNull()) {
-            rule.timeout = buildExpression(timeoutNode);
+            std::get<InputChoiceRule>(rule.data).timeout = buildExpression(timeoutNode);
         }
         return rule;
     }
     else if (parent_type == "input_text") {
-        InputTextRule rule;
-        rule.player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
-        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
-        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        RuleStructure rule { InputTextRule{} };
+        std::get<InputTextRule>(rule.data).player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
+        std::get<InputTextRule>(rule.data).targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        std::get<InputTextRule>(rule.data).prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
         
         ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
         if (!timeoutNode.isNull()) {
-            rule.timeout = buildExpression(timeoutNode);
+            std::get<InputTextRule>(rule.data).timeout = buildExpression(timeoutNode);
         }
         return rule;
     }
     else if (parent_type == "input_range") {
-        InputRangeRule rule;
-        rule.player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
-        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
-        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        RuleStructure rule { InputRangeRule{} };
+        std::get<InputRangeRule>(rule.data).player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
+        std::get<InputRangeRule>(rule.data).targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        std::get<InputRangeRule>(rule.data).prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
         
         ts::Node rangeNode = parent_node.getChildByFieldName("range");
-        rule.range = extractRangeTuple(rangeNode, source_code);
+        std::get<InputRangeRule>(rule.data).range = extractRangeTuple(rangeNode, source_code);
 
         ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
         if (!timeoutNode.isNull()) {
-            rule.timeout = buildExpression(timeoutNode);
+            std::get<InputRangeRule>(rule.data).timeout = buildExpression(timeoutNode);
         }
         return rule;
     }
     else if (parent_type == "input_vote") {
-        InputVoteRule rule;
+        RuleStructure rule { InputVoteRule{} };
         
         ts::Node playersNode = parent_node.getChildByFieldName("players");
         std::string playerText = extractStringValue(playersNode, source_code);
         if (playerText == "all") {
-            rule.players = "all";
+            std::get<InputVoteRule>(rule.data).players = "all";
         } else {
-            rule.players = buildExpression(playersNode);
+            std::get<InputVoteRule>(rule.data).players = buildExpression(playersNode);
         }
 
-        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
-        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
-        rule.choices = buildExpression(parent_node.getChildByFieldName("choices"));
+        std::get<InputVoteRule>(rule.data).targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        std::get<InputVoteRule>(rule.data).prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        std::get<InputVoteRule>(rule.data).choices = buildExpression(parent_node.getChildByFieldName("choices"));
 
         ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
         if (!timeoutNode.isNull()) {
-            rule.timeout = buildExpression(timeoutNode);
+            std::get<InputVoteRule>(rule.data).timeout = buildExpression(timeoutNode);
         }
         return rule;
     }
     
-    return std::monostate();
+    return RuleStructure{std::monostate()};
 }
 
 RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
@@ -1050,44 +1050,44 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
     } else if (parent_type.starts_with("input_")) { 
         return parseInput(parent_node);
     } else if (parent_type == "for") {
-        assert(children_nodes.size() == 3);
-        std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
-        std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
-        // Create rules
-            // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-        ForEach structure{expression, identifier, rules};
-        return structure;
-    } else if (parent_type == "match") {
-        assert(children_nodes.size() == 2); // TODO: Ensure there are actually 2 children
-        Expression& expression = buildExpression(children_nodes[0]); // TODO: Ensure the first child is the expression
-        // Create the MatchPairs
-            // std::vector<MatchPair>& candidates = ...;
-        // Match structure{expression, candidates};
-        // return structure;
-    } else if (parent_type == "while") {
-        assert(children_nodes.size() == 2);
-        Expression& loopCondition = buildExpression(children_nodes[0]);
-        // Create rules
-            // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-        // Loop structure{loopCondition, rules};
-        // return structure;
-    } else if (parent_type == "parallel_for") {
-         assert(children_nodes.size() == 3);
-        std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
-        std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
-        // Create rules
-            // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-        ForEach structure{expression, identifier, rules};
-        return structure;
+    //     assert(children_nodes.size() == 3);
+    //     std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
+    //     std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
+    //     // Create rules
+    //         // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+    //     RuleStructure structure{ControlStructs::ForEach{expression, identifier, rules}};
+    //     return structure;
+    // } else if (parent_type == "match") {
+    //     assert(children_nodes.size() == 2); // TODO: Ensure there are actually 2 children
+    //     Expression& expression = buildExpression(children_nodes[0]); // TODO: Ensure the first child is the expression
+    //     // Create the MatchPairs
+    //         // std::vector<MatchPair>& candidates = ...;
+    //     // RuleStructure structure{ControlStructs::Match{expression, candidates}};
+    //     // return structure;
+    // } else if (parent_type == "while") {
+    //     assert(children_nodes.size() == 2);
+    //     Expression& loopCondition = buildExpression(children_nodes[0]);
+    //     // Create rules
+    //         // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+    //     // RuleStructure structure{ControlStructs::Loop{loopCondition, rules}};
+    //     // return structure;
+    // } else if (parent_type == "parallel_for") {
+    //      assert(children_nodes.size() == 3);
+    //     std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
+    //     std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
+    //     // Create rules
+    //         // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+    //     RuleStructure structure {ControlStructs::ForEach {expression, identifier, rules}};
+    //     return structure;
     }
 
     std::cout << "RuleType not implemented: " << parent_type << "returning monostate from handleRuleTypes\n";
-    RuleStructure rs = std::monostate();
+    RuleStructure rs{std::monostate()};
     return rs;
 }
 
 
-RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule){
+RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule) {
     if(node.getType() == "rule"){
         std::cout<< "rule" << std::endl;
         return InterpretRules(node.getNamedChild(0), true);
@@ -1098,7 +1098,7 @@ RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule){
         return rs;
     }
     else{
-        RuleStructure rs = std::monostate();
+        RuleStructure rs{std::monostate()};
         return rs;
     }
 }

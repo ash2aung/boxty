@@ -51,13 +51,12 @@ void RuleExecuter::operator()(const InputVoteRule& rule) {
 
 void 
 RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
-    ControlStructures controlStructure; // TODO: Comment me out and uncomment the next line
-    // ControlStructures controlStructure(context);
+    ControlStructures controlStructure(context);
 
     ListName expression = rule.expression_;
 
-    auto& map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
-    ValueTypeWrapper& wrapper = map[expression].get();
+    auto& map = boost::variant2::get<ValueMap>(context->getSpec().constants.value);
+    const ValueTypeWrapper& wrapper = map.at(expression).get();
     std::cout << wrapper.value.index() << std::endl;
     std::vector<boost::recursive_wrapper<ValueTypeWrapper>> expressionList = boost::variant2::get<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(wrapper.value);
     
@@ -66,32 +65,39 @@ RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
 
 void
 RuleExecuter::operator()(const ControlStructs::Match& rule) {
-    ControlStructures controlStructure; // TODO: Comment me out and uncomment the next line
-    // ControlStructures controlStructure(context);
+    ControlStructures controlStructure(context);
 
     controlStructure.match(rule.expression_, rule.candidates_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::Loop& rule) {
-    ControlStructures controlStructure; // TODO: Comment me out and uncomment the next line
-    // ControlStructures controlStructure(context);
+    ControlStructures controlStructure(context);
 
     controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
-    ControlStructures controlStructure; // TODO: Comment me out and uncomment the next line
-    // ControlStructures controlStructure(context);
+    ControlStructures controlStructure(context);
 
-    // Strip away the second part of the pair in ruleList_
-    Rules ruleList;
-    for (auto& rule : rule.ruleList_) {
-        ruleList.push_back(rule.first);
+    // TODO: Current implementation doesn't have ParallelForEach working
+    {
+        // Strip away the second part of the pair in ruleList_
+        Rules ruleList;
+        for (auto& rule : rule.ruleList_) {
+            ruleList.push_back(rule.first);
+        }
+
+        auto& map = boost::variant2::get<ValueMap>(context->getSpec().constants.value);
+        const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
+        std::cout << wrapper.value.index() << std::endl;
+        std::vector<boost::recursive_wrapper<ValueTypeWrapper>> expressionList = boost::variant2::get<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(wrapper.value);
+
+        controlStructure.forEach(expressionList, rule.identifier_, ruleList);
     }
 
-    controlStructure.forEach(rule.expression_, rule.identifier_, ruleList); // TODO: Change me to call parallelForEach
+    // controlStructure.parallelForEach(rule.expression_, rule.identifier_, rule.ruleList_);
 }
 
 // stubs

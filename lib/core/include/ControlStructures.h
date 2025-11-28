@@ -106,14 +106,14 @@ struct Loop {
         ruleList_ = { winner.wins <- winner.wins + 1 }
 */
 struct ParallelForEach {
-    std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expression_;
+    std::string expression_; // TODO: Should this be of type std::vector<boost::recursive_wrapper<ValueTypeWrapper>>?
     std::string identifier_;
     ParallelRules ruleList_;
 
-    ParallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>> expression, 
+    ParallelForEach(std::string expression, 
                     std::string identifier, 
                     ParallelRules ruleList)
-    : expression_(expression),
+    : expression_(std::move(expression)),
       identifier_(std::move(identifier)),
       ruleList_(ruleList) { }
 };
@@ -139,7 +139,8 @@ struct InParallel {
 
 class ControlStructures {
 public:
-    ControlStructures(GameState& context): context_(context) { }
+    ControlStructures(std::shared_ptr<GameState> context)
+        : context_(std::move(context)) { }
 
     void 
     forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
@@ -161,7 +162,7 @@ public:
     inParallel(const ParallelRules ruleList);
 
 private:
-    GameState& context_;
+    std::shared_ptr<GameState> context_;
 
     /*
         Used by the above functions to execute a series of rules
