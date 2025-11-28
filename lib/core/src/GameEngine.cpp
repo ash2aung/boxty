@@ -42,6 +42,7 @@ GameEngine::GameEngine(GameState& state, int maxRounds)
 }
 
 
+
 // void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
 //     maxRounds_ = maxRounds;
 
@@ -123,10 +124,11 @@ void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
 
 
 void GameEngine::executeRules(std::vector<RuleStructure> rules){
-    RuleExecuter executer{gameState};
-    for(auto rule : rules){
-        execute_statement(rule, executer);
-    }
+    //TODO: Replacement for applyMove
+    // RuleExecuter executer{gameState};
+    // for(auto rule : rules){
+    //     execute_statement(rule, executer);
+    // }
 }
 
 
