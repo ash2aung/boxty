@@ -70,7 +70,7 @@ using ExpressionType = std::variant<
     CompoundExpression,
     BooleanExpression,
     NegatedExpression,
-    MathExpression
+    MathExpression //consists of expression like: expression + expression, etc.
 >; //to be visited by ExpressionEvaluator
 
 

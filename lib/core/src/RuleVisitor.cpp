@@ -48,8 +48,7 @@ RuleExecuter::RuleExecuter(std::shared_ptr<GameState> new_context) : context(std
 void RuleExecuter::operator()(const InputVoteRule& rule) {
     std::cout << "[EXEC] Executing Input Vote Rule" << std::endl;
     std::cout << "  Target Var: " << rule.targetVar << std::endl;
-
-
+}
 // stubs
 void RuleExecuter::operator()(std::monostate mono) {}
 

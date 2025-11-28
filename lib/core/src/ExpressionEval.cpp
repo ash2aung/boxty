@@ -1,38 +1,36 @@
 #include "ExpressionEval.h"
 #include <iostream>
 
-MockGameState::MockGameState(const ValueTypeWrapper& c){
-    constants = c;
-}
+// MockGameState::MockGameState(const ValueTypeWrapper& c){
+//     constants = c;
+// }
 
-void MockGameState::setValue(std::string key, ValueTypeWrapper& v){
-    ValueMap& map = state;
-    state[key] = v;
-    std::cout<< "Key: " << key << " set " << std::endl;
-}
+// void MockGameState::setValue(std::string key, ValueTypeWrapper& v){
+//     state[key] = v;
+//     std::cout<< "Key: " << key << " set " << std::endl;
+// }
 
-ValueTypeWrapper& MockGameState::operator[](std::string key){
-    try{
-        ValueType& stateMap = state.value;
-        auto actualizedStateMap = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&stateMap);
-        if(actualizedStateMap->contains(key)){
-            // ValueTypeWrapper& wrapper = actualizedStateMap[key].get();
-            ValueTypeWrapper& v = state[key];
-            return v;
-        }else{
+// ValueTypeWrapper& MockGameState::operator[](std::string key){
+//     try{
+//         ValueType& stateMap = state.value;
+//         auto actualizedStateMap = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&stateMap);
+//         if(actualizedStateMap->contains(key)){
+//             // ValueTypeWrapper& wrapper = actualizedStateMap[key].get();
+//             ValueTypeWrapper& v = state[key];
+//             return v;
+//         }else{
 
-            ValueTypeWrapper& v = constants[key];
-            return v;
-        }
+//             ValueTypeWrapper& v = constants[key];
+//             return v;
+//         }
 
-    }catch(int errorCode){
-        std::cout << "Error in getting value from MockGameState: " << errorCode << std::endl;
-    }
-}
+//     }catch(int errorCode){
+//         std::cout << "Error in getting value from MockGameState: " << errorCode << std::endl;
+//     }
+// }
 
-
+//handle arguments inside expression that called methods, e.g: item.name(true)
 std::vector<ValueTypeWrapper> handleArgumentList(const ArgumentList& structure, ExpressionEvaluator& eval){
-    std::cout << "handleArgumentList called! " << std::endl;
     std::vector<ValueTypeWrapper> list;
     for(auto item : structure.base_expr){
         Expression expr = *item;
@@ -47,9 +45,8 @@ ValueTypeWrapper ExpressionEvaluator::operator()(std::monostate mono){
     return ValueTypeWrapper();
 }
 
-
+//helper method for evaluating expressions that use collect, e.g: list.collect(player, player.name == "Fred")
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrapper& callee, ArgumentList args){
-    std::cout << "handleCollect called! " << std::endl;
     ValueList calleeList = callee;
     ValueList returnList;
     GameState& c = *context;
@@ -66,8 +63,8 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrap
     return returnValue;
 }
 
+//helper method for evaluating expressions that use contains, e.g: list.contains("373")
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleContains(ValueTypeWrapper& callee, ArgumentList args){
-    std::cout << "handleContains called! " << std::endl;
     ValueList calleeList = callee;
     std::vector<ValueTypeWrapper> arg_list = handleArgumentList(args, *this);
     assert(arg_list.size() == 1);
@@ -84,13 +81,11 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleContains(ValueTypeWra
 }
 
  
-
+//helper method for evaluating expressions that use any kind of built in method, e.g: list.size()
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args){
-    std::cout << "handleBuiltIn called! " << std::endl;
     if(method_name == "size"){
         ValueList list = callee; //implicit conversion to list
         int x = list.size();
-        std::cout << "LIST_SIZE: " << x << std::endl;
         ValueTypeWrapper v(x);
         return v;
 
@@ -115,17 +110,16 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn metho
     }
 } 
 
-//winners
+
 ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& structure){
-    std::cout << "IdentifierExpression visited! " << std::endl;
     std::string key = structure;
     GameState& c = *context;
     ValueTypeWrapper& v = c[key];
     return v;
 }
 
+//used to evaluate expressions like thing.name
 ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& structure){
-    std::cout << "CompoundExpression visited! " << std::endl;
     std::vector<IdentifierExpression> list = structure.exprs;
     assert(list.size() > 1);
     GameState& gameContext = *context;
@@ -142,9 +136,8 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& struc
     return curr;
 }
 
-
+//used to evaluate negated expressions like: !expression
 ValueTypeWrapper ExpressionEvaluator::operator()(const NegatedExpression& structure){
-    std::cout << "NegatedExpression visited! " << std::endl;
     std::shared_ptr<Expression> base = structure.base;
     ValueTypeWrapper b = evaluateExpression(*base, *this);
     bool negated = !(static_cast<bool>(b));
@@ -153,8 +146,10 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const NegatedExpression& struct
     return wrapper;
 }
 
+/*used to evaluate expression result in booleans like 
+expressions using ||, or =
+*/
 ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& structure){
-    std::cout << "BooleanExpression visited! " << std::endl;
     std::shared_ptr<Expression> left_hand = structure.lefthand;
     std::shared_ptr<Expression> right_hand = structure.righthand;
     std::string centerOperator = structure._operator;
@@ -178,8 +173,8 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const BooleanExpression& struct
     }
 }
 
+//used to evaluate expressions that contain +, could add support for handling - (minus) too
 ValueTypeWrapper ExpressionEvaluator::operator()(const MathExpression& structure){
-    std::cout << "MathExpression visited! " << std::endl;
     std::shared_ptr<Expression> left_hand = structure.lefthand;
     std::shared_ptr<Expression> right_hand = structure.righthand;
     std::string centerOperator = structure._operator;
@@ -195,20 +190,22 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const MathExpression& structure
     }
 }
 
+//used to evaluate expression containing just number and nothing more
 ValueTypeWrapper ExpressionEvaluator::operator()(const Number& structure){
     ValueTypeWrapper reduced_expr;
     reduced_expr.value = structure;
     return reduced_expr;
 }
+
+//used to evaluate expression containing just a boolean and nothing more
 ValueTypeWrapper ExpressionEvaluator::operator()(const Boolean& structure){
     ValueTypeWrapper reduced_expr;
     reduced_expr.value = structure;
     return reduced_expr;
 }
 
-
+//used to evaluate expresssions of the form base_expression.size(list_of_args)
 ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& structure){
-    std::cout << "CallingExpression visited! " << std::endl;
     std::shared_ptr<Expression> base_expr = structure.base_expr;
 
     BuiltIn method_name = structure.method_name;
@@ -236,7 +233,6 @@ ExpressionEvaluator::ExpressionEvaluator(GameState& gs){
 }
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec){
-    std::cout<< "evaluateExpression called! " << std::endl;
     auto perform_visit = [&](auto& arg) -> ValueTypeWrapper{
         return exec(arg);
     };
