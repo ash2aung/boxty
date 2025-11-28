@@ -43,6 +43,9 @@ public:
     static std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>&
         getOrCreateMap(ValueTypeWrapper& wrapper);
     bool validateConfigType(const std::string& key,const ValueTypeWrapper& value) const;
+    void initializeLocalState();
+    ValueTypeWrapper& operator[](const std::string& key);
+    void setValue(const std::string& key, ValueTypeWrapper& value);
 
 private:
     std::shared_ptr<const GameSpecification> spec_; 
@@ -50,6 +53,7 @@ private:
     ValueTypeWrapper variables_;   
     ValueTypeWrapper perPlayer_;   
     ValueTypeWrapper perAudience_; 
+    ValueTypeWrapper localState; 
     // Default values defined by the game spec, read only 
     ValueTypeWrapper perPlayerDefaults_;
     ValueTypeWrapper perAudienceDefaults_;

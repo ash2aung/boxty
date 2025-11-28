@@ -37,7 +37,13 @@ void GameState::initializeFromSpec() {
     // Stores immutable for perplayer peraudience state
     perPlayerDefaults_   = perP;
     perAudienceDefaults_ = perA;
+    initializeLocalState();
     initializeConfiguration();
+}
+void GameState::initializeLocalState(){
+     localState = ValueTypeWrapper(
+        std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{}
+    );
 }
 
 void GameState::initializeConfiguration() {
@@ -192,3 +198,37 @@ bool GameState::validateConfigType(const std::string& key,const ValueTypeWrapper
     }, variant);
 }
 
+// Precondition: a key of type std::string must be passed in
+/* Postcondition: the value corresponding to the key, if it exists in any of
+GameState's properties should be returned */
+// Think of this operator overloaded method as a way to abstract over GameState as one giant hash_map;
+ValueTypeWrapper& GameState::operator[](const std::string& key){
+    const ValueTypeWrapper& constants = spec_->constants;
+
+    std::vector<ValueTypeWrapper*> mutableStateProperties = {&variables_, &configuration_, &perPlayer_, &perAudience_, &localState};
+    std::vector<const ValueTypeWrapper*> immutableStateProperties = {&constants};
+    //first search through mutableStateProperties
+    for(auto property : mutableStateProperties){
+        ValueMap& map = (*property);
+        auto it = map.find(key);
+        if(it != map.end()){
+            return (it->second.get());
+        }
+    }
+    //if not found ^, search for the key in immutableStateProperties
+    for(auto property : immutableStateProperties){
+        const ValueMap& map = (*property);
+        auto it = map.find(key);
+        if(it != map.end()){
+            return const_cast<ValueTypeWrapper&>(it->second.get());
+        }
+    }
+    std::cout << "WE DONT HAVE IT" << std::endl;
+    static ValueTypeWrapper failed;
+    return failed;
+}
+
+void GameState::setValue(const std::string& key, ValueTypeWrapper& value){
+    ValueMap& map = localState;
+    map[key] = value;
+}
