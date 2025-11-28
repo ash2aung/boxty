@@ -57,8 +57,8 @@ struct ForEach {
 //Visitor pattern to be used here
 struct RuleExecuter{
     std::shared_ptr<ExpressionEvaluator> evaluator;
-    std::shared_ptr<GameState> context;
-    RuleExecuter(std::shared_ptr<GameState> new_context);
+    GameState& context;
+    RuleExecuter(GameState& new_context);
     void operator()(std::monostate mono);
     void operator()(const ForEach& forEach);
 };

@@ -49,7 +49,7 @@ void RuleExecuter::operator()(const ForEach& forEach){
     ListName list_name = forEach.list_name;
     ControlVarName var_name = forEach.var_name;
     StatementList statementList = forEach.statementList;
-    ValueTypeWrapper& wrapper = (*context)[list_name];
+    ValueTypeWrapper& wrapper = context[list_name];
 
     std::cout << wrapper.value.index() << std::endl;
 
@@ -69,7 +69,7 @@ void RuleExecuter::operator()(std::monostate mono){}
 
 
 
-RuleExecuter::RuleExecuter(std::shared_ptr<GameState> new_context) : context(std::move(new_context)){
+RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context){
 }
 
 

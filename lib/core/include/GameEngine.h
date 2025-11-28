@@ -21,12 +21,11 @@ public:
     explicit GameEngine(GameState& state, int maxRounds);
     void start(GameOutput& out);
     bool isGameOver() const;
-    void executeRules();
     void addPlayer(const std::string& name, GameOutput& out);
     void removePlayer(const std::string& name, GameOutput& out);
     void applyMove(const std::string& name, const std::string& move, GameOutput& out);
     void timer(GameOutput& out);
-
+    void executeRules(std::vector<RuleStructure> rules);
     int getCurrentRound() const {    return currentRound_;    }
     std::vector<std::string> getAvailableMoves() const {    return options_;    }
 

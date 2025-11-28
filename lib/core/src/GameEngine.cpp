@@ -38,6 +38,7 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
 GameEngine::GameEngine(GameState& state, int maxRounds)
     : gameState(state), 
       maxRounds_(maxRounds){
+        options_ = {"Rock", "Paper", "Scissors"};
 }
 
 
@@ -121,10 +122,13 @@ void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
 }
 
 
-// void GameEngine::executeRules(){
-//     RuleExecuter executer;
+void GameEngine::executeRules(std::vector<RuleStructure> rules){
+    RuleExecuter executer{gameState};
+    for(auto rule : rules){
+        execute_statement(rule, executer);
+    }
+}
 
-// }
 
 void GameEngine::applyMove(const std::string& name, const std::string& move, GameOutput& out) {
     auto it = players_.find(name);
@@ -140,6 +144,7 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
         std::transform(low.begin(), low.end(), low.begin(), ::tolower);
         optionsLower.push_back(low);
     }
+
     auto itOpt = std::find(optionsLower.begin(), optionsLower.end(), mv);
     if (itOpt == optionsLower.end()) {
         std::ostringstream oss;
