@@ -832,14 +832,37 @@ void TreeInterpreter::showExpression(ts::Node expr_node){
 
 RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes){
     std::string_view parent_type = parent_node.getType();
-    if(parent_type == "for"){
+    if (parent_type == "for") {
         assert(children_nodes.size() == 3);
-        ListName list_name = lexicalLeafRetrieval(children_nodes[1], source_code);
-        ControlVarName var_name = lexicalLeafRetrieval(children_nodes[0], source_code);
-        ForEach structure{list_name, var_name};
+        std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
+        std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
+        // Create rules
+            // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+        ForEach structure{expression, identifier, rules};
         return structure;
-    }
-    else{  
+    } else if (parent_type == "match") {
+        assert(children_nodes.size() == 2); // TODO: Ensure there are actually 2 children
+        Expression& expression = buildExpression(children_nodes[0]); // TODO: Ensure the first child is the expression
+        // Create the MatchPairs
+            // std::vector<MatchPair>& candidates = ...;
+        // Match structure{expression, candidates};
+        // return structure;
+    } else if (parent_type == "while") {
+        assert(children_nodes.size() == 2);
+        Expression& loopCondition = buildExpression(children_nodes[0]);
+        // Create rules
+            // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+        // Loop structure{loopCondition, rules};
+        // return structure;
+    } else if (parent_type == "parallel_for") {
+         assert(children_nodes.size() == 3);
+        std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
+        std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
+        // Create rules
+            // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+        ForEach structure{expression, identifier, rules};
+        return structure;
+    } else {  
         RuleStructure rs = std::monostate();
         return rs;
     }
