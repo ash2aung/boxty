@@ -35,44 +35,46 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
     return false;
 }
 
-GameEngine::GameEngine(const GameSpecification& spec, int maxRounds) {
-    buildFromSpec(spec, maxRounds);
+GameEngine::GameEngine(GameState& state, int maxRounds)
+    : gameState(state), 
+      maxRounds_(maxRounds){
 }
 
-void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
-    maxRounds_ = maxRounds;
 
-    bool gotPrompt = false;
-    if (!gotPrompt) {
-        ValueTypeWrapper t;
-        if (tryField(spec.constants, "setup", t)) {
-            ValueTypeWrapper rounds;
-            if (tryField(t, "rounds", rounds)) {
-                ValueTypeWrapper p;
-                std::string s;
-                if (tryField(rounds, "prompt", p) && tryGetString(p, s)) {
-                    roundsPrompt_ = s; gotPrompt = true;
-                }
-            }
-        }
-    }
-    if (!gotPrompt) {
-        ValueTypeWrapper t;
-        std::string s;
-        if (tryField(spec.constants, "prompts", t) && tryField(t, "rounds", t) && tryGetString(t, s)) {
-            roundsPrompt_ = s; gotPrompt = true;
-        }
-    }
-    if (!gotPrompt) {
-        roundsPrompt_ = "Choose your option";
-    }
+// void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
+//     maxRounds_ = maxRounds;
 
-    loadOptionsFromConstants(spec.constants);
-    if (options_.empty()) {
-        options_.push_back("Option");
-        hasBeats_ = false;
-    }
-}
+//     bool gotPrompt = false;
+//     if (!gotPrompt) {
+//         ValueTypeWrapper t;
+//         if (tryField(spec.constants, "setup", t)) {
+//             ValueTypeWrapper rounds;
+//             if (tryField(t, "rounds", rounds)) {
+//                 ValueTypeWrapper p;
+//                 std::string s;
+//                 if (tryField(rounds, "prompt", p) && tryGetString(p, s)) {
+//                     roundsPrompt_ = s; gotPrompt = true;
+//                 }
+//             }
+//         }
+//     }
+//     if (!gotPrompt) {
+//         ValueTypeWrapper t;
+//         std::string s;
+//         if (tryField(spec.constants, "prompts", t) && tryField(t, "rounds", t) && tryGetString(t, s)) {
+//             roundsPrompt_ = s; gotPrompt = true;
+//         }
+//     }
+//     if (!gotPrompt) {
+//         roundsPrompt_ = "Choose your option";
+//     }
+
+//     loadOptionsFromConstants(spec.constants);
+//     if (options_.empty()) {
+//         options_.push_back("Option");
+//         hasBeats_ = false;
+//     }
+// }
 
 void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
     ValueTypeWrapper arr;
@@ -117,6 +119,12 @@ void GameEngine::addPlayer(const std::string& name, GameOutput& out) {
 void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
     players_.erase(name);
 }
+
+
+// void GameEngine::executeRules(){
+//     RuleExecuter executer;
+
+// }
 
 void GameEngine::applyMove(const std::string& name, const std::string& move, GameOutput& out) {
     auto it = players_.find(name);
