@@ -66,6 +66,10 @@ public:
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
     void showExpression(ts::Node expr_node);
+    
+    // parsing methods for message and input rules
+    RuleStructure parseMessage(ts::Node node);
+    RuleStructure parseInput(ts::Node node);
 
 
     
