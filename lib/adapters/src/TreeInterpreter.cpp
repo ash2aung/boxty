@@ -752,7 +752,8 @@ TreeInterpreter::handleNumber(ts::Node parent){
     return expression;
 }
 
-ExpressionType TreeInterpreter::handleBoolean(ts::Node parent){
+ExpressionType 
+TreeInterpreter::handleBoolean(ts::Node parent){
     ts::Node child = parent.getNamedChild(0);
     Boolean expression = lexicalLeafRetrieval(child.getNamedChild(0), source_code) == "true" ? true : false; 
     return expression;
@@ -770,7 +771,8 @@ TreeInterpreter::handleCompoundExpression(ts::Node parent){
     return expression;
 }
 
-std::vector<IdentifierExpression> TreeInterpreter::handleHelperCompoundExpression(ts::Node expressionNode){
+std::vector<IdentifierExpression> 
+TreeInterpreter::handleHelperCompoundExpression(ts::Node expressionNode){
     if(expressionNode.getNumNamedChildren() == 1){
         std::vector<IdentifierExpression> list;
         ExpressionType newExpression = handleIdentifierExpression(expressionNode);
