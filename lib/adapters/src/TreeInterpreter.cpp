@@ -1047,7 +1047,9 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
 
     if (parent_type == "message") {
         return parseMessage(parent_node);
-    if (parent_type == "for") {
+    } else if (parent_type.starts_with("input_")) { 
+        return parseInput(parent_node);
+    } else if (parent_type == "for") {
         assert(children_nodes.size() == 3);
         std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
         std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
@@ -1077,14 +1079,11 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
             // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
         ForEach structure{expression, identifier, rules};
         return structure;
-    } else if (parent_type.starts_with("input_")) { 
-        return parseInput(parent_node);
-    } else {  
-        RuleStructure rs = std::monostate();
-        return rs;
     }
-    
-    return std::monostate();
+
+    std::cout << "RuleType not implemented: " << parent_type << "returning monostate from handleRuleTypes\n";
+    RuleStructure rs = std::monostate();
+    return rs;
 }
 
 
