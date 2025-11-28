@@ -2,6 +2,7 @@
 #include "GameState.h"
 #include "User.h"
 #include "GameSpecification.h"
+#include "TreeInterpreter.h"
 #include <iostream>
 
 class GameStateTests : public ::testing::Test
@@ -192,4 +193,37 @@ TEST_F(GameStateTests, EnumConfigInitializesDefault)
 
     auto& map = GameState::getOrCreateMap(gameState->getConfiguration());
     EXPECT_EQ(boost::variant2::get<std::string>(map["mode"].get().value), "fast");
+}
+
+TEST_F(GameStateTests, InitializeFromGameSpec)
+{
+    TreeInterpreter interpreter;
+    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+
+    //testing constants value access
+    std::string rock = gs["weapons"][0]["name"];
+    std::string paper = gs["weapons"][1]["name"];
+    std::string scissors = gs["weapons"][2]["name"];
+    EXPECT_EQ(rock, "Rock");
+    EXPECT_EQ(paper, "Paper");
+    EXPECT_EQ(scissors, "Scissors");
+
+    //testing variables value access
+    ValueList list = gs["winners"];
+    EXPECT_EQ(list.size(), 0);
+
+    //testing perPlayer wins property wrongly gives a string value
+    // ValueTypeWrapper& v = gs["wins"];
+    // std::cout << v.value.index() << std::endl;
+}
+
+TEST_F(GameStateTests, SetValuesInGameSpec){
+    TreeInterpreter interpreter;
+    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.txt");
+    GameState gs{std::make_shared<const GameSpecification>(spec)};
+    ValueTypeWrapper v{"skibidi"};
+    gs.setValue("dog", v);
+    std::string found = gs["dog"];
+    EXPECT_EQ(found, "skibidi");
 }
