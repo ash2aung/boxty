@@ -43,6 +43,7 @@ struct ValueTypeWrapper{
     ValueTypeWrapper& operator[](const std::string& key);
 
     const ValueTypeWrapper& operator[](const int index) const;
+    ValueTypeWrapper& operator[](const int index);
     const ValueTypeWrapper& operator[](const std::string& key) const;
     const ValueTypeWrapper& at(const std::string& key) const;
 

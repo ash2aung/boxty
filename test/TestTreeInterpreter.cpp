@@ -275,10 +275,9 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     ExpressionEvaluator eval(gs);
     ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
     ValueList list = reduced_expr;
-    int i = num;
 
     std::vector<int> expected_output = {1,2,3,4};
-    for(int i = 0; i < list.size(); i++){
+    for(size_t i = 0; i < list.size(); i++){
         int number = static_cast<int>(list[i].get());
         EXPECT_EQ(number, expected_output[i]);
     }
