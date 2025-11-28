@@ -229,10 +229,10 @@ ValueTypeWrapper TreeInterpreter::WalkTreeFromStartingNode(ts::Node node)
         childValues.push_back(type);
     }
 
-    if (handlerMap.contains(type) && type != "identifier" && type != "string_text" && type != "quoted_string"){
-        return handleAstTypes(type, childValues);
+    if (handlerMap.contains(type)) {
+    return handleAstTypes(type, childValues);
     }
-    return childValues.empty() ? ValueTypeWrapper{} : childValues[0];
+    return (childValues.size() == 1) ? childValues[0] : ValueTypeWrapper{};
 }
 
 
