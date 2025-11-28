@@ -9,6 +9,7 @@ enum ExprType {
   CALLING_EXPR,
   IDENTIFIER_EXPR,
   COMPOUND_EXPR,
+  STRING_LITERAL_EXPR,
   NONE
 };
 
@@ -36,6 +37,14 @@ struct CompoundExpression{
     std::vector<IdentifierExpression> exprs;
 };
 
+struct StringLiteralExpression {
+    std::string rawText;
+    // Each interpolation: (start_position, identifier_or_compound_expr)
+    std::vector<std::pair<size_t, std::string>> interpolations;
+    
+    StringLiteralExpression() = default;
+    StringLiteralExpression(const std::string& text) : rawText(text) {}
+};
 
 using ExpressionType = std::variant<
     std::monostate,
@@ -43,7 +52,8 @@ using ExpressionType = std::variant<
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
-    ArgumentListExpression
+    ArgumentListExpression,
+    StringLiteralExpression
 >; //to be visited by ExpressionEvaluator
 
 
@@ -71,8 +81,13 @@ struct ExpressionEvaluator{
     ValueTypeWrapper operator()(const IdentifierExpression& structure);
     ValueTypeWrapper operator()(const CompoundExpression& structure);
     ValueTypeWrapper operator()(const ArgumentListExpression& structure);
+    ValueTypeWrapper operator()(const StringLiteralExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
     ValueTypeWrapper operator()(std::monostate mono);
 };
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec);
+
+std::string interpolateString(const std::string& rawText, 
+                              const std::vector<std::pair<size_t, std::string>>& interpolations,
+                              ExpressionEvaluator& eval);

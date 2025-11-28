@@ -75,6 +75,7 @@ public:
     ExpressionType handleIdentifierExpression(ts::Node parent);
     ExpressionType handleCallExpression(ts::Node parent);
     ExpressionType handleCompoundExpression(ts::Node parent);
+    ExpressionType handleStringLiteralExpression(ts::Node parent); 
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
 
 private:
@@ -91,6 +92,11 @@ private:
     ts::Node findMapValueByKey(ts::Node parent, const std::string& keyName, std::string& source);
 
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
+    
+    // Helper for recursive string processing
+    void processStringSegments(ts::Node repeatNode, std::ostringstream& oss, 
+                              std::vector<std::pair<size_t, std::string>>& interpolations,
+                              size_t& currentPosition);
 };
 
 std::string lexicalLeafRetrieval(ts::Node node, std::string &source);
