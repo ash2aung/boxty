@@ -80,27 +80,36 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleContains(ValueTypeWra
     return returnValue;
 }
 
- 
-//helper method for evaluating expressions that use any kind of built in method, e.g: list.size()
-std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args){
-    if(method_name == "size"){
-        ValueList list = callee; //implicit conversion to list
-        int x = list.size();
-        ValueTypeWrapper v(x);
-        return v;
-
-    }else if(method_name == "upfrom"){
-        std::vector<ValueTypeWrapper> arg_list = handleArgumentList(args, *this);
+//helper method for evaluating expressions that use upfrom(..), e.g: rounds.upfrom(1)
+std::optional<ValueTypeWrapper> ExpressionEvaluator::handleUpFrom(ValueTypeWrapper& callee, ArgumentList args){
+     std::vector<ValueTypeWrapper> arg_list = handleArgumentList(args, *this);
         assert(arg_list.size() == 1);
         int limit = static_cast<int>(callee);
         ValueTypeWrapper arg1 = arg_list[0];
         int curr = static_cast<int>(arg1);
-
         ValueList ret_list;
         for(curr; curr <= limit;  curr++){
             ret_list.emplace_back(ValueTypeWrapper{curr});
         }
         return ValueTypeWrapper(ret_list);
+}
+
+//helper method for evaluating expressions that use size, e.g: list.size()
+std::optional<ValueTypeWrapper> ExpressionEvaluator::handleSize(ValueTypeWrapper& callee, ArgumentList args){
+     ValueList list = callee; //implicit conversion to list
+    int x = list.size();
+    ValueTypeWrapper v(x);
+    return v;
+}
+
+
+ 
+//helper method for evaluating expressions that use any kind of built in method, e.g: list.size()
+std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args){
+    if(method_name == "size"){
+       return(handleSize(callee, args));
+    }else if(method_name == "upfrom"){
+        return(handleUpFrom(callee, args));
     }else if(method_name == "contains"){
         return(handleContains(callee, args));
     }else if(method_name == "collect"){

@@ -696,7 +696,7 @@ std::vector<std::string> TreeInterpreter::nodesToLex(std::vector<ts::Node> &list
 {
     std::vector<std::string> newlist;
     newlist.reserve(list.size());
-    for(int i = 0; i < list.size(); i++){
+    for(size_t i = 0; i < list.size(); i++){
         newlist.emplace_back(lexicalLeafRetrieval(list[i], source_code));
     }
     return newlist;
@@ -747,13 +747,12 @@ TreeInterpreter::handleArgumentList(ts::Node parent){
 
 ExpressionType
 TreeInterpreter::handleNumber(ts::Node parent){
-    std::cout << "handleNumber called!" << std::endl;
     ts::Node child = parent.getNamedChild(0);
     Number expression = std::stoi(lexicalLeafRetrieval(child, source_code)); //string to int
     return expression;
 }
+
 ExpressionType TreeInterpreter::handleBoolean(ts::Node parent){
-    std::cout << "handleBoolean called!" << std::endl;
     ts::Node child = parent.getNamedChild(0);
     Boolean expression = lexicalLeafRetrieval(child.getNamedChild(0), source_code) == "true" ? true : false; 
     return expression;
@@ -812,6 +811,7 @@ TreeInterpreter::handleIdentifierExpression(ts::Node parent){
     return expression;
 }
 
+/* e.g. of BooleanExpression: expr1 || expr2 */
 ExpressionType 
 TreeInterpreter::handleBooleanExpression(ts::Node parent){
     std::vector<ts::Node> children = getUnnamedChildrenNodes(parent);
@@ -823,6 +823,7 @@ TreeInterpreter::handleBooleanExpression(ts::Node parent){
     return expression;
 }
 
+/* e.g. of BooleanExpression: expr1 + expr2 */
 ExpressionType 
 TreeInterpreter::handleMathExpression(ts::Node parent){
     std::vector<ts::Node> children = getUnnamedChildrenNodes(parent);
