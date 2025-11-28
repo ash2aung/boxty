@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <iterator>
 #include <cassert>
+#include <charconv> 
 
 using TypeHandler = std::function<ValueTypeWrapper(std::string_view, std::vector<ValueTypeWrapper>&)>;
 using TypeHandlerMap = std::unordered_map<std::string_view, TypeHandler>;
@@ -111,6 +112,10 @@ std::vector<ValueTypeWrapper> &children){
 
 ValueTypeWrapper handleTypeValueMap(std::string_view parent_type, 
 std::vector<ValueTypeWrapper> &children){
+    if (children.empty()) {
+        ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{};
+        return ValueTypeWrapper(vt);
+    }
     assert(children.size() >= 1);
     ValueType main_child = children[0].value;
     auto &map = boost::variant2::get<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(main_child);
@@ -125,8 +130,7 @@ std::vector<ValueTypeWrapper> &children){
 }
 
 
-ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type,
-                                          std::vector<ValueTypeWrapper>& children) {
+ValueTypeWrapper handleTypeExpressionList(std::string_view parent_type,std::vector<ValueTypeWrapper>& children) {
     std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list;
     list.reserve(children.size());
     for (size_t i = 0; i < children.size(); ++i) {
@@ -142,6 +146,26 @@ ValueTypeWrapper handleTypeOther(std::string_view parent_type, std::vector<Value
     return children[0];
 }
 
+ValueTypeWrapper handleTypeListLiteral(std::string_view parent_type, std::vector<ValueTypeWrapper>& children) {
+    if (children.empty()) {
+        ValueType vt = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>{};
+        return ValueTypeWrapper(vt);
+    }
+    // if the inner child is a list literal
+    if (children.size() == 1) {
+        if (auto innerList = boost::variant2::get_if<
+            std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(&children[0].value)) {
+            return ValueTypeWrapper(*innerList); 
+        }
+    }
+    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> list;
+    for (auto& child : children)
+        list.push_back(child);
+
+    ValueType vt = list;
+    return ValueTypeWrapper(vt);
+}
+
 
 
 static const TypeHandlerMap handlerMap{
@@ -150,7 +174,8 @@ static const TypeHandlerMap handlerMap{
     {"quoted_string", handleTypeString},
     {"map_entry", handleTypeMapEntry},
     {"value_map", handleTypeValueMap},
-    {"expression_list", handleTypeExpressionList}
+    {"expression_list", handleTypeExpressionList},
+    {"list_literal", handleTypeListLiteral}
 };
 
 ValueTypeWrapper handleAstTypes(std::string_view parent_type, std::vector<ValueTypeWrapper> &children){
@@ -167,28 +192,49 @@ ValueTypeWrapper handleAstTypes(std::string_view parent_type, std::vector<ValueT
     }
 }
 
-
-
 ValueTypeWrapper TreeInterpreter::WalkTreeFromStartingNode(ts::Node node)
 {
-    if (node.getNumNamedChildren() == 0)
-    {
-        std::string parent_node_type = lexicalLeafRetrieval(node, source_code);
-        ValueType vt = parent_node_type;
-        ValueTypeWrapper vtr = vt;
-        return vtr;
-    }
     int num_of_children = node.getNumNamedChildren();
-    std::vector<ValueTypeWrapper> list;
-    for (int i = 0; i < num_of_children; i++)
-    {
+    std::string_view type = node.getType();
+
+    if (num_of_children == 0) {
+        if (type == "list_literal" || type == "value_map" || type == "expression_list") {
+            std::vector<ValueTypeWrapper> children;
+            if (handlerMap.contains(type)) {
+                return handleAstTypes(type, children);
+            }
+        }
+        // Regular lexical leaf, identifier, number, string, bool
+        std::string text = extractStringValue(node, source_code);
+        // boolean
+        if (text == "true") {
+            return ValueTypeWrapper(true);
+        }
+        if (text == "false") {
+            return ValueTypeWrapper(false);
+        }
+        // int
+        int val;
+        auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), val);
+        if (ec == std::errc{} && ptr == text.data() + text.size()) {
+            return ValueTypeWrapper(val);
+        }
+        return ValueTypeWrapper(text);
+    }
+    std::vector<ValueTypeWrapper> childValues;
+    childValues.reserve(num_of_children);
+    for (int i = 0; i < num_of_children; ++i) {
         ts::Node curr_node = node.getNamedChild(i);
         ValueTypeWrapper type = WalkTreeFromStartingNode(curr_node);
-        list.push_back(type);
+        childValues.push_back(type);
     }
-    ValueTypeWrapper parent = handleAstTypes(node.getType(), list);
-    return parent;
+
+    if (handlerMap.contains(type) && type != "identifier" && type != "string_text" && type != "quoted_string"){
+        return handleAstTypes(type, childValues);
+    }
+    return childValues.empty() ? ValueTypeWrapper{} : childValues[0];
 }
+
 
 // helper methods
 
@@ -836,12 +882,46 @@ void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_
     game_spec.audience = false;
     game_spec.public_voting = false;
     game_spec.constants = parseConstants(root_node);
+    game_spec.variables = parseVariables(root_node);
+    game_spec.perPlayer = parsePerPlayer(root_node);
+    game_spec.perAudience = parsePerAudience(root_node);
 }
 
 
 ValueTypeWrapper TreeInterpreter::parseConstants(ts::Node root_node){
     //when retrieving values for parts of our core data model, walking the AST is a must
-    ValueTypeWrapper constants = WalkTreeFromStartingNode(root_node.getNamedChild(1)); 
+    ts::Node constantsNode = findChildByNodeType(root_node, "constants");
+    if (constantsNode.isNull()) {
+    ValueType emptyMap = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{};
+    return ValueTypeWrapper(emptyMap);
+    }
+    ValueTypeWrapper constants = WalkTreeFromStartingNode(constantsNode); 
     return(constants);
 }
 
+ValueTypeWrapper TreeInterpreter::parseVariables(ts::Node root_node) {
+    ts::Node varNode = findChildByNodeType(root_node, "variables");
+    if (varNode.isNull()) {
+        ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{};
+        return ValueTypeWrapper(vt);
+    }
+    return WalkTreeFromStartingNode(varNode);
+}
+
+ValueTypeWrapper TreeInterpreter::parsePerPlayer(ts::Node root_node) {
+    ts::Node perPlayerNode = findChildByNodeType(root_node, "per_player");
+    if (perPlayerNode.isNull()) {
+        ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{};
+        return ValueTypeWrapper(vt);
+    }
+    return WalkTreeFromStartingNode(perPlayerNode);
+}
+
+ValueTypeWrapper TreeInterpreter::parsePerAudience(ts::Node root_node) {
+    ts::Node perAudienceNode = findChildByNodeType(root_node, "per_audience");
+    if (perAudienceNode.isNull()) {
+        ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>{};
+        return ValueTypeWrapper(vt);
+    }
+    return WalkTreeFromStartingNode(perAudienceNode);
+}
