@@ -301,6 +301,9 @@ struct PendingCreation {                           // event handling for '/creat
 	// RESTART SESSION
 	// -------------------------------------------------------------------------
 
+// TODO reset game state fixes once GameState and GameEngine implementation is finished.
+// Currently may not be reset to original GameState
+
 	// Handles restart confirmation from user to avoid accidental restarts
 	// In: Connection ID, input from user for answer
 	// Return: None
