@@ -7,8 +7,6 @@
 #include <memory>
 #include <utility>
 #include "TreeInterpreter.h"
-#include "GameState.h"
-
 
 struct GameOutput {
     std::vector<std::string> publicLines; // Send to session
@@ -18,14 +16,16 @@ struct GameOutput {
 
 class GameEngine {
 public:
-    explicit GameEngine(GameState& state, int maxRounds);
+    explicit GameEngine(const GameSpecification& spec, int maxRounds);
+
     void start(GameOutput& out);
     bool isGameOver() const;
+
     void addPlayer(const std::string& name, GameOutput& out);
     void removePlayer(const std::string& name, GameOutput& out);
     void applyMove(const std::string& name, const std::string& move, GameOutput& out);
     void timer(GameOutput& out);
-    void executeRules(std::vector<RuleStructure> rules);
+
     int getCurrentRound() const {    return currentRound_;    }
     std::vector<std::string> getAvailableMoves() const {    return options_;    }
 
@@ -43,10 +43,9 @@ private:
     int currentRound_ = 0;
     std::unordered_map<std::string, Player> players_;
     std::vector<std::string> winners_;
-    GameState& gameState;
 
 private:
-    // void buildFromSpec(const GameState& spec, int maxRounds);
+    void buildFromSpec(const GameSpecification& spec, int maxRounds);
     void emitRoundPrompt(GameOutput& out);
     void tallyRound(GameOutput& out);
     void clearChoices();
@@ -55,5 +54,4 @@ private:
     static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
     static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
     static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
-
 };
