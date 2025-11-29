@@ -17,8 +17,13 @@ public:
     // deep copy mutable parts 
     void initializeFromSpec();
     //getter for the immutable spec pointer for gameEngine use
-   [[nodiscard]] const GameSpecification& getSpec() const noexcept;
+    [[nodiscard]] const GameSpecification& getSpec() const noexcept;
     [[nodiscard]] bool hasSpec() const noexcept;
+    // Called by GEM after /create is complete
+    void setConfiguration(const std::unordered_map<std::string, ValueTypeWrapper>& configs) noexcept;
+    // Access for engine 
+    ValueTypeWrapper& getConfiguration() noexcept;
+    const ValueTypeWrapper& getConfiguration() const noexcept;
     // runtime state to read or modify
     ValueTypeWrapper& getVariables() noexcept; 
     // read only when we don't want anyone to accidently modify it
@@ -37,16 +42,20 @@ public:
     // public for testing
     static std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>&
         getOrCreateMap(ValueTypeWrapper& wrapper);
+    bool validateConfigType(const std::string& key,const ValueTypeWrapper& value) const;
+    void initializeLocalState();
+    ValueTypeWrapper& operator[](const std::string& key);
+    void setValue(const std::string& key, ValueTypeWrapper& value);
 
 private:
     std::shared_ptr<const GameSpecification> spec_; 
+    ValueTypeWrapper configuration_;
     ValueTypeWrapper variables_;   
     ValueTypeWrapper perPlayer_;   
     ValueTypeWrapper perAudience_; 
+    ValueTypeWrapper localState; 
     // Default values defined by the game spec, read only 
     ValueTypeWrapper perPlayerDefaults_;
     ValueTypeWrapper perAudienceDefaults_;
-    // helper func for deep copy of mutable parts
-    // static std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>&
-    //     getOrCreateMap(ValueTypeWrapper& wrapper);
+    void initializeConfiguration();
 };

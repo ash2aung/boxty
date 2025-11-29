@@ -49,13 +49,20 @@ struct ValueTypeWrapper{
     ValueTypeWrapper& operator=(ValueType other_value);
 
     explicit operator int();
+    explicit operator bool();
     operator std::string();
     operator std::string() const;
     operator List() const;
+    operator List&();
+    operator Map() const;
+    operator const Map&() const;
+    operator Map&();
     bool operator==(const ValueTypeWrapper& value) const;
 
     ValueTypeWrapper() : value(std::string{}) {}
     ValueTypeWrapper(ValueType value);
+    bool isEmptyMap() const;
+
     // Constructor overloads
     ValueTypeWrapper(int value) : value(value) {}
     ValueTypeWrapper(double value) : value(value) {}
@@ -71,6 +78,7 @@ struct ValueTypeWrapper{
     static bool equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b);
     static bool lessThan(const ValueTypeWrapper& a, const ValueTypeWrapper& b);
     static std::string toString(const ValueTypeWrapper& value);
+
 };
 
 // inline because method is not part of the class and will be defined in multiple files

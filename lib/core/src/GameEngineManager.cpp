@@ -377,13 +377,13 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     state.initializeFromSpec();
     // Inject gathered dynamic configs into GameState variables
     if (!pc.gatheredConfigs.empty()) {
-        ValueTypeWrapper configWrapper;
-        std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
-        for(const auto& [k, v] : pc.gatheredConfigs) {
-            mapForState[k] = v;
-        }
-        configWrapper.value = mapForState;
-        state.getVariables()["configuration"] = configWrapper;
+    //     ValueTypeWrapper configWrapper;
+    //     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
+    //     for(const auto& [k, v] : pc.gatheredConfigs) {
+    //         mapForState[k] = v;
+    //     }
+    //     configWrapper.value = mapForState;
+        state.setConfiguration(pc.gatheredConfigs);
     }
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
