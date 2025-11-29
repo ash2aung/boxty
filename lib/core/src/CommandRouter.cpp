@@ -38,6 +38,16 @@ bool CommandRouter::route(networking::Connection c, const std::string& cmd, cons
         it->second(c, args);
         return true;
     }
+    /*
+	Game Specific Commands:
+    1. User types /Move
+	2. CommandRouter sees unknown slash-command
+	3. Send move string → executeCmdGameAction()
+	4. GameEngine::applyMove(move)
+	5. RuleExecuter + GameState do the stuff
+	6. GameOutput (public/private lines)
+	7. GEM delivers output to correct users and tell them to use a valid move
+    */
     if (!cmd.empty() && cmd[0] == '/') { // check against game-specific commands/actions
         	std::string move = cmd.substr(1);
 	        gem_.executeCmdGameAction(c, move);
