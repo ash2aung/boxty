@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GameSpecification.h"
 #include "User.h"
 #include <memory>
 #include <string>
@@ -8,6 +7,8 @@
 #include <optional>
 #include <cassert>
 #include <format>
+#include "ValueType.h"
+class GameSpecification;
 
 class GameState {
 public:

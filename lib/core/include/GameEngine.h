@@ -17,8 +17,11 @@ struct GameOutput {
 };
 
 class GameEngine {
+    using GatheredConfigs = std::unordered_map<std::string, ValueTypeWrapper>;
 public:
-    explicit GameEngine(GameState& state, int maxRounds);
+    explicit GameEngine(GameState state, int maxRounds);
+    //sets up configuration in GameState
+    void setUpConfigs(GatheredConfigs gatheredConfigs);
     void start(GameOutput& out);
     bool isGameOver() const;
     void addPlayer(const std::string& name, GameOutput& out);
@@ -43,7 +46,7 @@ private:
     int currentRound_ = 0;
     std::unordered_map<std::string, Player> players_;
     std::vector<std::string> winners_;
-    GameState& gameState;
+    GameState gameState;
 
 private:
     // void buildFromSpec(const GameState& spec, int maxRounds);
@@ -55,5 +58,4 @@ private:
     static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
     static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
     static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
-
 };

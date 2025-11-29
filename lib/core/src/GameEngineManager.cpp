@@ -366,15 +366,16 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     GameSession gs{
         code,
         c,
-        specPtr,
+        // specPtr,
         //pc.minPlayers,
         pc.maxPlayers,
         pc.rounds,
         pc.roomVisibility
     };
     auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
-    GameState& state = sessionIt->second.gameState();
-    state.initializeFromSpec();
+    // GameState& state = sessionIt->second.gameState();
+
+    // state.initializeFromSpec();
     // Inject gathered dynamic configs into GameState variables
     if (!pc.gatheredConfigs.empty()) {
     //     ValueTypeWrapper configWrapper;
@@ -383,7 +384,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     //         mapForState[k] = v;
     //     }
     //     configWrapper.value = mapForState;
-        state.setConfiguration(pc.gatheredConfigs);
+        // state.setConfiguration(pc.gatheredConfigs);
     }
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
@@ -394,8 +395,9 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     try {
         // std::unique_ptr<GameEngine> engine = std::make_unique<GameEngine>(pc.spec, pc.rounds);
         // engine->setGameState(std::make_shared<GameState>(std::move(state)))
-        g_sessionEngines[code] = std::make_unique<GameEngine>(state, pc.rounds);
-        
+        g_sessionEngines[code] = std::make_unique<GameEngine>(GameState{specPtr}, pc.rounds);
+        g_sessionEngines[code]->setUpConfigs(pc.gatheredConfigs);
+
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
@@ -629,12 +631,12 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     int currPlayers = it->second.playersCount();
-    int minPlayers = it->second.spec().player_range.first;
-    if (currPlayers < minPlayers) {
-        r.error = "[ERROR] Not enough players to start. "
-                  "Need at least " + std::to_string(minPlayers) + ".";
-        return r;
-    }
+    // int minPlayers = it->second.spec().player_range.first;
+    // if (currPlayers < minPlayers) {
+    //     r.error = "[ERROR] Not enough players to start. "
+    //               "Need at least " + std::to_string(minPlayers) + ".";
+    //     return r;
+    // }
     if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
         GameOutput out;
         itE->second->start(out);
@@ -1146,7 +1148,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     GameSession gs{
         code,
         c,            // owner
-        specPtr,
+        // specPtr, //should be GamEngine that takes in specPtr instead
         maxPlayers,   // max players
         rounds,       // rounds
         roomVisibility

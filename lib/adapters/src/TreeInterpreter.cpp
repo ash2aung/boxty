@@ -1098,6 +1098,21 @@ void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_
     game_spec.variables = parseVariables(root_node);
     game_spec.perPlayer = parsePerPlayer(root_node);
     game_spec.perAudience = parsePerAudience(root_node);
+    game_spec.rules = parseRules(root_node);
+}
+
+
+std::vector<RuleStructure> TreeInterpreter::parseRules(ts::Node root_node){
+    ts::Node rulesNode = root_node.getChildByFieldName("rules").getNamedChild(0);
+    std::vector<RuleStructure> rules;
+    rules.reserve(rulesNode.getNumNamedChildren());
+    for(size_t i = 0; i < rulesNode.getNumNamedChildren(); i++){
+        // interactWithTree(rulesNode.getNamedChild(i));
+        // std::cout << "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~" << std::endl;
+        RuleStructure newRule = InterpretRules(rulesNode.getNamedChild(i), false);
+        rules.emplace_back(newRule);
+    }
+    return rules;
 }
 
 

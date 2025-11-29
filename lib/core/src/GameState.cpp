@@ -1,4 +1,5 @@
 #include "GameState.h"
+#include "GameSpecification.h"
 #include <sstream>
 #include <cassert>
 #include <iostream>

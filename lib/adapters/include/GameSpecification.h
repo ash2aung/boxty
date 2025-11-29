@@ -8,6 +8,7 @@
 #include <optional>
 #include <memory>
 #include "ValueType.h"
+#include "RuleVisitor.h"
 
 // Base configuration item
 struct ConfigItem {
@@ -87,4 +88,5 @@ struct GameSpecification{
     std::unordered_map<std::string, ConfigVariant> setupConfigs;
     // preserves the order of keys as they appeared in the file
     std::vector<std::string> setupConfigOrder;
+    std::vector<RuleStructure> rules;
 };

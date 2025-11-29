@@ -35,13 +35,15 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
     return false;
 }
 
-GameEngine::GameEngine(GameState& state, int maxRounds)
+GameEngine::GameEngine(GameState state, int maxRounds)
     : gameState(state), 
       maxRounds_(maxRounds){
         options_ = {"Rock", "Paper", "Scissors"};
+        gameState.initializeFromSpec();
 }
-
-
+void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
+    gameState.setConfiguration(gatheredConfigs);
+}
 
 // void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
 //     maxRounds_ = maxRounds;
