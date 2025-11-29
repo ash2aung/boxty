@@ -605,21 +605,26 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
         return;
     }
     GameSession& sess = it->second;
-    GameSpecification spec = sess.spec();
     int rounds = sess.maxRounds();
+    // Get existing GameState stored in GameSession
+    GameState& state = sess.gameState();
+    // Destroy old engine
     g_sessionEngines.erase(code);
+    // Recreate using same game state
     try {
-        g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+        g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds);
     } catch (...) {
         addPendingMessage(owner, "[RESTART] Failed to restart game.");
         return;
     }
+    // Readd all the players to engine
     GameOutput out;
     for (auto& [name, conn] : getPlayers(sess)) {
         g_sessionEngines[code]->addPlayer(name, out);
     }
     deliverEngineOutput(code, out);
     broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
+    // Start automatically
     StartResult r = startSession(owner);
     if (!r.success) {
         addPendingMessage(owner, r.error);
