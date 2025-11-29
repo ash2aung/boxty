@@ -64,13 +64,13 @@ using Boolean = bool;
 using ExpressionType = std::variant<
     std::monostate,
     Number,
-    Boolean,
+    Boolean, //Expression where you just have a boolean underneath
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
-    BooleanExpression,
+    BooleanExpression, //Expression that results in boolean like: expr1 || expr2
     NegatedExpression,
-    MathExpression
+    MathExpression //consists of expression like: expression + expression, etc.
 >; //to be visited by ExpressionEvaluator
 
 
@@ -95,7 +95,9 @@ struct ExpressionEvaluator{
     std::optional<ValueTypeWrapper> handleContains(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleCollect(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args);
-
+    std::optional<ValueTypeWrapper> handleUpFrom(ValueTypeWrapper& callee, ArgumentList args);
+    std::optional<ValueTypeWrapper> handleSize(ValueTypeWrapper& callee, ArgumentList args);
+    
     ExpressionEvaluator(GameState& gs);
     ValueTypeWrapper operator()(const CallingExpression& structure);
     ValueTypeWrapper operator()(const IdentifierExpression& structure);

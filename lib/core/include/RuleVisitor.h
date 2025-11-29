@@ -1,5 +1,10 @@
 #pragma once
 #include "ExpressionEval.h"
+#include <string>
+#include <vector>
+#include <variant>
+#include <optional>
+
 // struct ExpressionEvaluator;
 
 //Rule Structs
@@ -7,10 +12,56 @@ struct ForEach;
 // struct Match;
 // struct Extend;
 
+// added structs for message & input
+
+struct MessageRule {
+    // "all" or an expression evaluating to a list of players
+    std::variant<std::string, Expression> target; 
+    Expression content;
+};
+
+struct InputChoiceRule {
+    std::string player;      // qualified_identifier
+    Expression prompt;
+    Expression choices;
+    std::string targetVar;   // variable to store result
+    std::optional<Expression> timeout;
+};
+
+struct InputTextRule {
+    std::string player;
+    Expression prompt;
+    std::string targetVar;
+    std::optional<Expression> timeout;
+};
+
+struct InputRangeRule {
+    std::string player;
+    Expression prompt;
+    std::pair<int, int> range; 
+    std::string targetVar;
+    std::optional<Expression> timeout;
+};
+
+struct InputVoteRule {
+    // players can be "all" or expression
+    std::variant<std::string, Expression> players;
+    Expression prompt;
+    Expression choices;
+    std::string targetVar;
+    std::optional<Expression> timeout;
+};
+
+// ------------------------------------------
 
 using RuleStructure = std::variant<
     std::monostate,
-    ForEach
+    ForEach,
+    MessageRule,
+    InputChoiceRule,
+    InputTextRule,
+    InputRangeRule,
+    InputVoteRule
 >; //to be visited by RuleExecuter
 
 
@@ -60,7 +111,16 @@ struct RuleExecuter{
     GameState& context;
     RuleExecuter(GameState& new_context);
     void operator()(std::monostate mono);
-    void operator()(const ForEach& forEach);
+    void operator()(const ForEach& structure);
+    // void operator()(const Match& structure);
+    // void operator()(const Extend& structure);
+    // operators for new rules
+    void operator()(const MessageRule& structure);
+    void operator()(const InputChoiceRule& structure);
+    void operator()(const InputTextRule& structure);
+    void operator()(const InputRangeRule& structure);
+    void operator()(const InputVoteRule& structure);
+
 };
 
 void execute_statement(RuleStructure& structure, RuleExecuter& exec);

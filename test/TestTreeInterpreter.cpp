@@ -3,6 +3,7 @@
 #include "GameState.h"
 #include <iostream>
 #include <string>
+#include <functional>
 
 class TreeInterpreterTests : public ::testing::Test
 {
@@ -236,6 +237,7 @@ TEST_F(TreeInterpreterTests, buildingCompoundExpression){
     int num_of_rounds = static_cast<int>(reduced_expr); /*You can explicitly cast a ValueTypeWrapper into an int.*/
     EXPECT_EQ(num_of_rounds, 4); 
 }
+
 
 TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
@@ -513,3 +515,110 @@ TEST_F(TreeInterpreterTests, evaluatingCollectBuiltIn){
     EXPECT_EQ(std::string(reduced_expr[0]["weapon"]), "Rock");
 }
 
+
+// Tests for Message and Input Rule Parsing
+
+TEST_F(TreeInterpreterTests, ParseMessageRule)
+{
+    std::string newpath = tree1->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos) {
+        newpath = newpath.substr(pos);
+    }
+    
+    ts::Tree tree = tree1->parseGameSpec(newpath);
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    
+    // Helper lambda to recursively search for message nodes
+    std::function<ts::Node(ts::Node)> findMessage = [&](ts::Node node) -> ts::Node {
+        if (std::string_view(node.getType()) == "message") {
+            return node;
+        }
+        for (uint32_t i = 0; i < node.getNumNamedChildren(); i++) {
+            ts::Node result = findMessage(node.getNamedChild(i));
+            if (!result.isNull()) {
+                return result;
+            }
+        }
+        return ts::Node(TSNode{}); // Return null node correctly
+    };
+    
+    ts::Node messageNode = findMessage(rulesNode);
+    
+    if (!messageNode.isNull()) {
+        std::vector<ts::Node> children;
+        for (uint32_t j = 0; j < messageNode.getNumNamedChildren(); j++) {
+            children.push_back(messageNode.getNamedChild(j));
+        }
+        RuleStructure rs = tree1->handleRuleTypes(messageNode, children);
+        
+        // Verify it's a MessageRule, not monostate
+        EXPECT_TRUE(std::holds_alternative<MessageRule>(rs));
+        
+        if (std::holds_alternative<MessageRule>(rs)) {
+            MessageRule& rule = std::get<MessageRule>(rs);
+            // Target should be "all"
+            EXPECT_TRUE(std::holds_alternative<std::string>(rule.target));
+            if (std::holds_alternative<std::string>(rule.target)) {
+                EXPECT_EQ(std::get<std::string>(rule.target), "all");
+            }
+        }
+    } else {
+        FAIL() << "No message rule found in the game spec";
+    }
+}
+
+TEST_F(TreeInterpreterTests, ParseInputChoiceRule)
+{
+    std::string newpath = tree2->getGameSpecPath("RockPaperScissors.txt");
+    size_t pos = newpath.find("bin/");
+    if (pos != std::string::npos) {
+        newpath = newpath.substr(pos);
+    }
+    
+    ts::Tree tree = tree2->parseGameSpec(newpath);
+    ts::Node root_node = tree.getRootNode();
+    ts::Node rulesNode = root_node.getChildByFieldName("rules");
+    
+    // Navigate to find an input_choice rule
+    // It's inside: rules -> for_statement -> parallel_for -> input_choice
+    bool foundInputChoice = false;
+    
+    // Helper lambda to recursively search for input_choice nodes
+    std::function<ts::Node(ts::Node)> findInputChoice = [&](ts::Node node) -> ts::Node {
+        if (node.getType() == std::string_view("input_choice")) {
+            return node;
+        }
+        for (uint32_t i = 0; i < node.getNumNamedChildren(); i++) {
+            ts::Node result = findInputChoice(node.getNamedChild(i));
+            if (!result.isNull() && result.getType() == std::string_view("input_choice")) {
+                return result;
+            }
+        }
+        return ts::Node(TSNode{}); // Return null node correctly
+    };
+    
+    ts::Node inputChoiceNode = findInputChoice(rulesNode);
+    
+    if (!inputChoiceNode.isNull()) {
+        foundInputChoice = true;
+        
+        std::vector<ts::Node> children;
+        for (uint32_t i = 0; i < inputChoiceNode.getNumNamedChildren(); i++) {
+            children.push_back(inputChoiceNode.getNamedChild(i));
+        }
+        RuleStructure rs = tree2->handleRuleTypes(inputChoiceNode, children);
+        
+        // Verify it's an InputChoiceRule
+        EXPECT_TRUE(std::holds_alternative<InputChoiceRule>(rs));
+        
+        if (std::holds_alternative<InputChoiceRule>(rs)) {
+            InputChoiceRule& rule = std::get<InputChoiceRule>(rs);
+            // Verify we got a target variable
+            EXPECT_FALSE(rule.targetVar.empty());
+        }
+    }
+    
+    EXPECT_TRUE(foundInputChoice) << "No input_choice rule found in the game spec";
+}

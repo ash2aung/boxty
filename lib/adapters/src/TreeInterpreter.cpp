@@ -696,7 +696,7 @@ std::vector<std::string> TreeInterpreter::nodesToLex(std::vector<ts::Node> &list
 {
     std::vector<std::string> newlist;
     newlist.reserve(list.size());
-    for(int i = 0; i < list.size(); i++){
+    for(size_t i = 0; i < list.size(); i++){
         newlist.emplace_back(lexicalLeafRetrieval(list[i], source_code));
     }
     return newlist;
@@ -747,13 +747,13 @@ TreeInterpreter::handleArgumentList(ts::Node parent){
 
 ExpressionType
 TreeInterpreter::handleNumber(ts::Node parent){
-    std::cout << "handleNumber called!" << std::endl;
     ts::Node child = parent.getNamedChild(0);
     Number expression = std::stoi(lexicalLeafRetrieval(child, source_code)); //string to int
     return expression;
 }
-ExpressionType TreeInterpreter::handleBoolean(ts::Node parent){
-    std::cout << "handleBoolean called!" << std::endl;
+
+ExpressionType 
+TreeInterpreter::handleBoolean(ts::Node parent){
     ts::Node child = parent.getNamedChild(0);
     Boolean expression = lexicalLeafRetrieval(child.getNamedChild(0), source_code) == "true" ? true : false; 
     return expression;
@@ -771,7 +771,8 @@ TreeInterpreter::handleCompoundExpression(ts::Node parent){
     return expression;
 }
 
-std::vector<IdentifierExpression> TreeInterpreter::handleHelperCompoundExpression(ts::Node expressionNode){
+std::vector<IdentifierExpression> 
+TreeInterpreter::handleHelperCompoundExpression(ts::Node expressionNode){
     if(expressionNode.getNumNamedChildren() == 1){
         std::vector<IdentifierExpression> list;
         ExpressionType newExpression = handleIdentifierExpression(expressionNode);
@@ -812,6 +813,7 @@ TreeInterpreter::handleIdentifierExpression(ts::Node parent){
     return expression;
 }
 
+/* e.g. of BooleanExpression: expr1 || expr2 */
 ExpressionType 
 TreeInterpreter::handleBooleanExpression(ts::Node parent){
     std::vector<ts::Node> children = getUnnamedChildrenNodes(parent);
@@ -823,6 +825,7 @@ TreeInterpreter::handleBooleanExpression(ts::Node parent){
     return expression;
 }
 
+/* e.g. of BooleanExpression: expr1 + expr2 */
 ExpressionType 
 TreeInterpreter::handleMathExpression(ts::Node parent){
     std::vector<ts::Node> children = getUnnamedChildrenNodes(parent);
@@ -946,20 +949,114 @@ void TreeInterpreter::showExpression(ts::Node expr_node){
     }
 }
 
+// helper to safely extract child fields by name
+ts::Node getChildField(ts::Node parent, const std::string& fieldName) {
+    return parent.getChildByFieldName(fieldName);
+}
 
-RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes){
+RuleStructure TreeInterpreter::parseMessage(ts::Node parent_node) {
+    ts::Node playersNode = parent_node.getChildByFieldName("players");
+    ts::Node contentNode = parent_node.getChildByFieldName("content");
+
+    MessageRule rule;
+    
+    //hHandle "players" (can be 'all' or expression)
+    std::string playerText = extractStringValue(playersNode, source_code);
+    if (playerText == "all") {
+        rule.target = "all";
+    } else {
+        rule.target = buildExpression(playersNode);
+    }
+
+    rule.content = buildExpression(contentNode);
+    return rule;
+}
+
+RuleStructure TreeInterpreter::parseInput(ts::Node parent_node) {
     std::string_view parent_type = parent_node.getType();
-    if(parent_type == "for"){
-        assert(children_nodes.size() == 3);
-        ListName list_name = lexicalLeafRetrieval(children_nodes[1], source_code);
-        ControlVarName var_name = lexicalLeafRetrieval(children_nodes[0], source_code);
-        ForEach structure{list_name, var_name};
-        return structure;
+
+    if (parent_type == "input_choice") {
+        InputChoiceRule rule;
+        
+        rule.player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
+        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        
+        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        rule.choices = buildExpression(parent_node.getChildByFieldName("choices"));
+        
+        ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
+        if (!timeoutNode.isNull()) {
+            rule.timeout = buildExpression(timeoutNode);
+        }
+        return rule;
     }
-    else{  
-        RuleStructure rs = std::monostate();
-        return rs;
+    else if (parent_type == "input_text") {
+        InputTextRule rule;
+        rule.player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
+        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        
+        ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
+        if (!timeoutNode.isNull()) {
+            rule.timeout = buildExpression(timeoutNode);
+        }
+        return rule;
     }
+    else if (parent_type == "input_range") {
+        InputRangeRule rule;
+        rule.player = extractStringValue(parent_node.getChildByFieldName("player"), source_code);
+        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        
+        ts::Node rangeNode = parent_node.getChildByFieldName("range");
+        rule.range = extractRangeTuple(rangeNode, source_code);
+
+        ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
+        if (!timeoutNode.isNull()) {
+            rule.timeout = buildExpression(timeoutNode);
+        }
+        return rule;
+    }
+    else if (parent_type == "input_vote") {
+        InputVoteRule rule;
+        
+        ts::Node playersNode = parent_node.getChildByFieldName("players");
+        std::string playerText = extractStringValue(playersNode, source_code);
+        if (playerText == "all") {
+            rule.players = "all";
+        } else {
+            rule.players = buildExpression(playersNode);
+        }
+
+        rule.targetVar = extractStringValue(parent_node.getChildByFieldName("target"), source_code);
+        rule.prompt = buildExpression(parent_node.getChildByFieldName("prompt"));
+        rule.choices = buildExpression(parent_node.getChildByFieldName("choices"));
+
+        ts::Node timeoutNode = parent_node.getChildByFieldName("timeout");
+        if (!timeoutNode.isNull()) {
+            rule.timeout = buildExpression(timeoutNode);
+        }
+        return rule;
+    }
+    
+    return std::monostate();
+}
+
+RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
+    std::string_view parent_type = parent_node.getType();
+
+    if (parent_type == "message") {
+        return parseMessage(parent_node);
+    }
+    else if (parent_type.starts_with("input_")) { 
+        return parseInput(parent_node);
+    }
+    // only going to return monostate so that brandon can implement it
+    else if (parent_type == "for_statement" || parent_type == "parallel_for_statement") {
+        return std::monostate(); 
+    }
+    
+    return std::monostate();
 }
 
 
