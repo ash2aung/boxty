@@ -400,10 +400,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     std::string ownerName = getUserNameOrDefault(c);
     // Initialize Engine
     try {
-        // std::unique_ptr<GameEngine> engine = std::make_unique<GameEngine>(pc.spec, pc.rounds);
-        // engine->setGameState(std::make_shared<GameState>(std::move(state)))
-        g_sessionEngines[code] = std::make_unique<GameEngine>(state, pc.rounds);
-
+        g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
@@ -421,6 +418,9 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     return code;
 }
 
+// ===========================================================
+// TODO - IO
+// ===========================================================
 void // Internal; Private for GEM
 GameEngineManager::deliverToSession(const GameSession& gs, const std::string& text) {
     if (!addPendingMessage)
@@ -489,7 +489,6 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
         broadcastToSession(code, "[GAME] " + line);
     }
 }
-
 
 // =====================================
 // Join Command
@@ -1349,9 +1348,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
     // ensure g_sessionEngines is populated
-    GameState state(specPtr);
-    state.initializeFromSpec();
-    g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds);
+    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
