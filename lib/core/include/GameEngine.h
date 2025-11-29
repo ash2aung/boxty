@@ -18,8 +18,10 @@ struct GameOutput {
 
 class GameEngine {
     using GatheredConfigs = std::unordered_map<std::string, ValueTypeWrapper>;
+    using GameRules = std::vector<RuleStructure>;
 public:
     explicit GameEngine(GameState state, int maxRounds);
+    void setUpRules(GameRules);
     //sets up configuration in GameState
     void setUpConfigs(GatheredConfigs gatheredConfigs);
     void start(GameOutput& out);
@@ -47,6 +49,7 @@ private:
     std::unordered_map<std::string, Player> players_;
     std::vector<std::string> winners_;
     GameState gameState;
+    GameRules gameRules;
 
 private:
     // void buildFromSpec(const GameState& spec, int maxRounds);

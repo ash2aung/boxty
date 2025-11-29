@@ -107,9 +107,10 @@ struct ForEach {
 
 //Visitor pattern to be used here
 struct RuleExecuter{
-    std::shared_ptr<ExpressionEvaluator> evaluator;
+    ExpressionEvaluator evaluator;
     GameState& context;
     RuleExecuter(GameState& new_context);
+    // void setUpExpressionEvaluator();
     void operator()(std::monostate mono);
     void operator()(const ForEach& structure);
     // void operator()(const Match& structure);
@@ -123,5 +124,5 @@ struct RuleExecuter{
 
 };
 
-void execute_statement(RuleStructure& structure, RuleExecuter& exec);
+void execute_rule(RuleStructure& structure, RuleExecuter& exec);
 

@@ -41,7 +41,7 @@ void RuleExecuter::operator()(const InputRangeRule& rule) {
 }
 
 
-RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context){
+RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context), evaluator(new_context){
 }
 
 
@@ -56,8 +56,12 @@ void RuleExecuter::operator()(const ForEach& structure) {
     std::cout << "[Warning] ForEach not implemented yet.\n"; 
 }
 
-void execute_statement(RuleStructure& structure, RuleExecuter& exec) {
+void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure);
 }
+
+// void RuleExecuter::setUpExpressionEvaluator(){
+//     evaluator = ExpressionEvaluator(context);
+// }
 
 

@@ -44,6 +44,9 @@ GameEngine::GameEngine(GameState state, int maxRounds)
 void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
     gameState.setConfiguration(gatheredConfigs);
 }
+void GameEngine::setUpRules(GameRules rules){
+    gameRules = rules;
+}
 
 // void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
 //     maxRounds_ = maxRounds;
@@ -126,11 +129,17 @@ void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
 
 
 void GameEngine::executeRules(std::vector<RuleStructure> rules){
+    try {
+        RuleExecuter executer{gameState};
+        for(auto rule : rules){
+            execute_rule(rule, executer);
+        }
+    }
+    catch (int errorCode) {
+        std::cout << "Error occurred: " << errorCode << std::endl;
+    }
     //TODO: Replacement for applyMove
-    // RuleExecuter executer{gameState};
-    // for(auto rule : rules){
-    //     execute_statement(rule, executer);
-    // }
+    
 }
 
 
