@@ -392,7 +392,10 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     std::string ownerName = getUserNameOrDefault(c);
     // Initialize Engine
     try {
-        g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
+        // std::unique_ptr<GameEngine> engine = std::make_unique<GameEngine>(pc.spec, pc.rounds);
+        // engine->setGameState(std::make_shared<GameState>(std::move(state)))
+        g_sessionEngines[code] = std::make_unique<GameEngine>(state, pc.rounds);
+        
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
@@ -1154,7 +1157,9 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
     // ensure g_sessionEngines is populated
-    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    GameState state(specPtr);
+    state.initializeFromSpec();
+    g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
