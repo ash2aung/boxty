@@ -22,7 +22,7 @@ void ExecuteScoreRule(
     const Scores& rule,
     GameOutput& out);
 
-// Commented out to remove error as this is not actively used in code
+// Commented out to remove **warning** as this is not actively used in code
     // To use with tests, uncomment this block and uncomment the lines using PrintScoreOutput within `TestScoresRule.cpp`
 /*
 static void PrintScoreOutput(const GameOutput& out) {
