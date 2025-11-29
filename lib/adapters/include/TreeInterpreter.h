@@ -59,10 +59,17 @@ public:
     
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
+    ValueTypeWrapper parseVariables(ts::Node variables_node);
+    ValueTypeWrapper parsePerPlayer(ts::Node per_player_node);
+    ValueTypeWrapper parsePerAudience(ts::Node per_audience_node);
 
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
     void showExpression(ts::Node expr_node);
+    
+    // parsing methods for message and input rules
+    RuleStructure parseMessage(ts::Node node);
+    RuleStructure parseInput(ts::Node node);
 
 
     
@@ -70,10 +77,15 @@ public:
     ExpressionType handleExpressionType(ExprType exprType, ts::Node expr_node);
     ExprType getExpressionType(ts::Node expressionNode);
 
-    ExpressionType handleArgumentListExpression(ts::Node parent);
+    ArgumentList handleArgumentList(ts::Node parent);
     ExpressionType handleIdentifierExpression(ts::Node parent);
     ExpressionType handleCallExpression(ts::Node parent);
     ExpressionType handleCompoundExpression(ts::Node parent);
+    ExpressionType handleBooleanExpression(ts::Node parent);
+    ExpressionType handleNegatedExpression(ts::Node parent);
+    ExpressionType handleMathExpression(ts::Node parent);
+    ExpressionType handleNumber(ts::Node parent);
+    ExpressionType handleBoolean(ts::Node parent);
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
 
 private:

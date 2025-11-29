@@ -117,9 +117,11 @@ toLower(std::string s) {std::transform(s.begin(), s.end(), s.begin(),
 std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
     std::string name = "A user";
-    if (getUserName)
-    	if (auto n = getUserName(c))
+    if (getUserName) {
+    	if (auto n = getUserName(c)) {
 			name = *n;
+        }
+    }
 	return name;
 }
 
@@ -383,13 +385,13 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     state.initializeFromSpec();
     // Inject gathered dynamic configs into GameState variables
     if (!pc.gatheredConfigs.empty()) {
-        ValueTypeWrapper configWrapper;
-        std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
-        for(const auto& [k, v] : pc.gatheredConfigs) {
-            mapForState[k] = v;
-        }
-        configWrapper.value = mapForState;
-        state.getVariables()["configuration"] = configWrapper;
+    //     ValueTypeWrapper configWrapper;
+    //     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
+    //     for(const auto& [k, v] : pc.gatheredConfigs) {
+    //         mapForState[k] = v;
+    //     }
+    //     configWrapper.value = mapForState;
+        state.setConfiguration(pc.gatheredConfigs);
     }
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
@@ -398,7 +400,10 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     std::string ownerName = getUserNameOrDefault(c);
     // Initialize Engine
     try {
-        g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
+        // std::unique_ptr<GameEngine> engine = std::make_unique<GameEngine>(pc.spec, pc.rounds);
+        // engine->setGameState(std::make_shared<GameState>(std::move(state)))
+        g_sessionEngines[code] = std::make_unique<GameEngine>(state, pc.rounds);
+
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
@@ -1334,7 +1339,10 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
-    g_sessionEngines[code] = std::make_unique<GameEngine>(*specPtr, rounds);
+    // ensure g_sessionEngines is populated
+    GameState state(specPtr);
+    state.initializeFromSpec();
+    g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
