@@ -312,6 +312,7 @@ TEST_F(GameStateTests, ConfigMapisAccessibleAndMutable)
     EXPECT_EQ(boost::variant2::get<int>(cfgMap["rounds"].get().value), 3);
     cfgMap["rounds"] = ValueTypeWrapper(5);
     EXPECT_EQ(boost::variant2::get<int>(cfgMap["rounds"].get().value), 5);
+}
 
 TEST_F(GameStateTests, InitializeFromGameSpec)
 {
