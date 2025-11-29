@@ -63,6 +63,11 @@ public:
     ValueTypeWrapper parsePerPlayer(ts::Node per_player_node);
     ValueTypeWrapper parsePerAudience(ts::Node per_audience_node);
 
+    RuleStructure handleForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    RuleStructure handleMatch(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    RuleStructure handleLoop(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    RuleStructure handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
     void showExpression(ts::Node expr_node);

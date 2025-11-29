@@ -1042,6 +1042,44 @@ RuleStructure TreeInterpreter::parseInput(ts::Node parent_node) {
     return RuleStructure{std::monostate()};
 }
 
+RuleStructure TreeInterpreter::handleForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
+    // assert(children_nodes.size() == 3);
+    // std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
+    // std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
+    // // Create rules
+    //     // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+    // RuleStructure structure{ControlStructs::ForEach{expression, identifier, rules}};
+    // return structure;
+}
+
+RuleStructure TreeInterpreter::handleMatch(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
+    // assert(children_nodes.size() == 2); // TODO: Ensure there are actually 2 children
+    // Expression& expression = buildExpression(children_nodes[0]); // TODO: Ensure the first child is the expression
+    // // Create the MatchPairs
+    //     // std::vector<MatchPair>& candidates = ...;
+    // // RuleStructure structure{ControlStructs::Match{expression, candidates}};
+    // // return structure;
+}
+
+RuleStructure TreeInterpreter::handleLoop(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
+    // assert(children_nodes.size() == 2);
+    // Expression& loopCondition = buildExpression(children_nodes[0]);
+    // // Create rules
+    //     // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+    // // RuleStructure structure{ControlStructs::Loop{loopCondition, rules}};
+    // // return structure;
+}
+
+RuleStructure TreeInterpreter::handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
+    // assert(children_nodes.size() == 3);
+    // std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
+    // std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
+    // // Create rules
+    //     // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
+    // RuleStructure structure {ControlStructs::ForEach {expression, identifier, rules}};
+    // return structure;
+}
+
 RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
     std::string_view parent_type = parent_node.getType();
 
@@ -1050,38 +1088,16 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
     } else if (parent_type.starts_with("input_")) { 
         return parseInput(parent_node);
     } else if (parent_type == "for") {
-    //     assert(children_nodes.size() == 3);
-    //     std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
-    //     std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
-    //     // Create rules
-    //         // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-    //     RuleStructure structure{ControlStructs::ForEach{expression, identifier, rules}};
-    //     return structure;
-    // } else if (parent_type == "match") {
-    //     assert(children_nodes.size() == 2); // TODO: Ensure there are actually 2 children
-    //     Expression& expression = buildExpression(children_nodes[0]); // TODO: Ensure the first child is the expression
-    //     // Create the MatchPairs
-    //         // std::vector<MatchPair>& candidates = ...;
-    //     // RuleStructure structure{ControlStructs::Match{expression, candidates}};
-    //     // return structure;
-    // } else if (parent_type == "while") {
-    //     assert(children_nodes.size() == 2);
-    //     Expression& loopCondition = buildExpression(children_nodes[0]);
-    //     // Create rules
-    //         // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-    //     // RuleStructure structure{ControlStructs::Loop{loopCondition, rules}};
-    //     // return structure;
-    // } else if (parent_type == "parallel_for") {
-    //      assert(children_nodes.size() == 3);
-    //     std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
-    //     std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
-    //     // Create rules
-    //         // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-    //     RuleStructure structure {ControlStructs::ForEach {expression, identifier, rules}};
-    //     return structure;
+        // return handleForEach(parent_node, children_nodes);
+    } else if (parent_type == "match") {
+        // return handleMatch(parent_node, children_nodes);
+    } else if (parent_type == "while") {
+        // return handleLoop(parent_node, children_nodes);
+    } else if (parent_type == "parallel_for") {
+        // return handleParallelForEach(parent_node, children_nodes);
     }
 
-    std::cout << "RuleType not implemented: " << parent_type << "returning monostate from handleRuleTypes\n";
+    std::cout << "RuleType not implemented: " << parent_type << ". returning monostate from handleRuleTypes\n";
     RuleStructure rs{std::monostate()};
     return rs;
 }
