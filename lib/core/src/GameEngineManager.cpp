@@ -911,6 +911,10 @@ GameEngineManager::executeCmdGameAction(networking::Connection c, const std::str
         addPendingMessage(c, "[ERROR] Engine not started.");
         return;
     }
+    if (!itE->second->hasGameStarted()) {
+        addPendingMessage(c, "[GAME] Game has not started yet. Please wait for the game to begin.");
+        return;
+    }
     bool isPlayer = false;
     for (auto& conn : sess.getPlayerConnections()) {
         if (conn == c) {
