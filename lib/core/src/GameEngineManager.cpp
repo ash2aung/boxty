@@ -605,25 +605,23 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
     }
     GameSession& sess = it->second;
     int rounds = sess.maxRounds();
-    // Get existing GameState stored in GameSession
-    GameState& state = sess.gameState();
     // Destroy old engine
     g_sessionEngines.erase(code);
     // Recreate using same game state
     try {
-        g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds);
+        g_sessionEngines[code] = std::make_unique<GameEngine>(sess.spec(), rounds);
     } catch (...) {
         addPendingMessage(owner, "[RESTART] Failed to restart game.");
         return;
     }
-    // Readd all the players to engine
+    // Re-add all the players to engine
     GameOutput out;
-    for (auto& [name, conn] : getPlayers(sess)) {
+    for (auto& [name, conn] : getPlayers(sess))
         g_sessionEngines[code]->addPlayer(name, out);
-    }
     deliverEngineOutput(code, out);
     broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
     // Start automatically
+    /*
     StartResult r = startSession(owner);
     if (!r.success) {
         addPendingMessage(owner, r.error);
@@ -632,6 +630,7 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
     deliverEngineOutput(code, r.engineLines);
     broadcastToSession(code, "[ROOM " + code + "] Game started.");
     addPendingMessage(owner, "[RESTART] Restart complete. \n[RESTART] Game has begun...");
+    */
 }
 
 
@@ -737,12 +736,26 @@ GameEngineManager::startSession(networking::Connection c) {
 void
 GameEngineManager::executeCmdRestart(networking::Connection c) {
     if (!isInSession(c)) {
-        addPendingMessage(c, "[RESTART] You are not in a session.");
+        addPendingMessage(c, "[ERROR] You are not in a session.");
         return;
     }
     std::string code = userCurrentSession_[c];
     if (!isOwnerOfSession(c, code)) {
         addPendingMessage(c, "[RESTART] Only the owner may restart the game.");
+        return;
+    }
+    if (!isOwnerOfSession(c, code)) {
+        addPendingMessage(c, "[RESTART] Only the owner may restart the game.");
+        return;
+    }
+    auto itEng = g_sessionEngines.find(code);
+    if (itEng == g_sessionEngines.end()) {
+        addPendingMessage(c, "[ERROR] Game Engine not found.");
+        return;
+    }
+    GameEngine* engine = itEng->second.get();
+    if (!engine->hasGameStarted()) {
+        addPendingMessage(c, "[RESTART] Game cannot be restarted as it has not started yet.");
         return;
     }
     // Ask for confirmation
@@ -1348,7 +1361,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
     // ensure g_sessionEngines is populated
-    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    g_sessionEngines[code] = std::make_unique<GameEngine>(*specPtr, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
