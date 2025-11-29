@@ -41,7 +41,7 @@ void RuleExecuter::operator()(const InputRangeRule& rule) {
 }
 
 
-RuleExecuter::RuleExecuter(std::shared_ptr<GameState> new_context) : context(std::move(new_context)){
+RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context){
 }
 
 
