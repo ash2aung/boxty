@@ -40,6 +40,9 @@ public:
 
     std::string toString() const;
 
+    GatheredConfigs getInitialConfigs() const;
+    std::shared_ptr<const GameSpecification> getSpecification() const;
+
 private:
     struct Player { int wins = 0; std::optional<std::string> choice; };
 
@@ -66,4 +69,6 @@ private:
     static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
     static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
     static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
+
+    GatheredConfigs initialConfigs_;
 };

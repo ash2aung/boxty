@@ -49,6 +49,10 @@ public:
     void initializeLocalState();
     ValueTypeWrapper& operator[](const std::string& key);
     void setValue(const std::string& key, ValueTypeWrapper& value);
+    [[nodiscard]] std::shared_ptr<const GameSpecification> getSpecPtr() const noexcept {
+        return spec_;
+    }
+
 
 private:
     std::shared_ptr<const GameSpecification> spec_; 

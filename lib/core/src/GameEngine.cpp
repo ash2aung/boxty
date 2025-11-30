@@ -38,7 +38,8 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
 
 GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
     : gameState(state), 
-      maxRounds_(maxRounds){
+      maxRounds_(maxRounds),
+      initialConfigs_(configs){
         gameState.initializeFromSpec();
         setUpConfigs(configs);
         buildFromGameState(state);
@@ -72,6 +73,16 @@ void GameEngine::buildFromGameState(GameState& gameState) {
     }
 
 }   
+
+std::shared_ptr<const GameSpecification>
+GameEngine::getSpecification() const {
+        return gameState.getSpecPtr();
+}
+
+GameEngine::GatheredConfigs
+GameEngine::getInitialConfigs() const {
+    return initialConfigs_;
+}
 
 
 void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
@@ -128,7 +139,9 @@ void GameEngine::executeRules(std::vector<RuleStructure> rules){
         }
     }
     catch (int errorCode) {
-        std::cout << "Error occurred: " << errorCode << std::endl;
+        // User Facing error
+        addPendingMessage("[ERROR] Game Engine has encountered an error.");
+        //std::cout << "Error occurred: " << errorCode << std::endl;
     }
     //TODO: Replacement for applyMove
     

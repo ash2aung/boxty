@@ -68,7 +68,7 @@ struct ParseVisitor {
         return s.substr(first, (last - first + 1));
     }
     std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
-        std::cout << "Integer Config visited" << std::endl;
+        //std::cout << "Integer Config visited" << std::endl;
         std::string s = trim(input);
         if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
         try {
@@ -596,13 +596,22 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
     }
     GameSession& sess = it->second;
     int rounds = sess.maxRounds();
-    // Destroy old engine
+    auto itEngine = g_sessionEngines.find(code);
+    if (itEngine == g_sessionEngines.end()) {
+        addPendingMessage(owner, "[ERROR] Engine not found/");
+        return;
+    }
+    GameEngine* oldEngine = itEngine->second.get();
+    std::shared_ptr<const GameSpecification> specPtr = oldEngine->getSpecification();
+    auto prevConfigs = oldEngine->getInitialConfigs();
     g_sessionEngines.erase(code);
-    // Recreate using same game state
     try {
-        g_sessionEngines[code] = std::make_unique<GameEngine>(sess.spec(), rounds);
-    } catch (...) {
-        addPendingMessage(owner, "[RESTART] Failed to restart game.");
+        GameState state { specPtr };
+        g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds, prevConfigs);
+        g_sessionEngines[code] ->setUpRules(specPtr->rules);
+    }
+    catch (...) {
+        addPendingMessage(owner, "[RESTART] Failed to restart the game.");
         return;
     }
     // Re-add all the players to engine
@@ -611,7 +620,7 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
         g_sessionEngines[code]->addPlayer(name, out);
     deliverEngineOutput(code, out);
     broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
-    // Start automatically
+    // Start automatically - removed for now; owner must /restart and then /start when ready
     /*
     StartResult r = startSession(owner);
     if (!r.success) {
@@ -693,33 +702,35 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     r.code = userCurrentSession_[c];
-    auto it = sessions_.find(r.code);
-    if (it == sessions_.end()) {
+    auto itSess = sessions_.find(r.code);
+    if (itSess == sessions_.end()) {
         r.error = "[ERROR] Session not found.";
         return r;
     }
-    if (it->second.owner() != c) {
+    if (itSess->second.owner() != c) {
         r.error = "[ERROR] Only the Owner can start the session.";
         return r;
     }
-    int currPlayers = it->second.playersCount();
-    // int minPlayers = it->second.spec().player_range.first;
-    // if (currPlayers < minPlayers) {
-    //     r.error = "[ERROR] Not enough players to start. "
-    //               "Need at least " + std::to_string(minPlayers) + ".";
-    //     return r;
-    // }
-    if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
-        // Check if started
-        if (itE->second->hasGameStarted()) {
-			restarting_[c] = r.code;
-			r.error = "[START] Game has already started. Restart instead? (yes/no)";
-            return r;
-        }
-        GameOutput out;
-        itE->second->start(out);
-        r.engineLines = std::move(out);
+    int currPlayers = itSess->second.playersCount();
+    auto itEngine = g_sessionEngines.find(r.code);
+    if (itEngine == g_sessionEngines.end()) {
+        r.error = "[ERROR] Engine not found.";
+        return r;
     }
+    auto specPtr = itEngine->second->getSpecification();
+    int minPlayers = specPtr->player_range.first;
+    if (currPlayers < minPlayers) {
+        r.error = "[ERROR] Not enough players to start. \n[ERROR] Session requires at least " + std::to_string(minPlayers) + " players.";
+        return r;
+    }
+    if (itEngine->second->hasGameStarted()) {
+		restarting_[c] = r.code;
+		r.error = "[START] Game has already started. Restart instead? (yes/no)";
+        return r;
+    }
+    GameOutput out;
+    itEngine->second->start(out);
+    r.engineLines = std::move(out);
     r.success = true;
     return r;
 }
@@ -1039,10 +1050,10 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
     // Dynamic Configuring
     if (pc.step == PendingCreation::Step::Configuring) {
         // If we have items to configure
-        std::cout << pc.configKeys.size() << std::endl;
+        //std::cout << pc.configKeys.size() << std::endl;
         if (pc.configIndex < pc.configKeys.size()) {
             const std::string& key = pc.configKeys[pc.configIndex];
-            std::cout << "Key: " << key << std::endl;
+            //std::cout << "Key: " << key << std::endl;
             const auto& variant = pc.spec.setupConfigs.at(key);
 
             if (inputOpt) {
