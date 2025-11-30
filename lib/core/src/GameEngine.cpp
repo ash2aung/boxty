@@ -35,6 +35,7 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
     return false;
 }
 
+
 GameEngine::GameEngine(GameState state, int maxRounds)
     : gameState(state), 
       maxRounds_(maxRounds){
@@ -47,6 +48,10 @@ void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
 void GameEngine::setUpRules(GameRules rules){
     gameRules = rules;
 }
+
+// GameEngine::GameEngine(const GameSpecification& spec, int maxRounds) {
+//     buildFromSpec(spec, maxRounds);
+// }
 
 // void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
 //     maxRounds_ = maxRounds;
@@ -82,6 +87,7 @@ void GameEngine::setUpRules(GameRules rules){
 //         hasBeats_ = false;
 //     }
 // }
+
 
 void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
     ValueTypeWrapper arr;
@@ -157,7 +163,6 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
         std::transform(low.begin(), low.end(), low.begin(), ::tolower);
         optionsLower.push_back(low);
     }
-
     auto itOpt = std::find(optionsLower.begin(), optionsLower.end(), mv);
     if (itOpt == optionsLower.end()) {
         std::ostringstream oss;

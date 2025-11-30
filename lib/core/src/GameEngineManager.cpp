@@ -68,6 +68,7 @@ struct ParseVisitor {
         return s.substr(first, (last - first + 1));
     }
     std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
+        std::cout << "Integer Config visited" << std::endl;
         std::string s = trim(input);
         if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
         try {
@@ -906,9 +907,12 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
     // Dynamic Configuring
     if (pc.step == PendingCreation::Step::Configuring) {
         // If we have items to configure
+        std::cout << pc.configKeys.size() << std::endl;
         if (pc.configIndex < pc.configKeys.size()) {
             const std::string& key = pc.configKeys[pc.configIndex];
+            std::cout << "Key: " << key << std::endl;
             const auto& variant = pc.spec.setupConfigs.at(key);
+            
             if (inputOpt) {
                 auto result = std::visit(ParseVisitor(*inputOpt), variant);
                 if (result) {
@@ -1159,9 +1163,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
     // ensure g_sessionEngines is populated
-    GameState state(specPtr);
-    state.initializeFromSpec();
-    g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds);
+    // g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);

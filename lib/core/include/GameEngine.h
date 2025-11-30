@@ -7,8 +7,6 @@
 #include <memory>
 #include <utility>
 #include "TreeInterpreter.h"
-#include "GameState.h"
-
 
 struct GameOutput {
     std::vector<std::string> publicLines; // Send to session
@@ -22,15 +20,17 @@ class GameEngine {
 public:
     explicit GameEngine(GameState state, int maxRounds);
     void setUpRules(GameRules);
+    void executeRules(std::vector<RuleStructure> rules);
     //sets up configuration in GameState
     void setUpConfigs(GatheredConfigs gatheredConfigs);
     void start(GameOutput& out);
     bool isGameOver() const;
+
     void addPlayer(const std::string& name, GameOutput& out);
     void removePlayer(const std::string& name, GameOutput& out);
     void applyMove(const std::string& name, const std::string& move, GameOutput& out);
     void timer(GameOutput& out);
-    void executeRules(std::vector<RuleStructure> rules);
+
     int getCurrentRound() const {    return currentRound_;    }
     std::vector<std::string> getAvailableMoves() const {    return options_;    }
 
@@ -52,7 +52,7 @@ private:
     GameRules gameRules;
 
 private:
-    // void buildFromSpec(const GameState& spec, int maxRounds);
+    void buildFromSpec(const GameSpecification& spec, int maxRounds);
     void emitRoundPrompt(GameOutput& out);
     void tallyRound(GameOutput& out);
     void clearChoices();

@@ -60,8 +60,5 @@ void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure);
 }
 
-// void RuleExecuter::setUpExpressionEvaluator(){
-//     evaluator = ExpressionEvaluator(context);
-// }
 
 

@@ -95,7 +95,7 @@ private:
     ts::Node* astRoot;
 
 
-    void parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source);
+    void parseConfiguration(ts::Node root_node);
     void parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source);
 
     ts::Node findChildByNodeType(ts::Node parent, const std::string& nodeType);

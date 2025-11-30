@@ -21,6 +21,7 @@ struct ConfigItem {
 struct IntegerConfig : ConfigItem {
     int rangeMin = 0;
     int rangeMax = 0;
+    std::string prompt;
     std::optional<int> defaultValue;
     
     IntegerConfig() { kind = "integer"; }
