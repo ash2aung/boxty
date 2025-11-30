@@ -68,6 +68,7 @@ struct ParseVisitor {
         return s.substr(first, (last - first + 1));
     }
     std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
+        std::cout << "Integer Config visited" << std::endl;
         std::string s = trim(input);
         if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
         try {
@@ -366,25 +367,14 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     GameSession gs{
         code,
         c,
-        specPtr,
+        // specPtr,
         //pc.minPlayers,
         pc.maxPlayers,
         pc.rounds,
         pc.roomVisibility
     };
     auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
-    GameState& state = sessionIt->second.gameState();
-    state.initializeFromSpec();
-    // Inject gathered dynamic configs into GameState variables
-    if (!pc.gatheredConfigs.empty()) {
-    //     ValueTypeWrapper configWrapper;
-    //     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
-    //     for(const auto& [k, v] : pc.gatheredConfigs) {
-    //         mapForState[k] = v;
-    //     }
-    //     configWrapper.value = mapForState;
-        state.setConfiguration(pc.gatheredConfigs);
-    }
+
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
@@ -392,7 +382,8 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     std::string ownerName = getUserNameOrDefault(c);
     // Initialize Engine
     try {
-        g_sessionEngines[code] = std::make_unique<GameEngine>(pc.spec, pc.rounds);
+        g_sessionEngines[code] = std::make_unique<GameEngine>(GameState{specPtr}, pc.rounds, pc.gatheredConfigs);
+        g_sessionEngines[code]->setUpRules(specPtr->rules);
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
@@ -626,12 +617,12 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     int currPlayers = it->second.playersCount();
-    int minPlayers = it->second.spec().player_range.first;
-    if (currPlayers < minPlayers) {
-        r.error = "[ERROR] Not enough players to start. "
-                  "Need at least " + std::to_string(minPlayers) + ".";
-        return r;
-    }
+    // int minPlayers = it->second.spec().player_range.first;
+    // if (currPlayers < minPlayers) {
+    //     r.error = "[ERROR] Not enough players to start. "
+    //               "Need at least " + std::to_string(minPlayers) + ".";
+    //     return r;
+    // }
     if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
         GameOutput out;
         itE->second->start(out);
@@ -901,9 +892,12 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
     // Dynamic Configuring
     if (pc.step == PendingCreation::Step::Configuring) {
         // If we have items to configure
+        std::cout << pc.configKeys.size() << std::endl;
         if (pc.configIndex < pc.configKeys.size()) {
             const std::string& key = pc.configKeys[pc.configIndex];
+            std::cout << "Key: " << key << std::endl;
             const auto& variant = pc.spec.setupConfigs.at(key);
+            
             if (inputOpt) {
                 auto result = std::visit(ParseVisitor(*inputOpt), variant);
                 if (result) {
@@ -1143,7 +1137,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     GameSession gs{
         code,
         c,            // owner
-        specPtr,
+        // specPtr, //should be GamEngine that takes in specPtr instead
         maxPlayers,   // max players
         rounds,       // rounds
         roomVisibility
@@ -1154,7 +1148,7 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
     // ensure g_sessionEngines is populated
-    g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
+    // g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
     std::string ownerName = getUserNameOrDefault(c);
     GameOutput out;
     g_sessionEngines[code]->addPlayer(ownerName, out);
