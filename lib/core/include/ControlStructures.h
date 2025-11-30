@@ -16,7 +16,7 @@ struct RuleStructure;
 struct Expression;
 
 using Rules = std::vector<std::shared_ptr<RuleStructure>>;
-using MatchPair = std::pair<Expression, Rules>;
+using MatchPair = std::pair<Expression*, Rules>;
 using ParallelRule = std::pair<std::shared_ptr<RuleStructure>, bool>;
 using ParallelRules = std::vector<ParallelRule>;
 
