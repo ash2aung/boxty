@@ -548,25 +548,18 @@ ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& s
     if (kind == "integer") {
         return parseIntegerConfig(itemNode, source);
     } else if (kind == "boolean") {
-        std::cout << "boolean config" << std::endl;
         return parseBooleanConfig(itemNode, source);
     } else if (kind == "string") {
-        std::cout << "string config" << std::endl;
         return parseStringConfig(itemNode, source);
     } else if (kind == "enum") {
-        std::cout << "enum config" << std::endl;
         return parseEnumConfig(itemNode, source);
     } else if (kind == "question-answer") {
-        std::cout << "qa config" << std::endl;
         return parseQuestionAnswerConfig(itemNode, source);
     } else if (kind == "multiple-choice") {
-        std::cout << "mc config" << std::endl;
         return parseMultipleChoiceConfig(itemNode, source);
     } else if (kind == "json") {
-        std::cout << "json config" << std::endl;
         return parseJsonConfig(itemNode, source);
     } else {
-        std::cout << "other config" << std::endl;
         std::cerr << "Warning: Unknown config kind '" << kind << "', defaulting to string" << std::endl;
         return StringConfig();
     }
