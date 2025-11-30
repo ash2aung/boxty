@@ -622,3 +622,22 @@ TEST_F(TreeInterpreterTests, ParseInputChoiceRule)
     
     EXPECT_TRUE(foundInputChoice) << "No input_choice rule found in the game spec";
 }
+
+TEST_F(TreeInterpreterTests, ParseConfiguration){
+    GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
+    auto setupConfigs = spec.setupConfigs;
+    IntegerConfig integerConfig = std::get<IntegerConfig>(setupConfigs["rounds"]);
+    std::cout << spec.setupConfigs.size() << std::endl;
+    std::cout << spec.name << std::endl;
+    std::cout << spec.audience << std::endl;
+    std::cout << spec.player_range.first << std::endl;
+    std::cout << spec.player_range.second << std::endl;
+
+    EXPECT_EQ(spec.setupConfigs.size(), 1); //only rounds should exist
+    EXPECT_EQ(spec.name, "Rock, Paper, Scissors");
+    EXPECT_EQ(spec.audience, false);
+    EXPECT_EQ(spec.player_range.first, 2);
+    EXPECT_EQ(spec.player_range.second, 4);
+    EXPECT_EQ(integerConfig.rangeMin, 1);
+    EXPECT_EQ(integerConfig.rangeMax, 20);
+}   

@@ -20,6 +20,7 @@ struct ConfigItem {
 struct IntegerConfig : ConfigItem {
     int rangeMin = 0;
     int rangeMax = 0;
+    std::string prompt;
     std::optional<int> defaultValue;
     
     IntegerConfig() { kind = "integer"; }
@@ -62,12 +63,17 @@ struct JsonConfig : ConfigItem {
     JsonConfig() { kind = "json"; }
 };
 
+struct RoundsConfig : ConfigItem{
+    std::pair<int, int> range;
+
+};
 // Variant to hold any configuration type
 using ConfigVariant = std::variant<
     IntegerConfig,
     BooleanConfig,
     StringConfig,
     EnumConfig,
+    RoundsConfig,
     QuestionAnswerConfig,
     MultipleChoiceConfig,
     JsonConfig
