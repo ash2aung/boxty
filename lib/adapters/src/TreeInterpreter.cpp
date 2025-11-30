@@ -570,7 +570,6 @@ void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setup
     if (setupNode.isNull()) {
         return;
     }
-    int childCount = setupNode.getNumNamedChildren();
     ts::Node identifier = setupNode.getNamedChild(0);
     if(lexicalLeafRetrieval(identifier, source_code) == "rounds"){
         specs.setupConfigOrder.emplace_back("rounds");
