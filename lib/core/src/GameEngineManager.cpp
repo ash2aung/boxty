@@ -589,6 +589,7 @@ GameEngineManager::handleRestartConfirmation(networking::Connection c, const std
     if (reply == "yes" || reply == "y") {
         restarting_.erase(c);
         restartSession(c, code);
+	    broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
         return;
     }
     if (reply == "no" || reply == "n") {
@@ -610,7 +611,7 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
     int rounds = sess.maxRounds();
     auto itEngine = g_sessionEngines.find(code);
     if (itEngine == g_sessionEngines.end()) {
-        addPendingMessage(owner, "[ERROR] Engine not found/");
+        addPendingMessage(owner, "[ERROR] Engine not found.");
         return;
     }
     GameEngine* oldEngine = itEngine->second.get();
@@ -623,7 +624,7 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
         g_sessionEngines[code] ->setUpRules(specPtr->rules);
     }
     catch (...) {
-        addPendingMessage(owner, "[RESTART] Failed to restart the game.");
+        addPendingMessage(owner, "[ERROR] Failed to restart the game.");
         return;
     }
     // Re-add all the players to engine
@@ -631,7 +632,6 @@ GameEngineManager::restartSession(networking::Connection owner, const std::strin
     for (auto& [name, conn] : getPlayers(sess))
         g_sessionEngines[code]->addPlayer(name, out);
     deliverEngineOutput(code, out);
-    broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
     // Start automatically - removed for now; owner must /restart and then /start when ready
     /*
     StartResult r = startSession(owner);
@@ -1354,20 +1354,20 @@ GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
 void
 GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
-        addPendingMessage(c, "[DEBUG CREATE] Leave current session first.");
+        addPendingMessage(c, "[DEBUG] Leave current session first.");
         return;
     }
     TreeInterpreter ti;
-    auto specPtr = std::make_shared<GameSpecification>(ti.createSpecification("RockPaperScissors.txt"));
+	auto spec = ti.createSpecification("RockPaperScissors.txt");
+    auto specPtr = std::make_shared<GameSpecification>(spec);
+	std::shared_ptr<const GameSpecification> constSpecPtr = specPtr;
     const int maxPlayers = 2;
     const int rounds = 3;
     const bool isPublic = true;
     std::string code = generateSessionCode();
-    std::shared_ptr<const GameSpecification> constSpecPtr = specPtr;
     GameSession gs{
         code,         // room ID
         c,            // owner
-        // specPtr, //should be GamEngine that takes in specPtr instead
         maxPlayers,   // max players
         rounds,       // rounds
         isPublic,     // public
@@ -1377,18 +1377,30 @@ GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
-    // ensure g_sessionEngines is populated
-    // g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
-    std::string ownerName = getUserNameOrDefault(c);
-    GameOutput out;
-    g_sessionEngines[code]->addPlayer(ownerName, out);
-    for (auto& line : out.publicLines)
-    broadcastToSession(sessions_.at(code), "[ROOM " + code + "] " + line);
-    if (broadcastToLobby && isPublic)
+    try {
+        // No dynamic configs for debug → empty map
+        GameState state{ constSpecPtr };
+        std::unordered_map<std::string, ValueTypeWrapper> emptyConfigs;
+        g_sessionEngines[code] =
+            std::make_unique<GameEngine>(state, rounds, emptyConfigs);
+        g_sessionEngines[code]->setUpRules(specPtr->rules);
+        // Add owner to engine
+        std::string ownerName = getUserNameOrDefault(c);
+        GameOutput out;
+        g_sessionEngines[code]->addPlayer(ownerName, out);
+        deliverEngineOutput(code, out);
+    }
+    catch (...) {
+        sessions_.erase(code);
+        removeUserFromSessionMaps(c);
+        addPendingMessage(c, "[DEBUG] ERROR: failed to create engine.");
+        return;
+    }
+    if (isPublic)
         broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
     else if (!isPublic)
         broadcastToLobby("[INFO] New PRIVATE DEBUG session created.");
-    addPendingMessage(c, "[DEBUG CREATE] RPS session created instantly. Code: " + code);
+    addPendingMessage(c, "[DEBUG] RPS session created instantly. Code: " + code);
 }
 
 void GameEngineManager::executeCmdDebugAdd(networking::Connection c) {

@@ -21,7 +21,6 @@ CommandRouter::CommandRouter(Lobby& lobby, GameEngineManager& gem)
     commands_["/start"]       = [this](auto c, auto a){ gem_.executeCmdStart(c); };
     commands_["/restart"]     = [this](auto c, auto a){ gem_.executeCmdRestart(c); };
     commands_["/game"]        = [this](auto c, auto a){ gem_.executeCmdGame(c); };
-    commands_["/gamehelp"]    = [this](auto c, auto a){ gem_.executeCmdGameHelp(c); };
     commands_["/mute"]        = [this](auto c, auto a){ gem_.executeCmdMute(c, a); };
     // Debug commands
     commands_["/debuglist"]   = [this](auto c, auto a){ gem_.executeCmdDebugList(c); };
