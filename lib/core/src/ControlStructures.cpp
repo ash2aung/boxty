@@ -9,11 +9,12 @@ ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper
         return;
     }
 
+    // TODO:
     // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context_.constants.value);
+    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context_.get()->getSpec().constants.value);
     
     std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
-        // map[identifier] = item;
+        // map.at(identifier) = item;
 
         ControlStructures::executeBody(ruleList);
     });
@@ -21,45 +22,43 @@ ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper
 
 void
 ControlStructures::match(Expression& expression, const std::vector<MatchPair>& candidates) {
-    // TODO: Uncomment me! Waiting for Eshean's expressionEvaluator to be finished
-    // if (candidates.empty()) {
-    //     return;
-    // }
+    if (candidates.empty()) {
+        return;
+    }
 
-    // ExpressionEvaluator evaluator(context_);
+    ExpressionEvaluator evaluator(*context_);
     
-    // // Evaluate the expression
-    // auto result = evaluator(expression);
+    // Evaluate the expression
+    auto result = evaluator(&expression);
 
-    // // Find the first MatchCandidate that evaluates to the same value as the condition
-    // auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
-    //     return result.value == evaluator(candidate.first).value;
-    // });
+    // Find the first MatchCandidate that evaluates to the same value as the condition
+    auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
+        return result.value == evaluator(candidate.first).value;
+    });
 
-    // // Execute that candidate's rules
-    // if (it != candidates.end()) {
-    //     ControlStructures::executeBody(it->second);
-    // }
+    // Execute that candidate's rules
+    if (it != candidates.end()) {
+        ControlStructures::executeBody(it->second);
+    }
 
 }
 
 
 void
-ControlStructures::loop(Expression &loopCondition, const Rules ruleList) {
-    // TODO: Uncomment me! Waiting for Eshean's expressionEvaluator to be finished
-    // if (ruleList.empty()) {
-    //     return;
-    // }
+ControlStructures::loop(Expression& loopCondition, const Rules ruleList) {
+    if (ruleList.empty()) {
+        return;
+    }
 
-    // ExpressionEvaluator evaluator(context_);
-    // auto result = evaluator(loopCondition);
+    ExpressionEvaluator evaluator(*context_);
+    auto result = evaluator(&loopCondition);
 
-    // while (result.getType<bool>()) {
-    //     ControlStructures::executeBody(ruleList);
+    while (result.getType<bool>()) {
+        ControlStructures::executeBody(ruleList);
 
-    //     // Revaluate the loopCondition
-    //     result = evaluator(loopCondition);
-    // }
+        // Revaluate the loopCondition
+        result = evaluator(&loopCondition);
+    }
 }
 
 // Assumption: this funciton will only be executed on players: "parallel for player in players"
