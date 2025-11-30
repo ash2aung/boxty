@@ -627,11 +627,6 @@ TEST_F(TreeInterpreterTests, ParseConfiguration){
     GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
     auto setupConfigs = spec.setupConfigs;
     IntegerConfig integerConfig = std::get<IntegerConfig>(setupConfigs["rounds"]);
-    std::cout << spec.setupConfigs.size() << std::endl;
-    std::cout << spec.name << std::endl;
-    std::cout << spec.audience << std::endl;
-    std::cout << spec.player_range.first << std::endl;
-    std::cout << spec.player_range.second << std::endl;
 
     EXPECT_EQ(spec.setupConfigs.size(), 1); //only rounds should exist
     EXPECT_EQ(spec.name, "Rock, Paper, Scissors");
