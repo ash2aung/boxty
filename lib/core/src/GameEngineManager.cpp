@@ -556,6 +556,18 @@ GameEngineManager::leaveSession(networking::Connection c) {
     collectForEngineRemoval(r.code, {r.leaveCaller}, r);
     // Remove from session
     it->second.remove(c);
+    auto itEngine = g_sessionEngines.find(r.code);
+    if (itEngine != g_sessionEngines.end()) {
+        auto specPtr = itEngine->second->getSpecification();
+        int minPlayers = specPtr->player_range.first;
+        int currPlayers = it->second.playersCount();
+        if (currPlayers > 0 && currPlayers < minPlayers) {
+        // force restart but keep only remaining players
+            restartSession(it->second.owner(), r.code);
+            broadcastToSession(r.code,
+                "[ROOM " + r.code + "] Not enough players — session has been reset.");
+        }
+    }
     // Session now empty?
     if (it->second.empty()) {
         r.sessionClosed = true;

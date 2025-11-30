@@ -139,12 +139,9 @@ void GameEngine::executeRules(std::vector<RuleStructure> rules){
         }
     }
     catch (int errorCode) {
-        // User Facing error
-        addPendingMessage("[ERROR] Game Engine has encountered an error.");
-        //std::cout << "Error occurred: " << errorCode << std::endl;
+        std::cout << "Error occurred: " << errorCode << std::endl;
     }
     //TODO: Replacement for applyMove
-    
 }
 
 
