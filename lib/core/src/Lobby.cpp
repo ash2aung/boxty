@@ -62,6 +62,8 @@ Lobby::validateNameRequest(const std::string& name) const {
         return "[NAME] Invalid username. Only letters and numbers (A–Z, 0–9) are allowed.";
     if (isNameTaken(name))
         return "[NAME] Sorry, that name is taken.";
+    if (name.length() > 10)
+        return "[NAME] Sorry, usernames need to be 10 characters or less.";
     return std::nullopt; // success
 }
 
@@ -323,6 +325,7 @@ Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate
     }
     if (auto err = validateNameRequest(nameCandidate)) {
         addPendingMessage(c, *err);
+        addPendingMessage(c, "[NAME] Please enter your new username:");
         return;
     }
     auto result = applyUserName(c, nameCandidate);
