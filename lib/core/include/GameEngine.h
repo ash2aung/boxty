@@ -18,9 +18,10 @@ class GameEngine {
     using GatheredConfigs = std::unordered_map<std::string, ValueTypeWrapper>;
     using GameRules = std::vector<RuleStructure>;
 public:
-    explicit GameEngine(GameState state, int maxRounds);
+    explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
     void setUpRules(GameRules);
     void executeRules(std::vector<RuleStructure> rules);
+    void buildFromGameState(GameState& state);
     //sets up configuration in GameState
     void setUpConfigs(GatheredConfigs gatheredConfigs);
     void start(GameOutput& out);

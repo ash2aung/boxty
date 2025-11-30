@@ -36,12 +36,14 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
 }
 
 
-GameEngine::GameEngine(GameState state, int maxRounds)
+GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
     : gameState(state), 
       maxRounds_(maxRounds){
-        options_ = {"Rock", "Paper", "Scissors"};
         gameState.initializeFromSpec();
+        setUpConfigs(configs);
+        // buildFromGameState(state);
 }
+
 void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
     gameState.setConfiguration(gatheredConfigs);
 }
@@ -52,6 +54,17 @@ void GameEngine::setUpRules(GameRules rules){
 // GameEngine::GameEngine(const GameSpecification& spec, int maxRounds) {
 //     buildFromSpec(spec, maxRounds);
 // }
+
+void GameEngine::buildFromGameState(GameState& gameState) {
+
+    //load constants in
+    const ValueTypeWrapper& constants = gameState.getConstants();
+    loadOptionsFromConstants(constants);
+    if (options_.empty()) {
+        options_.push_back("Option");
+        hasBeats_ = false;
+    }
+}   
 
 // void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
 //     maxRounds_ = maxRounds;
@@ -87,6 +100,7 @@ void GameEngine::setUpRules(GameRules rules){
 //         hasBeats_ = false;
 //     }
 // }
+
 
 
 void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {

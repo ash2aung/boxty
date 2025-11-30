@@ -396,8 +396,8 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     try {
         // std::unique_ptr<GameEngine> engine = std::make_unique<GameEngine>(pc.spec, pc.rounds);
         // engine->setGameState(std::make_shared<GameState>(std::move(state)))
-        g_sessionEngines[code] = std::make_unique<GameEngine>(GameState{specPtr}, pc.rounds);
-        g_sessionEngines[code]->setUpConfigs(pc.gatheredConfigs);
+        g_sessionEngines[code] = std::make_unique<GameEngine>(GameState{specPtr}, pc.rounds, pc.gatheredConfigs);
+        // g_sessionEngines[code]->setUpConfigs(pc.gatheredConfigs);
         g_sessionEngines[code]->setUpRules(specPtr->rules);
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);

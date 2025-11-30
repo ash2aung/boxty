@@ -109,6 +109,10 @@ const ValueTypeWrapper& GameState::getConfiguration() const noexcept {
     return configuration_;
 }
 
+const ValueTypeWrapper& GameState::getConstants() const noexcept{
+    return spec_->constants; 
+}
+
 void GameState::addPlayer(const User& user) {
     assert(!user.getName().empty() && "User must have a valid name");
     auto& playerMap = getOrCreateMap(perPlayer_);
