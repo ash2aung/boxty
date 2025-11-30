@@ -4,6 +4,7 @@ add_executable(AllTests
     TestTreeInterpreter.cpp
     ListOpsTest.cpp
     ListAttributesTest.cpp
+    ListRulesTest.cpp
     TestUser.cpp
     TimerTest.cpp
     GameStateTest.cpp
