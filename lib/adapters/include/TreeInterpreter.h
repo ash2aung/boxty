@@ -15,7 +15,7 @@
 #include "whereami.h"
 #include "GameSpecification.h"
 #include "Rule.h"
-#include "RuleVisitor.h"
+// #include "RuleVisitor.h"
 
 extern "C" {
     const TSLanguage* tree_sitter_socialgaming();
@@ -68,6 +68,7 @@ public:
     RuleStructure handleLoop(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     
+    std::vector<RuleStructure> parseRules(ts::Node root_node);
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
     void showExpression(ts::Node expr_node);
@@ -100,7 +101,7 @@ private:
     ts::Node* astRoot;
 
 
-    void parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source);
+    void parseConfiguration(ts::Node root_node);
     void parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source);
 
     ts::Node findChildByNodeType(ts::Node parent, const std::string& nodeType);

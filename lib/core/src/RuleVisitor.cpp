@@ -44,6 +44,11 @@ void RuleExecuter::operator()(const InputRangeRule& rule) {
     std::cout << "  Range: " << rule.range.first << " to " << rule.range.second << std::endl;
 }
 
+
+RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context), evaluator(new_context){
+}
+
+
 void RuleExecuter::operator()(const InputVoteRule& rule) {
     std::cout << "[EXEC] Executing Input Vote Rule" << std::endl;
     std::cout << "  Target Var: " << rule.targetVar << std::endl;
@@ -103,8 +108,9 @@ RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
 // stubs
 void RuleExecuter::operator()(std::monostate mono) {}
 
-void execute_statement(RuleStructure& structure, RuleExecuter& exec) {
+void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure.data);
 }
+
 
 

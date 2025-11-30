@@ -33,9 +33,10 @@ struct Extend{
 
 //Visitor pattern to be used here
 struct RuleExecuter{
-    std::shared_ptr<ExpressionEvaluator> evaluator;
-    std::shared_ptr<GameState> context;
-    RuleExecuter(std::shared_ptr<GameState> new_context);
+    ExpressionEvaluator evaluator;
+    GameState& context;
+    RuleExecuter(GameState& new_context);
+    // void setUpExpressionEvaluator();
     void operator()(std::monostate mono);
     void operator()(const ControlStructs::ForEach& rule);
     void operator()(const ControlStructs::Match& rule);
@@ -51,5 +52,5 @@ struct RuleExecuter{
 
 };
 
-void execute_statement(RuleStructure& structure, RuleExecuter& exec);
+void execute_rule(RuleStructure& structure, RuleExecuter& exec);
 

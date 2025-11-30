@@ -91,7 +91,7 @@ struct MockGameState{
 
 struct ExpressionEvaluator{
     
-    std::shared_ptr<GameState> context;
+    GameState& context;
     std::optional<ValueTypeWrapper> handleContains(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleCollect(ValueTypeWrapper& callee, ArgumentList args);
     std::optional<ValueTypeWrapper> handleBuiltIn(BuiltIn method_name, ValueTypeWrapper& callee, ArgumentList args);
