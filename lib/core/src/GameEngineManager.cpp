@@ -374,19 +374,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
         pc.roomVisibility
     };
     auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
-    // GameState& state = sessionIt->second.gameState();
 
-    // state.initializeFromSpec();
-    // Inject gathered dynamic configs into GameState variables
-    if (!pc.gatheredConfigs.empty()) {
-    //     ValueTypeWrapper configWrapper;
-    //     std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> mapForState;
-    //     for(const auto& [k, v] : pc.gatheredConfigs) {
-    //         mapForState[k] = v;
-    //     }
-    //     configWrapper.value = mapForState;
-        // state.setConfiguration(pc.gatheredConfigs);
-    }
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
@@ -394,10 +382,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
     std::string ownerName = getUserNameOrDefault(c);
     // Initialize Engine
     try {
-        // std::unique_ptr<GameEngine> engine = std::make_unique<GameEngine>(pc.spec, pc.rounds);
-        // engine->setGameState(std::make_shared<GameState>(std::move(state)))
         g_sessionEngines[code] = std::make_unique<GameEngine>(GameState{specPtr}, pc.rounds, pc.gatheredConfigs);
-        // g_sessionEngines[code]->setUpConfigs(pc.gatheredConfigs);
         g_sessionEngines[code]->setUpRules(specPtr->rules);
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);

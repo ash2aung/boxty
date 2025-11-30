@@ -41,19 +41,25 @@ GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
       maxRounds_(maxRounds){
         gameState.initializeFromSpec();
         setUpConfigs(configs);
-        // buildFromGameState(state);
+        buildFromGameState(state);
 }
 
 void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
     gameState.setConfiguration(gatheredConfigs);
+
+    /*To explain whats going on down below, 
+    this is to account for when something in 
+    rules accesses configuration.rounds*/
+    ValueMap map;
+    map["rounds"] = ValueTypeWrapper{maxRounds_};
+    ValueTypeWrapper config;
+    config.value = map;
+    gameState.setValue("configuration", config);
 }
+
 void GameEngine::setUpRules(GameRules rules){
     gameRules = rules;
 }
-
-// GameEngine::GameEngine(const GameSpecification& spec, int maxRounds) {
-//     buildFromSpec(spec, maxRounds);
-// }
 
 void GameEngine::buildFromGameState(GameState& gameState) {
 
@@ -64,43 +70,8 @@ void GameEngine::buildFromGameState(GameState& gameState) {
         options_.push_back("Option");
         hasBeats_ = false;
     }
+
 }   
-
-// void GameEngine::buildFromSpec(const GameSpecification& spec, int maxRounds) {
-//     maxRounds_ = maxRounds;
-
-//     bool gotPrompt = false;
-//     if (!gotPrompt) {
-//         ValueTypeWrapper t;
-//         if (tryField(spec.constants, "setup", t)) {
-//             ValueTypeWrapper rounds;
-//             if (tryField(t, "rounds", rounds)) {
-//                 ValueTypeWrapper p;
-//                 std::string s;
-//                 if (tryField(rounds, "prompt", p) && tryGetString(p, s)) {
-//                     roundsPrompt_ = s; gotPrompt = true;
-//                 }
-//             }
-//         }
-//     }
-//     if (!gotPrompt) {
-//         ValueTypeWrapper t;
-//         std::string s;
-//         if (tryField(spec.constants, "prompts", t) && tryField(t, "rounds", t) && tryGetString(t, s)) {
-//             roundsPrompt_ = s; gotPrompt = true;
-//         }
-//     }
-//     if (!gotPrompt) {
-//         roundsPrompt_ = "Choose your option";
-//     }
-
-//     loadOptionsFromConstants(spec.constants);
-//     if (options_.empty()) {
-//         options_.push_back("Option");
-//         hasBeats_ = false;
-//     }
-// }
-
 
 
 void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
