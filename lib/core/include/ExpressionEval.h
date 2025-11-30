@@ -77,7 +77,6 @@ using ExpressionType = std::variant<
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
-    ArgumentListExpression,
     StringLiteralExpression,
     BooleanExpression, //Expression that results in boolean like: expr1 || expr2
     NegatedExpression,
@@ -116,7 +115,6 @@ struct ExpressionEvaluator{
     ValueTypeWrapper operator()(const CallingExpression& structure);
     ValueTypeWrapper operator()(const IdentifierExpression& structure);
     ValueTypeWrapper operator()(const CompoundExpression& structure);
-    ValueTypeWrapper operator()(const ArgumentListExpression& structure);
     ValueTypeWrapper operator()(const BooleanExpression& structure);
     ValueTypeWrapper operator()(const NegatedExpression& structure);
     ValueTypeWrapper operator()(const MathExpression& structure);

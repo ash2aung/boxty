@@ -61,7 +61,7 @@ struct InputVoteRule {
 using RuleStructure = std::variant<
     std::monostate,
     ForEach,
-    Match,
+    //Match,
     Extend,
     Discard,
     MessageRule,
@@ -102,13 +102,13 @@ struct ForEach {
 struct Extend{
     ListName list_name;
     Expression expression;
-    Extend(ListName listname, ListExpression expression) : list_name(listname), expression(expression){}
+    Extend(ListName listname, Expression expression) : list_name(listname), expression(expression){}
 };
 
 struct Discard{
     ListName list_name;
     Expression expression;
-    Discard(ListName listname, ListExpression expression) : list_name(listname), expression(expression){}
+    Discard(ListName listname, Expression expression) : list_name(listname), expression(expression){}
 };
 
 
@@ -119,7 +119,7 @@ struct RuleExecuter{
     RuleExecuter(std::shared_ptr<GameState> new_context);
     void operator()(std::monostate mono);
     void operator()(const ForEach& structure);
-    void operator()(const Match& structure);
+    // void operator()(const Match& structure);
     void operator()(const Extend& structure);
     void operator()(const Discard& structure);
     // operators for new rules
