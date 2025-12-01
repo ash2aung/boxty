@@ -118,8 +118,10 @@ toLower(std::string s) {std::transform(s.begin(), s.end(), s.begin(),
 std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
     std::string name = "A user";
-    if (getUserName)
+    if (getUserName) { // Added braces to fix compilation warning
         if (auto n = getUserName(c)) name = *n;
+    }
+
 	return name;
 }
 
@@ -373,7 +375,10 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
         pc.rounds,
         pc.roomVisibility
     };
-    auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
+
+    bool ok;
+    std::tie(std::ignore, ok) = sessions_.emplace(code, std::move(gs));
+        // Changed to this to resolve compilation warning. Tells the compiler the first returned value can be ignored
 
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
@@ -616,7 +621,7 @@ GameEngineManager::startSession(networking::Connection c) {
         r.error = "[ERROR] Only the Owner can start the session.";
         return r;
     }
-    int currPlayers = it->second.playersCount();
+    // int currPlayers = it->second.playersCount();                         Commented out to resolve compilation warning. I suggest this code is deleted if unused
     // int minPlayers = it->second.spec().player_range.first;
     // if (currPlayers < minPlayers) {
     //     r.error = "[ERROR] Not enough players to start. "

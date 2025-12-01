@@ -1,7 +1,7 @@
 #include "RuleVisitor.h"
 #include "ListOps.h"
+#include "ControlStructures.h"
 #include <iostream>
-
 
 // message 
 void RuleExecuter::operator()(const MessageRule& rule) {
@@ -50,7 +50,6 @@ void RuleExecuter::operator()(const InputVoteRule& rule) {
     std::cout << "[EXEC] Executing Input Vote Rule" << std::endl;
     std::cout << "  Target Var: " << rule.targetVar << std::endl;
 }
-// stubs
 
 void RuleExecuter::operator()(const Extend& extend) {
     ValueTypeWrapper& variables = context.getVariables();
@@ -113,15 +112,61 @@ void RuleExecuter::operator()(const Discard& discard){
     ListOperations::discard(count, listRef);
 }
 
+void 
+RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+
+    ListName expression = rule.expression_;
+
+    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
+    const ValueTypeWrapper& wrapper = map.at(expression).get();
+    std::cout << wrapper.value.index() << std::endl;
+    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
+    
+    controlStructure.forEach(expressionList, rule.identifier_, rule.ruleList_);
+}
+
+
+void
+RuleExecuter::operator()(const ControlStructs::Match& rule) {
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+
+    controlStructure.match(rule.expression_, rule.candidates_);
+}
+
+void
+RuleExecuter::operator()(const ControlStructs::Loop& rule) {
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+
+    controlStructure.loop(rule.loopCondition_, rule.ruleList_);
+}
+
+void
+RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+
+    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
+    const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
+    std::cout << wrapper.value.index() << std::endl;
+    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
+
+    // TODO: Current implementation doesn't have ParallelForEach working
+    {
+        // Strip away the second part of the pair in ruleList_
+        Rules ruleList;
+        for (auto& rule : rule.ruleList_) {
+            ruleList.push_back(rule.first);
+        }
+
+        controlStructure.forEach(expressionList, rule.identifier_, ruleList);
+    }
+
+    // controlStructure.parallelForEach(expressionList, rule.identifier_, rule.ruleList_);
+}
+
+// stubs
 void RuleExecuter::operator()(std::monostate mono) {}
 
-void RuleExecuter::operator()(const ForEach& structure) { 
-    std::cout << "[Warning] ForEach not implemented yet.\n"; 
-}
-
 void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
-    std::visit(exec, structure);
+    std::visit(exec, structure.data);
 }
-
-
-

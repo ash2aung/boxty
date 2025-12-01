@@ -17,6 +17,18 @@
 #include "Rule.h"
 // #include "RuleVisitor.h"
 
+
+// constants used to access children of different node types
+const int forIdentifierChildID          = 0;
+const int forExpressionChildID          = 1;
+const int forRulesChildID               = 2;
+
+const int matchEntryExpressionChildID   = 0;
+const int matchEntryCandidatesChildID   = 1;
+
+const int whileExpressionChildID        = 0;
+const int whileRulesChildID             = 1;
+
 extern "C" {
     const TSLanguage* tree_sitter_socialgaming();
 }
@@ -64,6 +76,35 @@ public:
     ValueTypeWrapper parsePerPlayer(ts::Node per_player_node);
     ValueTypeWrapper parsePerAudience(ts::Node per_audience_node);
     std::vector<RuleStructure> parseRules(ts::Node root_node);
+
+
+    // Control Structure parsing
+    std::vector<std::shared_ptr<RuleStructure>> 
+    parseControlStructuresBody(ts::Node bodyNode);
+
+    std::vector<MatchPair>
+    parseMatchCandidates(ts::Node matchEntryNode);
+
+    std::vector<std::shared_ptr<RuleStructure>>
+    parseLoopBody(ts::Node bodyNode);
+
+    ParallelRules
+    parseParallelBody(ts::Node bodyNode);
+
+    // Control Structure handling
+    RuleStructure 
+    handleForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+
+    RuleStructure 
+    handleMatch(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
+    RuleStructure 
+    handleLoop(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
+    RuleStructure 
+    handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
+
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
     void showExpression(ts::Node expr_node);
@@ -89,6 +130,13 @@ public:
     ExpressionType handleBoolean(ts::Node parent);
     ExpressionType handleStringLiteralExpression(ts::Node parent); 
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
+
+
+    void
+    printControlStructureRuleInternals(std::shared_ptr<RuleStructure> rule, int indentLevel);
+
+    void
+    printExpression(const std::shared_ptr<Expression>& expr);
 
 private:
     GameSpecification game_spec;

@@ -274,10 +274,9 @@ TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     ExpressionEvaluator eval(gs);
     ValueTypeWrapper reduced_expr = evaluateExpression(expression, eval);
     ValueList list = reduced_expr;
-    int i = num;
 
     std::vector<int> expected_output = {1,2,3,4};
-    for(int i = 0; i < list.size(); i++){
+    for(size_t i = 0; i < list.size(); i++){
         int number = static_cast<int>(list[i].get());
         EXPECT_EQ(number, expected_output[i]);
     }
@@ -553,10 +552,10 @@ TEST_F(TreeInterpreterTests, ParseMessageRule)
         RuleStructure rs = tree1->handleRuleTypes(messageNode, children);
         
         // Verify it's a MessageRule, not monostate
-        EXPECT_TRUE(std::holds_alternative<MessageRule>(rs));
+        EXPECT_TRUE(std::holds_alternative<MessageRule>(rs.data));
         
-        if (std::holds_alternative<MessageRule>(rs)) {
-            MessageRule& rule = std::get<MessageRule>(rs);
+        if (std::holds_alternative<MessageRule>(rs.data)) {
+            MessageRule& rule = std::get<MessageRule>(rs.data);
             // Target should be "all"
             EXPECT_TRUE(std::holds_alternative<std::string>(rule.target));
             if (std::holds_alternative<std::string>(rule.target)) {
@@ -610,10 +609,10 @@ TEST_F(TreeInterpreterTests, ParseInputChoiceRule)
         RuleStructure rs = tree2->handleRuleTypes(inputChoiceNode, children);
         
         // Verify it's an InputChoiceRule
-        EXPECT_TRUE(std::holds_alternative<InputChoiceRule>(rs));
+        EXPECT_TRUE(std::holds_alternative<InputChoiceRule>(rs.data));
         
-        if (std::holds_alternative<InputChoiceRule>(rs)) {
-            InputChoiceRule& rule = std::get<InputChoiceRule>(rs);
+        if (std::holds_alternative<InputChoiceRule>(rs.data)) {
+            InputChoiceRule& rule = std::get<InputChoiceRule>(rs.data);
             // Verify we got a target variable
             EXPECT_FALSE(rule.targetVar.empty());
         }
@@ -629,8 +628,11 @@ TEST_F(TreeInterpreterTests, ParseRules)
     ts::Tree tree = tree4->parseGameSpec(newpath);
     GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
     EXPECT_EQ(spec.rules.size(), 2);
+    size_t i = 0;
     for(auto item : spec.rules){
-        std::cout << item.index() << std::endl;
+        std::cout << "rule #" << i << ": " << item.data.index() << std::endl; // Changed RuleStructure from a variant to a struct; data is the field that is the variant
+        tree4->printControlStructureRuleInternals(std::make_shared<RuleStructure>(item), 0);
+        i++;
     }
     // GameState gs{std::make_shared<const GameSpecification>(spec)};
 

@@ -90,7 +90,7 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleUpFrom(ValueTypeWrapp
         ValueTypeWrapper arg1 = arg_list[0];
         int curr = static_cast<int>(arg1);
         ValueList ret_list;
-        for(curr; curr <= limit;  curr++){
+        for(; curr <= limit;  curr++){
             ret_list.emplace_back(ValueTypeWrapper{curr});
         }
         return ValueTypeWrapper(ret_list);
