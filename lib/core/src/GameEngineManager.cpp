@@ -1128,18 +1128,24 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
 
 void
 GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& arg) {
-    if (auto waiting = joining_.find(c); waiting != joining_.end()) {
-        auto r = joinSession(c, waiting->second, trimWhitespace(arg) == "1");
-        joining_.erase(c);
-        if (!r.success) {
-            addPendingMessage(c, r.error);
-            return;
-        }
-        broadcastToSession(r.code, "[ROOM " + r.code + "] " + r.username +
-            " has joined as " + (trimWhitespace(arg) == "1" ? "player." : "audience."));
-        addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
+	if (auto waiting = joining_.find(c); waiting != joining_.end()) {
+    	std::string choice = trimWhitespace(arg);
+    if (choice != "1" && choice != "2") {
+        addPendingMessage(c, "[JOIN] Invalid choice. Enter 1 for player or 2 for audience.");
         return;
     }
+    bool asPlayer = (choice == "1");
+    auto r = joinSession(c, waiting->second, asPlayer);
+    joining_.erase(c);
+    if (!r.success) {
+        addPendingMessage(c, r.error);
+        return;
+    }
+    broadcastToSession(r.code, "[ROOM " + r.code + "] " + r.username +
+        " has joined as " + (asPlayer ? "player." : "audience."));
+    addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
+    return;
+	}
     // waiting on leave confirmation?
     if (auto confirm = joinConfirm_.find(c); confirm != joinConfirm_.end()) {
         std::string reply = toLower(arg);
@@ -1173,10 +1179,30 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
         return;
     }
     if (r.needsRoleChoice) {
-        addPendingMessage(c, "[JOIN] Choose: 1 = player, 2 = audience");
-        joining_[c] = r.code;
+    auto& sess = sessions_.at(r.code);
+    if (!sess.audienceAllowed()) {
+        // Audience NOT allowed → only player option
+        addPendingMessage(c, "[JOIN] This game does not allow audience members.");
+        if (sess.playersCount() >= sess.maxPlayers()) {
+            addPendingMessage(c, "[JOIN] Session is full. You cannot join.");
+            return;
+        }
+        // Automatically continue as player
+        auto r2 = joinSession(c, r.code, true);
+        if (!r2.success) {
+            addPendingMessage(c, r2.error);
+            return;
+        }
+        broadcastToSession(r2.code,
+            "[ROOM " + r2.code + "] " + r2.username + " has joined as player.");
+        addPendingMessage(c, "[JOIN] Joined " + r2.code + " as player.");
         return;
     }
+    addPendingMessage(c, "[JOIN] Choose: 1 = player, 2 = audience");
+    joining_[c] = r.code;
+    return;
+}
+
     if (!r.success) {
         addPendingMessage(c, r.error);
         return;
