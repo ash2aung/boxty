@@ -19,10 +19,6 @@ class GameEngine {
     using GameRules = std::vector<RuleStructure>;
 public:
 
-    struct Player { int wins = 0; std::optional<std::string> choice; };
-        // Put out of the private section as so it can be accessed by GameState so 
-        // ControlStructures can use it
-
     explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
     void setUpRules(GameRules);
     void executeRules(std::vector<RuleStructure> rules);
