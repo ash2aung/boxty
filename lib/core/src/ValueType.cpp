@@ -177,15 +177,6 @@ bool ValueTypeWrapper::operator==(const ValueTypeWrapper& value) const {
     return equals(*this, value);
 }
 
-template <typename T>
-T 
-ValueTypeWrapper::getType() const {
-    if (!boost::variant2::holds_alternative<T>(value)) {
-        throw std::bad_cast();
-    }
-    return boost::variant2::get<T>(value);
-}
-
 // Helper methods
 
 bool ValueTypeWrapper::isEmptyMap() const{

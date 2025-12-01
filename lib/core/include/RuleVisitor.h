@@ -5,11 +5,14 @@
 #include <variant>
 #include <optional>
 #include "ControlStructures.h"
+// #include "ControlStructureRules.hpp"
 #include "RuleStructure.hpp"
+#include "GameSpecification.h" // Required to fit the current implementation of storing GameState
+    // by reference instead of using a pointer Because GameState only forward declares GameSpec, 
+    // it doesn't define it
 
 //Rule Structs
 struct Extend;
-
 
 using ListName = std::string;
 using ListExpression = std::string;
@@ -33,17 +36,18 @@ struct Extend{
 
 //Visitor pattern to be used here
 struct RuleExecuter{
-    ExpressionEvaluator evaluator;
     GameState& context;
+    ExpressionEvaluator evaluator;
+
     RuleExecuter(GameState& new_context);
+
     // void setUpExpressionEvaluator();
     void operator()(std::monostate mono);
+    // void operator()(const Extend& structure);
     void operator()(const ControlStructs::ForEach& rule);
     void operator()(const ControlStructs::Match& rule);
     void operator()(const ControlStructs::Loop& loop);
     void operator()(const ControlStructs::ParallelForEach& rule);
-    // void operator()(const Extend& structure);
-    // operators for new rules
     void operator()(const MessageRule& structure);
     void operator()(const InputChoiceRule& structure);
     void operator()(const InputTextRule& structure);

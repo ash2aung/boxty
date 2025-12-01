@@ -1,11 +1,6 @@
 #include "RuleVisitor.h"
 #include <iostream>
 
-
-RuleExecuter::RuleExecuter(std::shared_ptr<GameState> new_context) 
-    : context(std::move(new_context)) { }
-
-
 // message 
 void RuleExecuter::operator()(const MessageRule& rule) {
     std::cout << "[EXEC] Executing Message Rule" << std::endl;
@@ -56,35 +51,36 @@ void RuleExecuter::operator()(const InputVoteRule& rule) {
 
 void 
 RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
-    ControlStructures controlStructure(context);
+    ControlStructures controlStructure(std::make_shared<GameState>(context));
 
     ListName expression = rule.expression_;
 
-    auto& map = boost::variant2::get<ValueMap>(context->getSpec().constants.value);
+    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
     const ValueTypeWrapper& wrapper = map.at(expression).get();
     std::cout << wrapper.value.index() << std::endl;
-    std::vector<boost::recursive_wrapper<ValueTypeWrapper>> expressionList = boost::variant2::get<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(wrapper.value);
+    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
     
     controlStructure.forEach(expressionList, rule.identifier_, rule.ruleList_);
 }
 
+
 void
 RuleExecuter::operator()(const ControlStructs::Match& rule) {
-    ControlStructures controlStructure(context);
+    ControlStructures controlStructure(std::make_shared<GameState>(context));
 
     controlStructure.match(rule.expression_, rule.candidates_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::Loop& rule) {
-    ControlStructures controlStructure(context);
+    ControlStructures controlStructure(std::make_shared<GameState>(context));
 
     controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
-    ControlStructures controlStructure(context);
+    ControlStructures controlStructure(std::make_shared<GameState>(context));
 
     // TODO: Current implementation doesn't have ParallelForEach working
     {
@@ -94,10 +90,10 @@ RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
             ruleList.push_back(rule.first);
         }
 
-        auto& map = boost::variant2::get<ValueMap>(context->getSpec().constants.value);
+        auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
         const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
         std::cout << wrapper.value.index() << std::endl;
-        std::vector<boost::recursive_wrapper<ValueTypeWrapper>> expressionList = boost::variant2::get<std::vector<boost::recursive_wrapper<ValueTypeWrapper>>>(wrapper.value);
+        ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
 
         controlStructure.forEach(expressionList, rule.identifier_, ruleList);
     }
@@ -111,6 +107,3 @@ void RuleExecuter::operator()(std::monostate mono) {}
 void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure.data);
 }
-
-
-

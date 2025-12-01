@@ -2,26 +2,22 @@
 #include <algorithm>
 
 void 
-ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+ControlStructures::forEach(ValueList& expressions,
                            std::string identifier, 
                            Rules ruleList) {
     if (ruleList.empty()) {
         return;
     }
-
-    // TODO:
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context_.get()->getSpec().constants.value);
     
     std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
-        // map.at(identifier) = item;
+        context_->setValue(identifier, item.get());
 
         ControlStructures::executeBody(ruleList);
     });
 }
 
 void
-ControlStructures::match(Expression& expression, const std::vector<MatchPair>& candidates) {
+ControlStructures::match(SharedExp expression, const std::vector<MatchPair> candidates) {
     if (candidates.empty()) {
         return;
     }
@@ -29,11 +25,12 @@ ControlStructures::match(Expression& expression, const std::vector<MatchPair>& c
     ExpressionEvaluator evaluator(*context_);
     
     // Evaluate the expression
-    auto result = evaluator(&expression);
+    auto result = evaluateExpression(*expression, evaluator);
 
     // Find the first MatchCandidate that evaluates to the same value as the condition
     auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
-        return result.value == evaluator(candidate.first).value;
+        return result == evaluateExpression(*expression, evaluator);
+
     });
 
     // Execute that candidate's rules
@@ -45,34 +42,31 @@ ControlStructures::match(Expression& expression, const std::vector<MatchPair>& c
 
 
 void
-ControlStructures::loop(Expression& loopCondition, const Rules ruleList) {
+ControlStructures::loop(SharedExp loopCondition, const Rules ruleList) {
     if (ruleList.empty()) {
         return;
     }
 
     ExpressionEvaluator evaluator(*context_);
-    auto result = evaluator(&loopCondition);
+    auto result = evaluateExpression(*loopCondition, evaluator);
 
     while (result.getType<bool>()) {
         ControlStructures::executeBody(ruleList);
 
         // Revaluate the loopCondition
-        result = evaluator(&loopCondition);
+        result = evaluateExpression(*loopCondition, evaluator);
     }
 }
 
 // Assumption: this funciton will only be executed on players: "parallel for player in players"
 void
-ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+ControlStructures::parallelForEach(ValueList& expressions,
                                    std::string identifier,
                                    const ParallelRules ruleList) {
     
     if (ruleList.empty()) {
         return;
     }
-
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
     size_t numPlayers = expressions.size(); // TODO: Validate this gets the correct number of players
 
@@ -82,7 +76,7 @@ ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTyp
     size_t ruleIdx = 0;
     while (!rulePtrs.empty()) {
         std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
-            // map[identifier] = item;
+            context_->setValue(identifier, item.get());
 
             // TODO: Convert item into a (player) number to be used as the index to replace ruleIdx
                 // Waiting on rule and gamestate implementation

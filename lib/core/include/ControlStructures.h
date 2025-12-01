@@ -10,13 +10,14 @@
 #include "ValueType.h"
 #include "GameState.h"
 #include "ExpressionEval.h"
-// #include "RuleVisitor.h"
+// #include "ControlStructureRules.hpp"
 
 struct RuleStructure;
 struct Expression;
+using SharedExp = std::shared_ptr<Expression>;
 
 using Rules = std::vector<std::shared_ptr<RuleStructure>>;
-using MatchPair = std::pair<Expression*, Rules>;
+using MatchPair = std::pair<SharedExp, Rules>;
 using ParallelRule = std::pair<std::shared_ptr<RuleStructure>, bool>;
 using ParallelRules = std::vector<ParallelRule>;
 
@@ -70,10 +71,10 @@ struct ForEach {
         candidates_[0].second = "message all "Tie game!";"
 */
 struct Match {
-    Expression& expression_;
-    std::vector<MatchPair>& candidates_;
+    SharedExp expression_;
+    std::vector<MatchPair> candidates_;
 
-    Match(Expression& expression, std::vector<MatchPair>& candidates)
+    Match(SharedExp expression, std::vector<MatchPair> candidates)
     : expression_(expression), 
       candidates_(candidates) { }
 };
@@ -84,10 +85,10 @@ struct Match {
     ruleList_ is the series of rules to be ran in the for-each loop
 */
 struct Loop {
-    Expression& loopCondition_;
+    SharedExp loopCondition_;
     Rules ruleList_;
 
-    Loop(Expression loopCondition, Rules ruleList)
+    Loop(SharedExp loopCondition, Rules ruleList)
     : loopCondition_(loopCondition),
       ruleList_(ruleList) { }
 };
@@ -106,7 +107,7 @@ struct Loop {
         ruleList_ = { winner.wins <- winner.wins + 1 }
 */
 struct ParallelForEach {
-    std::string expression_; // TODO: Should this be of type std::vector<boost::recursive_wrapper<ValueTypeWrapper>>?
+    std::string expression_; // TODO: Should this be of type ValueList?
     std::string identifier_;
     ParallelRules ruleList_;
 
@@ -140,21 +141,21 @@ struct InParallel {
 class ControlStructures {
 public:
     ControlStructures(std::shared_ptr<GameState> context)
-        : context_(std::move(context)) { }
+        : context_(context) { }
 
     void 
-    forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+    forEach(ValueList& expressions,
             std::string identifier,
-            Rules ruleList);
+            const Rules ruleList);
     
     void
-    match(Expression& expression, const std::vector<MatchPair>& candidates);
+    match(SharedExp expression, const std::vector<MatchPair> candidates);
 
     void
-    loop(Expression& loopCondition, const Rules ruleList);
+    loop(SharedExp loopCondition, const Rules ruleList);
 
     void
-    parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& expressions,
+    parallelForEach(ValueList& expressions,
                     std::string identifier,
                     const ParallelRules ruleList);
 
@@ -163,6 +164,9 @@ public:
 
 private:
     std::shared_ptr<GameState> context_;
+
+    // TODO: Figure out a better way than having each ControlStructure having its own Executer
+    // RuleExecuter* exec_;
 
     /*
         Used by the above functions to execute a series of rules

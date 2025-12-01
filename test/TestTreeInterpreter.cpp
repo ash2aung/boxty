@@ -629,8 +629,11 @@ TEST_F(TreeInterpreterTests, ParseRules)
     ts::Tree tree = tree4->parseGameSpec(newpath);
     GameSpecification spec = tree4->createSpecification("RockPaperScissors.txt");
     EXPECT_EQ(spec.rules.size(), 2);
+    size_t i = 0;
     for(auto item : spec.rules){
-        std::cout << item.index() << std::endl;
+        std::cout << "rule #" << i << ": " << item.data.index() << std::endl; // Changed RuleStructure from a variant to a struct; data is the field that is the variant
+        tree4->printControlStructureRuleInternals(std::make_shared<RuleStructure>(item), 0);
+        i++;
     }
     // GameState gs{std::make_shared<const GameSpecification>(spec)};
 

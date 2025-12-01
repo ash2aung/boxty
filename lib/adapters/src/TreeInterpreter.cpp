@@ -1048,45 +1048,71 @@ RuleStructure TreeInterpreter::parseInput(ts::Node parent_node) {
     return RuleStructure{std::monostate()};
 }
 
-RuleStructure TreeInterpreter::handleForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
-    // assert(children_nodes.size() == 3);
-    // std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
-    // std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
-    // // Create rules
-    //     // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-    // RuleStructure structure{ControlStructs::ForEach{expression, identifier, rules}};
-    // return structure;
+RuleStructure TreeInterpreter::handleForEach(ts::Node parent_node, 
+                                             std::vector<ts::Node> children_nodes) {
+    assert(children_nodes.size() == 3);
+    std::string expression = 
+        lexicalLeafRetrieval(children_nodes[forExpressionChildID], source_code);
+        // TODO: Ensure this works and the string doesn't have to be utilized further
+    std::string identifier = 
+        lexicalLeafRetrieval(children_nodes[forIdentifierChildID], source_code);
+    
+    // Create rules executed within the ForEach loop
+    std::vector<std::shared_ptr<RuleStructure>> rules = 
+        parseControlStructuresBody(children_nodes[forRulesChildID]);
+
+    RuleStructure structure{ControlStructs::ForEach{expression, identifier, rules}};
+    return structure;
 }
 
-RuleStructure TreeInterpreter::handleMatch(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
-    // assert(children_nodes.size() == 2); // TODO: Ensure there are actually 2 children
-    // Expression& expression = buildExpression(children_nodes[0]); // TODO: Ensure the first child is the expression
-    // // Create the MatchPairs
-    //     // std::vector<MatchPair>& candidates = ...;
-    // // RuleStructure structure{ControlStructs::Match{expression, candidates}};
-    // // return structure;
+RuleStructure 
+TreeInterpreter::handleMatch(ts::Node parent_node, 
+                             std::vector<ts::Node> children_nodes) {
+
+    Expression expr = buildExpression(children_nodes[matchEntryExpressionChildID]);
+    std::shared_ptr<Expression> sharedExpr = std::make_shared<Expression>(expr);
+    
+    std::vector<MatchPair> candidates;
+    for (size_t i = 1; i < children_nodes.size(); i++) {
+        std::vector<MatchPair> newCandidates = 
+            parseMatchCandidates(children_nodes[i]);
+        
+        candidates.insert(candidates.end(), newCandidates.begin(), newCandidates.end());
+    }
+    
+    RuleStructure structure{ControlStructs::Match{sharedExpr, candidates}};
+    return structure;
 }
 
-RuleStructure TreeInterpreter::handleLoop(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
-    // assert(children_nodes.size() == 2);
-    // Expression& loopCondition = buildExpression(children_nodes[0]);
-    // // Create rules
-    //     // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-    // // RuleStructure structure{ControlStructs::Loop{loopCondition, rules}};
-    // // return structure;
+RuleStructure TreeInterpreter::handleLoop(ts::Node parent_node, 
+                                          std::vector<ts::Node> children_nodes) {
+    assert(children_nodes.size() == 2);
+
+    std::shared_ptr<Expression> loopCondition = 
+        std::make_shared<Expression>(buildExpression(children_nodes[whileExpressionChildID]));
+
+    std::vector<std::shared_ptr<RuleStructure>> rules = 
+        parseLoopBody(children_nodes[whileRulesChildID]);
+    RuleStructure structure{ControlStructs::Loop{loopCondition, rules}};
+    return structure;
 }
 
-RuleStructure TreeInterpreter::handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
-    // assert(children_nodes.size() == 3);
-    // std::string expression = lexicalLeafRetrieval(children_nodes[1], source_code);
-    // std::string identifier = lexicalLeafRetrieval(children_nodes[0], source_code);
-    // // Create rules
-    //     // std::vector<std::shared_ptr<RuleStructure>> rules = ...;
-    // RuleStructure structure {ControlStructs::ForEach {expression, identifier, rules}};
-    // return structure;
+RuleStructure TreeInterpreter::handleParallelForEach(ts::Node parent_node, 
+                                                     std::vector<ts::Node> children_nodes) {
+    assert(children_nodes.size() == 3);
+
+    std::string expression = 
+        lexicalLeafRetrieval(children_nodes[forExpressionChildID], source_code);
+    std::string identifier = 
+        lexicalLeafRetrieval(children_nodes[forIdentifierChildID], source_code);
+
+    ParallelRules rules = parseParallelBody(children_nodes[forRulesChildID]);
+    RuleStructure structure {ControlStructs::ParallelForEach{expression, identifier, rules}};
+    return structure;
 }
 
-RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
+RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, 
+                                               std::vector<ts::Node> children_nodes) {
     std::string_view parent_type = parent_node.getType();
 
     if (parent_type == "message") {
@@ -1094,13 +1120,13 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
     } else if (parent_type.starts_with("input_")) { 
         return parseInput(parent_node);
     } else if (parent_type == "for") {
-        // return handleForEach(parent_node, children_nodes);
+        return handleForEach(parent_node, children_nodes);
     } else if (parent_type == "match") {
-        // return handleMatch(parent_node, children_nodes);
+        return handleMatch(parent_node, children_nodes);
     } else if (parent_type == "while") {
-        // return handleLoop(parent_node, children_nodes);
+        return handleLoop(parent_node, children_nodes);
     } else if (parent_type == "parallel_for") {
-        // return handleParallelForEach(parent_node, children_nodes);
+        return handleParallelForEach(parent_node, children_nodes);
     }
 
     std::cout << "RuleType not implemented: " << parent_type << ". returning monostate from handleRuleTypes\n";
@@ -1111,7 +1137,7 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, std::vector
 
 RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule) {
     if(node.getType() == "rule"){
-        std::cout<< "rule" << std::endl;
+        std::cout<< "rule found!" << std::endl;
         return InterpretRules(node.getNamedChild(0), true);
     }
     else if(isRule){
@@ -1159,6 +1185,108 @@ std::vector<RuleStructure> TreeInterpreter::parseRules(ts::Node root_node){
     return rules;
 }
 
+std::vector<std::shared_ptr<RuleStructure>>
+TreeInterpreter::parseControlStructuresBody(ts::Node bodyNode) {
+    std::vector<std::shared_ptr<RuleStructure>> rules;
+
+    for (size_t i = 0; i < bodyNode.getNumNamedChildren(); i++) {
+        ts::Node child = bodyNode.getNamedChild(i);
+
+        if (child.getType() == "rule") {
+            // Handle a rule and add it to rules
+            RuleStructure newRule = InterpretRules(child, false);
+            rules.push_back(std::make_shared<RuleStructure>(newRule));
+
+        } else {
+            // Body_repeates handling; call this funciton and append the returned variable to rules
+            std::vector<std::shared_ptr<RuleStructure>> subRules = 
+                parseControlStructuresBody(child);
+            rules.insert(rules.end(), subRules.begin(), subRules.end());
+        }
+
+    }
+
+    return rules;
+}
+
+std::vector<MatchPair>
+TreeInterpreter::parseMatchCandidates(ts::Node matchEntryNode) {
+    std::vector<MatchPair> resultingCandidates;
+
+    if (matchEntryNode.getType() == "match_entry") {
+        Expression expr = 
+            buildExpression(matchEntryNode.getNamedChild(matchEntryExpressionChildID));
+        std::shared_ptr<Expression> sharedExpr = std::make_shared<Expression>(expr);
+
+        std::vector<std::shared_ptr<RuleStructure>> rules = 
+            parseControlStructuresBody(matchEntryNode.getNamedChild(matchEntryCandidatesChildID));
+
+        resultingCandidates.push_back(std::make_pair(sharedExpr, rules));
+    } else {
+        // Children can be match entries; call this function again with them ...
+        std::vector<MatchPair> candidates = 
+            parseMatchCandidates(matchEntryNode);
+        // ... and add them to the list of candidates
+        resultingCandidates.insert(resultingCandidates.end(), candidates.begin(), candidates.end());
+    }
+
+    return resultingCandidates;
+}
+
+std::vector<std::shared_ptr<RuleStructure>>
+TreeInterpreter::parseLoopBody(ts::Node bodyNode) {
+    std::vector<std::shared_ptr<RuleStructure>> rules;
+
+    for (size_t i = 0; i < bodyNode.getNumNamedChildren(); i++) {
+        ts::Node child = bodyNode.getNamedChild(i);
+
+        RuleStructure newRule;
+        if (child.getType() == "rule") {
+            newRule = InterpretRules(child, false);
+        } else {
+
+            // Assume similar structure as in ForEach body
+            std::vector<std::shared_ptr<RuleStructure>> subRules = 
+                parseLoopBody(child);
+            rules.insert(rules.end(), subRules.begin(), subRules.end());
+
+        }
+        rules.push_back(std::make_shared<RuleStructure>(newRule));
+    }
+
+    return rules;
+}
+
+ParallelRules
+TreeInterpreter::parseParallelBody(ts::Node bodyNode) {
+    ParallelRules rules;
+
+    for (size_t i = 0; i < bodyNode.getNumNamedChildren(); i++) {
+        ts::Node child = bodyNode.getNamedChild(i);
+
+        if (child.getType() == "rule") {
+
+            // Handle a rule and add it to the rules
+            RuleStructure newRule = InterpretRules(child, false);
+            std::shared_ptr<RuleStructure> sharedRule = std::make_shared<RuleStructure>(newRule);
+
+            bool blocking = false;
+            if (child.getNamedChild(0).getType().starts_with("input_")) {
+                // Blocking call found!
+                blocking = true;
+            }
+
+            ParallelRule newParallelRule = std::make_pair(sharedRule, blocking);
+            rules.push_back(newParallelRule);
+
+        } else {
+            ParallelRules subRules = parseParallelBody(child);
+            rules.insert(rules.end(), subRules.begin(), subRules.end());
+        }
+    }
+
+    return rules;
+}
 
 ValueTypeWrapper TreeInterpreter::parseConstants(ts::Node root_node){
     //when retrieving values for parts of our core data model, walking the AST is a must
@@ -1196,4 +1324,114 @@ ValueTypeWrapper TreeInterpreter::parsePerAudience(ts::Node root_node) {
         return ValueTypeWrapper(vt);
     }
     return WalkTreeFromStartingNode(perAudienceNode);
+}
+
+
+void 
+TreeInterpreter::printControlStructureRuleInternals(const std::shared_ptr<RuleStructure> rule, 
+                                                    int indentLevel) {
+
+    auto indent = std::string(indentLevel * 2, ' ');
+
+    std::visit([&](auto&& value) {
+        using T = std::decay_t<decltype(value)>;
+
+        // Monostate
+        if constexpr (std::is_same_v<T, std::monostate>) {
+            std::cout << indent << "Unimplemented\n";
+            return;
+        }
+
+        // ForEach
+        else if constexpr (std::is_same_v<T, ControlStructs::ForEach>) {
+            std::cout << indent << "ForEach Rule:\n"
+                      << indent << "  identifier = " << value.identifier_ << "\n"
+                      << indent << "  expression = " << value.expression_ << "\n"
+                      << indent << "  rules = {\n";
+
+            for (auto& inner : value.ruleList_) {
+                printControlStructureRuleInternals(inner, indentLevel + 2);
+            }
+
+            std::cout << indent << "  }\n";
+        }
+
+        // Match
+        else if constexpr (std::is_same_v<T, ControlStructs::Match>) {
+            std::cout << indent << "Match:\n"
+                      << indent << "  expression = ";
+            printExpression(value.expression_);
+            std::cout << "\n"
+                      << indent << "  candidates = [\n";
+
+            for (const auto& [candidateExp, candidateRules] : value.candidates_) {
+                std::cout << indent << "    candidate:\n"
+                          << indent << "      expression = ";
+                printExpression(candidateExp);
+                std::cout << "\n"
+                          << indent << "      rules = {\n";
+
+                for (auto& r : candidateRules) {
+                    printControlStructureRuleInternals(r, indentLevel + 4);
+                }
+
+                std::cout << indent << "      }\n";
+            }
+
+            std::cout << indent << "  ]\n";
+        }
+
+        // Loop
+        else if constexpr (std::is_same_v<T, ControlStructs::Loop>) {
+            std::cout << indent << "Loop:\n"
+                      << indent << "  loopCondition = ";
+            printExpression(value.loopCondition_);
+            std::cout << "\n"
+                      << indent << "  rules = {\n";
+
+            for (auto& r : value.ruleList_) {
+                printControlStructureRuleInternals(r, indentLevel + 2);
+            }
+
+            std::cout << indent << "  }\n";
+        }
+
+        // ParallelForEach
+        else if constexpr (std::is_same_v<T, ControlStructs::ParallelForEach>) {
+            std::cout << indent << "ParallelForEach:\n"
+                      << indent << "  expression = " << value.expression_ << "\n"
+                      << indent << "  identifier = " << value.identifier_ << "\n"
+                      << indent << "  rules = [\n";
+
+            for (const auto& [innerRule, isBlocking] : value.ruleList_) {
+                std::cout << indent << "    (blocking = "
+                          << (isBlocking ? "true" : "false") << ")\n";
+
+                printControlStructureRuleInternals(innerRule, indentLevel + 3);
+            }
+
+            std::cout << indent << "  ]\n";
+        }
+
+        // Message
+        else if constexpr (std::is_same_v<T, MessageRule>) {
+            std::cout << indent << "Message:\n";
+        }
+
+        // InputChoice
+        else {
+            std::cout << indent << "InputChoiceRule:\n";
+        }
+
+    }, rule->data);
+}
+
+void 
+TreeInterpreter::printExpression(const SharedExp& expr) {
+    if (!expr) {
+        std::cout << "(null expression)";
+        return;
+    }
+
+    std::cout << "Expression: " << expr->type.index();
 }
