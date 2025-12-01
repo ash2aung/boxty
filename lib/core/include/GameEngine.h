@@ -18,6 +18,7 @@ class GameEngine {
     using GatheredConfigs = std::unordered_map<std::string, ValueTypeWrapper>;
     using GameRules = std::vector<RuleStructure>;
 public:
+
     explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
     void setUpRules(GameRules);
     void executeRules(std::vector<RuleStructure> rules);
@@ -38,8 +39,9 @@ public:
     std::string toString() const;
 
 private:
-    struct Player { int wins = 0; std::optional<std::string> choice; };
-
+    GameState gameState; 
+        // Must come before maxRounds_ to match the constructor argList to resolve warnings
+    
     int maxRounds_ = 1;
     std::string roundsPrompt_;
     std::vector<std::string> options_;
@@ -49,7 +51,6 @@ private:
     int currentRound_ = 0;
     std::unordered_map<std::string, Player> players_;
     std::vector<std::string> winners_;
-    GameState gameState;
     GameRules gameRules;
 
 private:

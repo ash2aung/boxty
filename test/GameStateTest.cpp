@@ -143,7 +143,6 @@ TEST_F(GameStateTests, ConstructorConvertsNonMapValuesToEmptyMap)
     spec->perPlayer = ValueTypeWrapper(42);  // also wrong type
     spec->perAudience = ValueTypeWrapper(true);
     gameState = std::make_unique<GameState>(spec);
-    using MapType = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
 
     auto& varsMap = GameState::getOrCreateMap(gameState->getVariables());
     EXPECT_TRUE(varsMap.empty());
