@@ -52,7 +52,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(std::monostate mono){
 std::optional<ValueTypeWrapper> ExpressionEvaluator::handleCollect(ValueTypeWrapper& callee, ArgumentList args){
     ValueList calleeList = callee;
     ValueList returnList;
-    GameState& c = *context;
+    GameState& c = context;
     Expression keyExpr = *(args.base_expr[0]);
     std::string key = std::get<IdentifierExpression>(keyExpr.type);
     for(auto item : calleeList){
@@ -125,7 +125,7 @@ std::optional<ValueTypeWrapper> ExpressionEvaluator::handleBuiltIn(BuiltIn metho
 
 ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& structure){
     std::string key = structure;
-    GameState& c = *context;
+    GameState& c = context;
     ValueTypeWrapper& v = c[key];
     return v;
 }
@@ -134,7 +134,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& str
 ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& structure){
     std::vector<IdentifierExpression> list = structure.exprs;
     assert(list.size() > 1);
-    GameState& gameContext = *context;
+    GameState& gameContext = context;
     ValueTypeWrapper curr;
     bool hasValue = false;
     for(IdentifierExpression identifier : list){
@@ -251,9 +251,7 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const StringLiteralExpression& 
     return result;
 }
 
-ExpressionEvaluator::ExpressionEvaluator(GameState& gs){
-    context = std::make_shared<GameState>(gs);
-}
+ExpressionEvaluator::ExpressionEvaluator(GameState& gs) : context(gs){};
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec){
     auto perform_visit = [&](auto& arg) -> ValueTypeWrapper{

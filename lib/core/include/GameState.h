@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GameSpecification.h"
 #include "User.h"
 #include <memory>
 #include <string>
@@ -8,6 +7,8 @@
 #include <optional>
 #include <cassert>
 #include <format>
+#include "ValueType.h"
+class GameSpecification;
 
 class GameState {
 public:
@@ -26,6 +27,8 @@ public:
     const ValueTypeWrapper& getConfiguration() const noexcept;
     // runtime state to read or modify
     ValueTypeWrapper& getVariables() noexcept; 
+
+    const ValueTypeWrapper& getConstants() const noexcept;
     // read only when we don't want anyone to accidently modify it
     const ValueTypeWrapper& getVariables() const noexcept; 
     ValueTypeWrapper& getPerPlayer() noexcept; 

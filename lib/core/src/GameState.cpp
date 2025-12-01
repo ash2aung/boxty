@@ -1,4 +1,5 @@
 #include "GameState.h"
+#include "GameSpecification.h"
 #include <sstream>
 #include <cassert>
 #include <iostream>
@@ -106,6 +107,10 @@ ValueTypeWrapper& GameState::getConfiguration() noexcept {
 
 const ValueTypeWrapper& GameState::getConfiguration() const noexcept {
     return configuration_;
+}
+
+const ValueTypeWrapper& GameState::getConstants() const noexcept{
+    return spec_->constants; 
 }
 
 void GameState::addPlayer(const User& user) {

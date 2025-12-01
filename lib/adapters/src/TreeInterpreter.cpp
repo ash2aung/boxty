@@ -575,42 +575,48 @@ ConfigVariant TreeInterpreter::parseConfigItem(ts::Node itemNode, std::string& s
     }
 }
 
+//The original parseSetupSection did not seem to work at all, so I reworked it to at least handle "rounds"
 void TreeInterpreter::parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source) {
-    if (setupNode.isNull() || std::string(setupNode.getType()) != "value_map") {
+    if (setupNode.isNull()) {
         return;
     }
-    int childCount = setupNode.getNumNamedChildren();
-    for (int i = 0; i < childCount; i++) {
-        ts::Node entry = setupNode.getNamedChild(i);
-        if (std::string(entry.getType()) == "map_entry" && entry.getNumNamedChildren() >= 2) {
-            ts::Node keyNode = entry.getNamedChild(0);
-            ts::Node valueNode = entry.getNamedChild(1);
-            std::string key = extractStringValue(keyNode, source);
-            specs.setupConfigs[key] = parseConfigItem(valueNode, source);
-            specs.setupConfigOrder.push_back(key);
-        }
+    ts::Node identifier = setupNode.getNamedChild(0);
+    if(lexicalLeafRetrieval(identifier, source_code) == "rounds"){
+        specs.setupConfigOrder.emplace_back("rounds");
+        ts::Node rangeNode = setupNode.getNamedChild(2);
+        ts::Node promptNode = setupNode.getNamedChild(1);
+        auto range = extractRangeTuple(rangeNode, source_code);
+        auto prompt = extractStringValue(promptNode, source_code);
+        IntegerConfig config;
+        config.rangeMin = range.first;
+        config.rangeMax = range.second;
+        config.prompt = prompt;
+        specs.setupConfigs["rounds"] = config;
     }
 }
 
-void TreeInterpreter::parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source) {
-    if (configNode.isNull() || std::string(configNode.getType()) != "value_map") {
-        return;
-    }
-    ts::Node nameNode = findMapValueByKey(configNode, "name", source_code);
+//parseConfiguration parses the configuration portion of the game spec file
+void TreeInterpreter::parseConfiguration(ts::Node root_node) {
+    ts::Node configNode = root_node.getChildByFieldName("configuration");
+
+    ts::Node nameNode = configNode.getNamedChild(0);
     if (!nameNode.isNull()) {
-        specs.name = extractStringValue(nameNode, source);
+        game_spec.name = extractStringValue(nameNode, source_code);
     }
-    ts::Node playerRangeNode = findMapValueByKey(configNode, "player range", source_code);
+    
+    ts::Node playerRangeNode = configNode.getNamedChild(1);
     if (!playerRangeNode.isNull()) {
-        specs.player_range = extractRangeTuple(playerRangeNode, source);
+        game_spec.player_range = extractRangeTuple(playerRangeNode, source_code);
     }
-    ts::Node audienceNode = findMapValueByKey(configNode, "audience", source_code);
+    
+    ts::Node audienceNode = configNode.getNamedChild(2);
     if (!audienceNode.isNull()) {
-        specs.audience = extractBoolValue(audienceNode, source);
+        game_spec.audience = extractBoolValue(audienceNode, source_code);
     }
-    ts::Node setupNode = findMapValueByKey(configNode, "setup", source_code);
+    
+    ts::Node setupNode = configNode.getNamedChild(3);
     if (!setupNode.isNull()) {
-        parseSetupSection(specs, setupNode, source);
+        parseSetupSection(game_spec, setupNode, source_code);
     }
 }
 
@@ -1220,14 +1226,24 @@ GameSpecification TreeInterpreter::createSpecification(std::string filename)
 
 void TreeInterpreter::setRockPaperScissorsSpecificationProperties(ts::Node root_node)
 {
-    game_spec.name = "RockPaperScissors";
-    game_spec.player_range = std::pair(2, 4);
-    game_spec.audience = false;
-    game_spec.public_voting = false;
     game_spec.constants = parseConstants(root_node);
     game_spec.variables = parseVariables(root_node);
     game_spec.perPlayer = parsePerPlayer(root_node);
     game_spec.perAudience = parsePerAudience(root_node);
+    game_spec.rules = parseRules(root_node);
+    parseConfiguration(root_node); /*This alone handle name, player_range, audience, and setup in configuration*/
+}
+
+
+std::vector<RuleStructure> TreeInterpreter::parseRules(ts::Node root_node){
+    ts::Node rulesNode = root_node.getChildByFieldName("rules").getNamedChild(0);
+    std::vector<RuleStructure> rules;
+    rules.reserve(rulesNode.getNumNamedChildren());
+    for(size_t i = 0; i < rulesNode.getNumNamedChildren(); i++){
+        RuleStructure newRule = InterpretRules(rulesNode.getNamedChild(i), false);
+        rules.emplace_back(newRule);
+    }
+    return rules;
 }
 
 
