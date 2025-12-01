@@ -4,8 +4,8 @@
 #include <vector>
 #include <variant>
 #include <optional>
-#include "ControlStructures.h"
-// #include "ControlStructureRules.hpp"
+// #include "ControlStructures.h"
+#include "ControlStructureRules.hpp"
 #include "RuleStructure.hpp"
 #include "GameSpecification.h" // Required to fit the current implementation of storing GameState
     // by reference instead of using a pointer Because GameState only forward declares GameSpec, 
@@ -13,6 +13,7 @@
 
 //Rule Structs
 struct Extend;
+struct ControlStructures;
 
 using ListName = std::string;
 using ListExpression = std::string;

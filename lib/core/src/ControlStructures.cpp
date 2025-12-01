@@ -1,6 +1,10 @@
 #include "ControlStructures.h"
 #include <algorithm>
 
+ControlStructures::ControlStructures(std::shared_ptr<GameState> context, RuleExecuter* executer)
+    : context_(context),
+      executer_(executer) { }
+
 void 
 ControlStructures::forEach(ValueList& expressions,
                            std::string identifier, 
@@ -62,7 +66,7 @@ ControlStructures::loop(SharedExp loopCondition, const Rules ruleList) {
 void
 ControlStructures::parallelForEach(ValueList& expressions,
                                    std::string identifier,
-                                   const ParallelRules ruleList) {
+                                   ParallelRules ruleList) {
     
     if (ruleList.empty()) {
         return;
@@ -86,7 +90,7 @@ ControlStructures::parallelForEach(ValueList& expressions,
 
                 if (!rule.second) {
                     // Run as normal
-                    // RuleVisitor::execute_statement(rule, exec);
+                    execute_rule(*(rule.first), *executer_);
 
                     // remove the pointer for this player
                     it = rules.erase(it);
@@ -99,7 +103,7 @@ ControlStructures::parallelForEach(ValueList& expressions,
                     }
                     
                     // Run as normal
-                    // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
+                    execute_rule(*(rule.first), *executer_); // TODO: How do we pass the item to the execution?
 
                     // remove the pointer for this player
                     it = rules.erase(it);
@@ -138,7 +142,7 @@ ControlStructures::inParallel(const ParallelRules ruleList) {
 void
 ControlStructures::executeBody(const Rules ruleList) {
     std::for_each(ruleList.begin(), ruleList.end(), [&](const std::shared_ptr<RuleStructure> rule) {
-        // RuleVisitor::execute_statement(rule, exec);
+        execute_rule(*rule, *executer_);
     });
 }
 
@@ -151,7 +155,7 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
         // Check if the rule requires input
         if (rule.second) {
             // Run as normal
-            // RuleVisitor::execute_statement(rule, exec);
+            execute_rule(*(rule.first), *executer_);
         } else {
             bool hasInput = true; // TODO: CHECK FOR ACTUAL INPUT
             // Get the current player's connection
@@ -162,7 +166,7 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
             }
 
             // Run as normal
-            // RuleVisitor::execute_statement(rule, exec);
+            execute_rule(*(rule.first), *executer_);
         }
 
         // remove the pointer for this player

@@ -1,4 +1,5 @@
 #include "RuleVisitor.h"
+#include "ControlStructures.h"
 #include <iostream>
 
 // message 
@@ -51,7 +52,7 @@ void RuleExecuter::operator()(const InputVoteRule& rule) {
 
 void 
 RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context));
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
 
     ListName expression = rule.expression_;
 
@@ -66,21 +67,21 @@ RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
 
 void
 RuleExecuter::operator()(const ControlStructs::Match& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context));
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
 
     controlStructure.match(rule.expression_, rule.candidates_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::Loop& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context));
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
 
     controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context));
+    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
 
     // TODO: Current implementation doesn't have ParallelForEach working
     {
