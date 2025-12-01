@@ -46,7 +46,7 @@ public:
 private:
     std::shared_ptr<GameState> context_;
     RuleExecuter* executer_;
-    const std::unordered_map<std::string, GameEngine::Player>* playerMap_;
+    const std::unordered_map<std::string, Player>* playerMap_;
 
     /*
         Used by the above functions to execute a series of rules
