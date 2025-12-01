@@ -40,6 +40,7 @@ GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
     : gameState(state), 
       maxRounds_(maxRounds){
         gameState.initializeFromSpec();
+        gameState.setPlayerMap(players_);
         setUpConfigs(configs);
         buildFromGameState(state);
 }

@@ -3,7 +3,10 @@
 
 ControlStructures::ControlStructures(std::shared_ptr<GameState> context, RuleExecuter* executer)
     : context_(context),
-      executer_(executer) { }
+      executer_(executer) { 
+        
+    playerMap_ = context_->getPlayerMap();
+}
 
 void 
 ControlStructures::forEach(ValueList& expressions,
@@ -91,8 +94,8 @@ ControlStructures::parallelForEach(ValueList& players,
             if (!ruleList[currRuleIdx].second) { // !blocking
                 execute_rule(*(ruleList[currRuleIdx].first), *executer_);
             } else { // blocking
-                // TODO: Check if user has given input
-                if (true) {
+                // TODO: Test me!
+                if (playerHasInput((*context_)[playerStr])) {
                     // Input exists => execute rule
                     execute_rule(*(ruleList[currRuleIdx].first), *executer_);
                 } else {
@@ -183,4 +186,9 @@ ControlStructures::initializeBlockingPointers(const ParallelRules ruleList,
     });
 
     return rulePtrs;
+}
+
+bool
+ControlStructures::playerHasInput(const std::string& playerName) {
+    return playerMap_->at(playerName).choice.has_value();
 }

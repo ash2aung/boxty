@@ -45,9 +45,8 @@ public:
 
 private:
     std::shared_ptr<GameState> context_;
-
-    // TODO: Figure out a better way than having each ControlStructure having its own Executer
     RuleExecuter* executer_;
+    const std::unordered_map<std::string, GameEngine::Player>* playerMap_;
 
     /*
         Used by the above functions to execute a series of rules
@@ -62,6 +61,13 @@ private:
     executeParallelBody(std::vector<ParallelRules::const_iterator>& rulePtrs);
 
 
+    /*
+        For parallel ControlStructures, each player must have an iterator or pointer to their 
+        current rule in the list. This initializes those.
+    */
     std::vector<ParallelRules::const_iterator>
     initializeBlockingPointers(const ParallelRules ruleList, const size_t numPlayers);
+
+    bool
+    playerHasInput(const std::string& playerName);
 };

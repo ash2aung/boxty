@@ -8,6 +8,7 @@
 #include <cassert>
 #include <format>
 #include "ValueType.h"
+#include "GameEngine.h"
 class GameSpecification;
 
 class GameState {
@@ -50,6 +51,12 @@ public:
     ValueTypeWrapper& operator[](const std::string& key);
     void setValue(const std::string& key, ValueTypeWrapper& value);
 
+    void
+    setPlayerMap(std::unordered_map<std::string, GameEngine::Player>& players);
+    
+    const std::unordered_map<std::string, GameEngine::Player>*
+    getPlayerMap() const;
+
 private:
     std::shared_ptr<const GameSpecification> spec_; 
     ValueTypeWrapper configuration_;
@@ -60,5 +67,6 @@ private:
     // Default values defined by the game spec, read only 
     ValueTypeWrapper perPlayerDefaults_;
     ValueTypeWrapper perAudienceDefaults_;
+    std::unordered_map<std::string, GameEngine::Player>* players_;
     void initializeConfiguration();
 };

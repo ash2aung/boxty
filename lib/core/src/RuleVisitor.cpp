@@ -83,6 +83,11 @@ void
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
     ControlStructures controlStructure(std::make_shared<GameState>(context), this);
 
+    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
+    const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
+    std::cout << wrapper.value.index() << std::endl;
+    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
+
     // TODO: Current implementation doesn't have ParallelForEach working
     {
         // Strip away the second part of the pair in ruleList_
@@ -91,15 +96,10 @@ RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
             ruleList.push_back(rule.first);
         }
 
-        auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
-        const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
-        std::cout << wrapper.value.index() << std::endl;
-        ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
-
         controlStructure.forEach(expressionList, rule.identifier_, ruleList);
     }
 
-    // controlStructure.parallelForEach(rule.expression_, rule.identifier_, rule.ruleList_);
+    // controlStructure.parallelForEach(expressionList, rule.identifier_, rule.ruleList_);
 }
 
 // stubs
