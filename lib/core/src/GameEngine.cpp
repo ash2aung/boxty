@@ -226,7 +226,7 @@ void GameEngine::emitRoundPrompt(GameOutput& out) {
     }
 }
 
-
+// TODO: Hardcoded
 void GameEngine::tallyRound(GameOutput& out) {
     out.publicLines.push_back("--- ROUND " + std::to_string(currentRound_ + 1) + " END ---");
     std::unordered_map<std::string, std::vector<std::string>> whoChose;
