@@ -53,27 +53,24 @@ void RuleExecuter::operator()(const InputVoteRule& rule) {
 // stubs
 
 void RuleExecuter::operator()(const Extend& extend) {
-    Map* targetMap = nullptr;
-    auto variables = context->getVariables().value;
+    ValueTypeWrapper& variables = context.getVariables();
     
-    if (boost::variant2::holds_alternative<Map>(variables)) {
-        const auto& varMap = boost::variant2::get<Map>(variables);
-        if (varMap.find(extend.list_name) == varMap.end()) {
-            throw std::runtime_error("Extend: list '" + extend.list_name + "' not found");
-        }
+    if (!boost::variant2::holds_alternative<Map>(variables.value)) {
+        throw std::runtime_error("Extend: Variables is not a map");
     }
     
-    if (!targetMap) {
+    Map& varMap = boost::variant2::get<Map>(variables.value);
+    if (varMap.find(extend.list_name) == varMap.end()) {
         throw std::runtime_error("Extend: list '" + extend.list_name + "' not found");
     }
     
-    ValueTypeWrapper& targetList = (*targetMap)[extend.list_name].get();
+    ValueTypeWrapper& targetList = varMap[extend.list_name].get();
     
     if (!boost::variant2::holds_alternative<List>(targetList.value)) {
         throw std::runtime_error("Extend: '" + extend.list_name + "' is not a list");
     }
     
-    ExpressionEvaluator eval(*context);
+    ExpressionEvaluator eval(context);
     ValueTypeWrapper sourceValue = evaluateExpression(extend.expression, eval);
     
     if (!boost::variant2::holds_alternative<List>(sourceValue.value)) {
@@ -87,27 +84,23 @@ void RuleExecuter::operator()(const Extend& extend) {
 }
 
 void RuleExecuter::operator()(const Discard& discard){
-    Map* targetMap = nullptr;
-    auto variables = context->getVariables().value;
+    ValueTypeWrapper& variables = context.getVariables();
     
-    if (boost::variant2::holds_alternative<Map>(variables)) {
-        auto& varMap = boost::variant2::get<Map>(variables);
-        if (varMap.find(discard.list_name) != varMap.end()) {
-            targetMap = &varMap;
-        }
+    if (!boost::variant2::holds_alternative<Map>(variables.value)) {
+        throw std::runtime_error("Discard: Variables is not a map");
     }
-    
-    if (!targetMap) {
+    Map& varMap = boost::variant2::get<Map>(variables.value);
+    if (varMap.find(discard.list_name) == varMap.end()) {
         throw std::runtime_error("Discard: list '" + discard.list_name + "' not found");
     }
     
-    ValueTypeWrapper& targetList = (*targetMap)[discard.list_name].get();
+    ValueTypeWrapper& targetList = varMap[discard.list_name].get();
     
     if (!boost::variant2::holds_alternative<List>(targetList.value)) {
         throw std::runtime_error("Discard: '" + discard.list_name + "' is not a list");
     }
     
-    ExpressionEvaluator eval(*context);
+    ExpressionEvaluator eval(context);
     ValueTypeWrapper countValue = evaluateExpression(discard.expression, eval);
     
     if (!boost::variant2::holds_alternative<int>(countValue.value)) {
