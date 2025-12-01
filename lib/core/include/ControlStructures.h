@@ -62,6 +62,6 @@ private:
     executeParallelBody(std::vector<ParallelRules::const_iterator>& rulePtrs);
 
 
-    std::vector<std::vector<ParallelRules::const_iterator>>
+    std::vector<ParallelRules::const_iterator>
     initializeBlockingPointers(const ParallelRules ruleList, const size_t numPlayers);
 };

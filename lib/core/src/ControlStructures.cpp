@@ -64,79 +64,77 @@ ControlStructures::loop(SharedExp loopCondition, const Rules ruleList) {
 
 // Assumption: this funciton will only be executed on players: "parallel for player in players"
 void
-ControlStructures::parallelForEach(ValueList& expressions,
-                                   std::string identifier,
+ControlStructures::parallelForEach(ValueList& players,
+                                   std::string playerStr,
                                    ParallelRules ruleList) {
     
-    if (ruleList.empty()) {
+    if (ruleList.empty() || players.empty()) {
         return;
     }
     
-    size_t numPlayers = expressions.size(); // TODO: Validate this gets the correct number of players
+    std::vector<size_t> playerRuleIdx(players.size(), 0);
+    bool anyPending = true;
+    
+    while (anyPending) {
+        size_t i = 0;
+        while (i < players.size()) {            
+            size_t& currRuleIdx = playerRuleIdx[i];
 
-    std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs = 
-        ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
+            if (currRuleIdx >= ruleList.size()) {
+                i++;
+                continue;
+            }
 
-    size_t ruleIdx = 0;
-    while (!rulePtrs.empty()) {
-        std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
-            context_->setValue(identifier, item.get());
+            context_->setValue(playerStr, players[i].get());
 
-            // TODO: Convert item into a (player) number to be used as the index to replace ruleIdx
-                // Waiting on rule and gamestate implementation
-            auto& rules = rulePtrs[ruleIdx];
-            for (auto it = rules.begin(); it != rules.end(); ) {
-                auto& rule = **it;
-
-                if (!rule.second) {
-                    // Run as normal
-                    execute_rule(*(rule.first), *executer_);
-
-                    // remove the pointer for this player
-                    it = rules.erase(it);
+            // Run rules
+            if (!ruleList[currRuleIdx].second) { // !blocking
+                execute_rule(*(ruleList[currRuleIdx].first), *executer_);
+            } else { // blocking
+                // TODO: Check if user has given input
+                if (true) {
+                    // Input exists => execute rule
+                    execute_rule(*(ruleList[currRuleIdx].first), *executer_);
                 } else {
-                    bool hasInput = true; // TODO: Actually check if the user has inputed anything
-
-                    if (!hasInput) {
-                        // No input ready => move to the next player
-                        break;
-                    }
-                    
-                    // Run as normal
-                    execute_rule(*(rule.first), *executer_); // TODO: How do we pass the item to the execution?
-
-                    // remove the pointer for this player
-                    it = rules.erase(it);
+                    // User hasn't given input => go to next player
+                    i++;
+                    continue;
                 }
             }
-        });
 
-        ruleIdx++; // TODO: See how this works with the players
-            // Waiting on rule and gamestate implementation
+            currRuleIdx++;
+        }
+
+        // Check if all players are done
+        anyPending = std::find_if(playerRuleIdx.begin(), playerRuleIdx.end(), 
+            [&ruleList](size_t currIdx) {
+                return currIdx < ruleList.size();
+            }
+        ) != playerRuleIdx.end();
     }
 }
 
 void
 ControlStructures::inParallel(const ParallelRules ruleList) {
-    size_t numPlayers = 4; // TODO: figure out how to get numPlayers from GameState
-        // Waiting on rule and gamestate implementation
+    // size_t numPlayers = 4; // TODO: figure out how to get numPlayers from GameState
+    //     // Waiting on rule and gamestate implementation
 
-    if (ruleList.empty()) {
-        return;
-    }
+    // if (ruleList.empty()) {
+    //     return;
+    // }
 
-    std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs = 
-        ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
+    // std::vector<ParallelRules::const_iterator> rulePtrs = 
+    //     ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
     
-    size_t ruleIdx = numPlayers - 1; // Setup so when incrememnted, it'll start at 0
-    while (!rulePtrs.empty()) {
-        ruleIdx = (ruleIdx + 1) % numPlayers;
-        if (rulePtrs[ruleIdx].empty()) {
-            continue;
-        }
+    // size_t ruleIdx = numPlayers - 1; // Setup so when incrememnted, it'll start at 0
+    // while (!rulePtrs.empty()) {
+    //     ruleIdx = (ruleIdx + 1) % numPlayers;
+    //     if (rulePtrs[ruleIdx].empty()) {
+    //         continue;
+    //     }
 
-        ControlStructures::executeParallelBody(rulePtrs[ruleIdx]);
-    }
+    //     ControlStructures::executeParallelBody(rulePtrs[ruleIdx]);
+    // }
 }
 
 void
@@ -174,16 +172,15 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
     }
 }
 
-std::vector<std::vector<ParallelRules::const_iterator>>
+std::vector<ParallelRules::const_iterator>
 ControlStructures::initializeBlockingPointers(const ParallelRules ruleList, 
                                               const size_t numPlayers) {
-    std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs(numPlayers);
+    // std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs(numPlayers);
+    std::vector<ParallelRules::const_iterator> rulePtrs(numPlayers);
 
-    for (size_t player = 0; player < ruleList.size(); ++player) {
-        for (auto it = ruleList.begin(); it != ruleList.end(); ++it) {
-            rulePtrs[player].push_back(it);
-        }
-    }
+    std::for_each(rulePtrs.begin(), rulePtrs.end(), [&ruleList](ParallelRules::const_iterator ptr) { 
+        ptr = ruleList.begin();
+    });
 
     return rulePtrs;
 }
