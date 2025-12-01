@@ -1,6 +1,5 @@
 #include "ExpressionEval.h"
 #include <iostream>
-#include <spdlog/spdlog.h>
 
 // MockGameState::MockGameState(const ValueTypeWrapper& c){
 //     constants = c;
