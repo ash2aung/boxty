@@ -41,6 +41,7 @@ GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
       maxRounds_(maxRounds),
       initialConfigs_(configs){
         gameState.initializeFromSpec();
+        gameState.setPlayerMap(players_);
         setUpConfigs(configs);
         buildFromGameState(state);
 }
@@ -59,7 +60,7 @@ void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
 }
 
 void GameEngine::setUpRules(GameRules rules){
-    gameRules = rules;
+    gameRules = std::move(rules);
 }
 
 void GameEngine::buildFromGameState(GameState& gameState) {

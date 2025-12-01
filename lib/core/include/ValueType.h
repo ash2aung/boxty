@@ -43,6 +43,7 @@ struct ValueTypeWrapper{
     ValueTypeWrapper& operator[](const std::string& key);
 
     const ValueTypeWrapper& operator[](const int index) const;
+    ValueTypeWrapper& operator[](const int index);
     const ValueTypeWrapper& operator[](const std::string& key) const;
     const ValueTypeWrapper& at(const std::string& key) const;
 
@@ -72,7 +73,12 @@ struct ValueTypeWrapper{
 
     template <typename T>
     T 
-    getType() const;
+    getType() const {
+        if (!boost::variant2::holds_alternative<T>(value)) {
+            throw std::bad_cast();
+        }
+        return boost::variant2::get<T>(value);
+    }
 
     // Helper methods
     static bool equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b);

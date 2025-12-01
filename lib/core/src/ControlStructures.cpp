@@ -1,41 +1,43 @@
 #include "ControlStructures.h"
 #include <algorithm>
 
+ControlStructures::ControlStructures(std::shared_ptr<GameState> context, RuleExecuter* executer)
+    : context_(context),
+      executer_(executer) { 
+        
+    playerMap_ = context_->getPlayerMap();
+}
+
 void 
-ControlStructures::forEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list,
-                           std::string key, 
-                           const Rules& ruleList) {
+ControlStructures::forEach(ValueList& expressions,
+                           std::string identifier, 
+                           Rules ruleList) {
     if (ruleList.empty()) {
         return;
     }
-
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
-    std::for_each(list.begin(), list.end(), [&](auto& item) {
-        // map[key] = item;
+    std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
+        context_->setValue(identifier, item.get());
 
-        // TODO: How do we pass the item to the execution?
         ControlStructures::executeBody(ruleList);
     });
 }
 
 void
-ControlStructures::match(RuleStructure& expression, const std::vector<MatchPair>& candidates) {
+ControlStructures::match(SharedExp expression, const std::vector<MatchPair> candidates) {
     if (candidates.empty()) {
         return;
     }
 
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
+    ExpressionEvaluator evaluator(*context_);
     
     // Evaluate the expression
-        // TODO: Placeholder for Eshean's EvaluateRule function
-    auto result = ControlStructures::ifStatement(expression);
+    auto result = evaluateExpression(*expression, evaluator);
 
     // Find the first MatchCandidate that evaluates to the same value as the condition
     auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
-        return result.value == ControlStructures::ifStatement(candidate.first).value;
+        return result == evaluateExpression(*expression, evaluator);
+
     });
 
     // Execute that candidate's rules
@@ -47,112 +49,101 @@ ControlStructures::match(RuleStructure& expression, const std::vector<MatchPair>
 
 
 void
-ControlStructures::loop(RuleStructure &loopCondition, const Rules& ruleList) {
+ControlStructures::loop(SharedExp loopCondition, const Rules ruleList) {
     if (ruleList.empty()) {
         return;
     }
 
-    auto result = ControlStructures::ifStatement(loopCondition);
+    ExpressionEvaluator evaluator(*context_);
+    auto result = evaluateExpression(*loopCondition, evaluator);
 
     while (result.getType<bool>()) {
         ControlStructures::executeBody(ruleList);
 
         // Revaluate the loopCondition
-        result = ControlStructures::ifStatement(loopCondition).value;
+        result = evaluateExpression(*loopCondition, evaluator);
     }
 }
 
 // Assumption: this funciton will only be executed on players: "parallel for player in players"
 void
-ControlStructures::parallelForEach(std::vector<boost::recursive_wrapper<ValueTypeWrapper>>& list,
-                                   std::string key,
-                                   const ParallelRules& ruleList) {
+ControlStructures::parallelForEach(ValueList& players,
+                                   std::string playerStr,
+                                   ParallelRules ruleList) {
     
-    if (ruleList.empty()) {
+    if (ruleList.empty() || players.empty()) {
         return;
     }
-
-    // auto& map = boost::variant2::get<std::unordered_map<std::string, 
-    //                                  boost::recursive_wrapper<ValueTypeWrapper>>>(context.constants.value);
     
-    size_t numPlayers = list.size(); // TODO: Validate this gets the correct number of players
+    std::vector<size_t> playerRuleIdx(players.size(), 0);
+    bool anyPending = true;
+    
+    while (anyPending) {
+        size_t i = 0;
+        while (i < players.size()) {            
+            size_t& currRuleIdx = playerRuleIdx[i];
 
-    std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs = 
-        ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
+            if (currRuleIdx >= ruleList.size()) {
+                i++;
+                continue;
+            }
 
-    size_t ruleIdx = 0;
-    while (!rulePtrs.empty()) {
-        std::for_each(list.begin(), list.end(), [&](auto& item) {
-            // map[key] = item;
+            context_->setValue(playerStr, players[i].get());
 
-            // TODO: Convert item into a (player) number to be used as the index to replace ruleIdx
-                // Waiting on rule and gamestate implementation
-            auto& rules = rulePtrs[ruleIdx];
-            for (auto it = rules.begin(); it != rules.end(); ) {
-                auto& rule = **it;
-
-                if (!rule.second) {
-                    // Run as normal
-                    // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
-
-                    // remove the pointer for this player
-                    it = rules.erase(it);
+            // Run rules
+            if (!ruleList[currRuleIdx].second) { // !blocking
+                execute_rule(*(ruleList[currRuleIdx].first), *executer_);
+            } else { // blocking
+                // TODO: Test me!
+                if (playerHasInput((*context_)[playerStr])) {
+                    // Input exists => execute rule
+                    execute_rule(*(ruleList[currRuleIdx].first), *executer_);
                 } else {
-                    bool hasInput = true; // TODO: Actually check if the user has inputed anything
-
-                    if (!hasInput) {
-                        // No input ready => move to the next player
-                        break;
-                    }
-                    
-                    // Run as normal
-                    // RuleVisitor::execute_statement(rule, exec); // TODO: How do we pass the item to the execution?
-
-                    // remove the pointer for this player
-                    it = rules.erase(it);
+                    // User hasn't given input => go to next player
+                    i++;
+                    continue;
                 }
             }
-        });
 
-        ruleIdx++; // TODO: See how this works with the players
-            // Waiting on rule and gamestate implementation
-    }
-}
-
-void
-ControlStructures::inParallel(const ParallelRules& ruleList) {
-    size_t numPlayers = 4; // TODO: figure out how to get numPlayers from GameState
-        // Waiting on rule and gamestate implementation
-
-    if (ruleList.empty()) {
-        return;
-    }
-
-    std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs = 
-        ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
-    
-    size_t ruleIdx = numPlayers - 1; // Setup so when incrememnted, it'll start at 0
-    while (!rulePtrs.empty()) {
-        ruleIdx = (ruleIdx + 1) % numPlayers;
-        if (rulePtrs[ruleIdx].empty()) {
-            continue;
+            currRuleIdx++;
         }
 
-        ControlStructures::executeParallelBody(rulePtrs[ruleIdx]);
+        // Check if all players are done
+        anyPending = std::find_if(playerRuleIdx.begin(), playerRuleIdx.end(), 
+            [&ruleList](size_t currIdx) {
+                return currIdx < ruleList.size();
+            }
+        ) != playerRuleIdx.end();
     }
 }
 
+void
+ControlStructures::inParallel(const ParallelRules ruleList) {
+    // size_t numPlayers = 4; // TODO: figure out how to get numPlayers from GameState
+    //     // Waiting on rule and gamestate implementation
 
-// Placeholder for Eshean's rule
-ValueTypeWrapper
-ControlStructures::ifStatement(const RuleStructure& expression) {
-    return {true};
+    // if (ruleList.empty()) {
+    //     return;
+    // }
+
+    // std::vector<ParallelRules::const_iterator> rulePtrs = 
+    //     ControlStructures::initializeBlockingPointers(ruleList, numPlayers);
+    
+    // size_t ruleIdx = numPlayers - 1; // Setup so when incrememnted, it'll start at 0
+    // while (!rulePtrs.empty()) {
+    //     ruleIdx = (ruleIdx + 1) % numPlayers;
+    //     if (rulePtrs[ruleIdx].empty()) {
+    //         continue;
+    //     }
+
+    //     ControlStructures::executeParallelBody(rulePtrs[ruleIdx]);
+    // }
 }
 
 void
-ControlStructures::executeBody(const Rules& ruleList) {
-    std::for_each(ruleList.begin(), ruleList.end(), [&](const RuleStructure& rule) {
-        // RuleVisitor::execute_statement(rule, exec);
+ControlStructures::executeBody(const Rules ruleList) {
+    std::for_each(ruleList.begin(), ruleList.end(), [&](const std::shared_ptr<RuleStructure> rule) {
+        execute_rule(*rule, *executer_);
     });
 }
 
@@ -165,7 +156,7 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
         // Check if the rule requires input
         if (rule.second) {
             // Run as normal
-            // RuleVisitor::execute_statement(rule, exec);
+            execute_rule(*(rule.first), *executer_);
         } else {
             bool hasInput = true; // TODO: CHECK FOR ACTUAL INPUT
             // Get the current player's connection
@@ -176,7 +167,7 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
             }
 
             // Run as normal
-            // RuleVisitor::execute_statement(rule, exec);
+            execute_rule(*(rule.first), *executer_);
         }
 
         // remove the pointer for this player
@@ -184,16 +175,20 @@ ControlStructures::executeParallelBody(std::vector<ParallelRules::const_iterator
     }
 }
 
-std::vector<std::vector<ParallelRules::const_iterator>>
-ControlStructures::initializeBlockingPointers(const ParallelRules& ruleList, 
+std::vector<ParallelRules::const_iterator>
+ControlStructures::initializeBlockingPointers(const ParallelRules ruleList, 
                                               const size_t numPlayers) {
-    std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs(numPlayers);
+    // std::vector<std::vector<ParallelRules::const_iterator>> rulePtrs(numPlayers);
+    std::vector<ParallelRules::const_iterator> rulePtrs(numPlayers);
 
-    for (size_t player = 0; player < ruleList.size(); ++player) {
-        for (auto it = ruleList.begin(); it != ruleList.end(); ++it) {
-            rulePtrs[player].push_back(it);
-        }
-    }
+    std::for_each(rulePtrs.begin(), rulePtrs.end(), [&ruleList](ParallelRules::const_iterator ptr) { 
+        ptr = ruleList.begin();
+    });
 
     return rulePtrs;
+}
+
+bool
+ControlStructures::playerHasInput(const std::string& playerName) {
+    return playerMap_->at(playerName).choice.has_value();
 }

@@ -4,98 +4,28 @@
 #include <vector>
 #include <variant>
 #include <optional>
-
-// struct ExpressionEvaluator;
+#include "ControlStructureRules.hpp"
+#include "RuleStructure.hpp"
+#include "GameSpecification.h" // Required to fit the current implementation of storing GameState
+    // by reference instead of using a pointer Because GameState only forward declares GameSpec, 
+    // it doesn't define it
 
 //Rule Structs
-struct ForEach;
-// struct Match;
-// struct Extend;
-
-// added structs for message & input
-
-struct MessageRule {
-    // "all" or an expression evaluating to a list of players
-    std::variant<std::string, Expression> target; 
-    Expression content;
-};
-
-struct InputChoiceRule {
-    std::string player;      // qualified_identifier
-    Expression prompt;
-    Expression choices;
-    std::string targetVar;   // variable to store result
-    std::optional<Expression> timeout;
-};
-
-struct InputTextRule {
-    std::string player;
-    Expression prompt;
-    std::string targetVar;
-    std::optional<Expression> timeout;
-};
-
-struct InputRangeRule {
-    std::string player;
-    Expression prompt;
-    std::pair<int, int> range; 
-    std::string targetVar;
-    std::optional<Expression> timeout;
-};
-
-struct InputVoteRule {
-    // players can be "all" or expression
-    std::variant<std::string, Expression> players;
-    Expression prompt;
-    Expression choices;
-    std::string targetVar;
-    std::optional<Expression> timeout;
-};
-
-// ------------------------------------------
-
-using RuleStructure = std::variant<
-    std::monostate,
-    ForEach,
-    MessageRule,
-    InputChoiceRule,
-    InputTextRule,
-    InputRangeRule,
-    InputVoteRule
->; //to be visited by RuleExecuter
-
+struct Extend;
+struct ControlStructures;
 
 using ListName = std::string;
-using ControlVarName = std::string;
-// using ListExpression = std::string;
-// using MatchExpression = std::string;
-// using MatchCandidate = std::string;
-using Variable = std::string; 
-using StatementList = std::vector<RuleStructure>;
-// using MatchPair = std::pair<MatchCandidate, StatementList>;
-// using IntegerExpression = std::string;
+using ListExpression = std::string;
+using Variable = std::string;
+using RuleList = std::vector<RuleStructure>;
+using IntegerExpression = std::string;
 
 
-
-/*rule nodes to be visited*/
-struct ForEach {
+struct Extend{
     ListName list_name;
-    ControlVarName var_name;
-    StatementList statementList;
-    ForEach(ListName listname, ControlVarName varname) : list_name(listname), var_name(varname){}
+    ListExpression expr_name;
+    Extend(ListName list_name, ListExpression expr_name);
 };
-
-
-// struct Match{
-//     MatchExpression expression;
-//     std::vector<MatchPair> candidates;
-// };
-
-// struct Extend{
-//     ListName list_name;
-//     ListExpression expr_name;
-//     Extend(ListName list_name, ListExpression expr_name);
-// };
 
 // struct Discard{
 //     ListName list_name;
@@ -104,18 +34,20 @@ struct ForEach {
 // };
 
 
-
 //Visitor pattern to be used here
 struct RuleExecuter{
-    ExpressionEvaluator evaluator;
     GameState& context;
+    ExpressionEvaluator evaluator;
+
     RuleExecuter(GameState& new_context);
+
     // void setUpExpressionEvaluator();
     void operator()(std::monostate mono);
-    void operator()(const ForEach& structure);
-    // void operator()(const Match& structure);
     // void operator()(const Extend& structure);
-    // operators for new rules
+    void operator()(const ControlStructs::ForEach& rule);
+    void operator()(const ControlStructs::Match& rule);
+    void operator()(const ControlStructs::Loop& loop);
+    void operator()(const ControlStructs::ParallelForEach& rule);
     void operator()(const MessageRule& structure);
     void operator()(const InputChoiceRule& structure);
     void operator()(const InputTextRule& structure);
