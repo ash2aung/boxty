@@ -239,11 +239,11 @@ void GameState::setValue(const std::string& key, ValueTypeWrapper& value){
 }
 
 void
-GameState::setPlayerMap(std::unordered_map<std::string, GameEngine::Player>& players) {
+GameState::setPlayerMap(std::unordered_map<std::string, Player>& players) {
     players_ = &players;
 }
 
-const std::unordered_map<std::string, GameEngine::Player>*
+const std::unordered_map<std::string, Player>*
 GameState::getPlayerMap() const {
     return players_;
 }
