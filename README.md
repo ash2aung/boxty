@@ -40,7 +40,6 @@
 
         localhost:8080
         
-**TO COMPLETE**
 
 
 
