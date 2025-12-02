@@ -24,6 +24,7 @@ public:
     explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
     void setUpRules(GameRules);
     void executeRules(std::vector<RuleStructure> rules);
+    void executeRules(std::vector<RuleStructure> rules, GameOutput& out);
     void buildFromGameState(GameState& state);
     //sets up configuration in GameState
     void setUpConfigs(GatheredConfigs gatheredConfigs);
@@ -43,6 +44,8 @@ public:
 
     GatheredConfigs getInitialConfigs() const;
     std::shared_ptr<const GameSpecification> getSpecification() const;
+
+    void updateScoresFromGameState();
 
 private:
     GameState gameState; 

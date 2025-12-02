@@ -1,4 +1,5 @@
 #include "GameEngine.h"
+#include "RuleVisitor.h"
 #include <algorithm>
 #include <charconv>
 #include <sstream>
@@ -144,9 +145,11 @@ void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
 }
 
 
-void GameEngine::executeRules(std::vector<RuleStructure> rules){
+void GameEngine::executeRules(std::vector<RuleStructure> rules, GameOutput& output){
     try {
         RuleExecuter executer{gameState};
+        executer.addEngine(*this);
+        executer.addGameOutput(output);
         for(auto rule : rules){
             execute_rule(rule, executer);
         }
@@ -202,6 +205,8 @@ void GameEngine::applyMove(const std::string& name, const std::string& move, Gam
     out.privateLines[name].push_back(confirmLine);
     // Finish round and emit outcome
     tallyRound(out);
+
+    executeRules(gameRules, out);
     // Next round (or game over)
     clearChoices();
     ++currentRound_;
@@ -300,3 +305,4 @@ std::string GameEngine::toString() const {
     }
     return oss.str();
 }
+

@@ -26,12 +26,20 @@ using ListExpression = std::string;
 using RuleList = std::vector<RuleStructure>;
 using IntegerExpression = std::string;
 
+class GameEngine;
+struct GameOutput;
 //Visitor pattern to be used here
 struct RuleExecuter{
     GameState& context;
     ExpressionEvaluator evaluator;
 
     RuleExecuter(GameState& new_context);
+
+    GameEngine* engine = nullptr;
+    GameOutput* output = nullptr;
+    bool paused = false;
+    inline void addEngine(GameEngine& e) { engine = &e; }
+    inline void addGameOutput(GameOutput& o) { output = &o; }
 
     // void setUpExpressionEvaluator();
     void operator()(std::monostate mono);
@@ -49,7 +57,7 @@ struct RuleExecuter{
     void operator()(const InputTextRule& structure);
     void operator()(const InputRangeRule& structure);
     void operator()(const InputVoteRule& structure);
-
+    
 };
 
 void execute_rule(RuleStructure& structure, RuleExecuter& exec);

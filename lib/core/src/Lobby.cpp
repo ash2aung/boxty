@@ -303,6 +303,12 @@ void Lobby::executeCmdHelp(networking::Connection c) {
         gem_->executeCmdGameHelp(c); // When in session specific commands, along with regular commands
         return;
     }
+    std::string name = "(unregistered)";
+    if (auto it = registeredConnections_.find(c); it != registeredConnections_.end()) {
+        name = it->second.getName();
+    }
+    TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /help");
+
     addPendingMessage(c, "[HELP] Use the following commands: \n"
     " [Help Commands]                            \n"
     "  /name            - Change your user name\n"
@@ -323,15 +329,34 @@ Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate
         addPendingMessage(c, "[NAME] Please enter your new username:");
         return;
     }
+
+    // Handle invalid name
     if (auto err = validateNameRequest(nameCandidate)) {
         addPendingMessage(c, *err);
         addPendingMessage(c, "[NAME] Please enter your new username:");
         return;
     }
+
+    std::string oldName = "";
+    if (auto it = registeredConnections_.find(c); it != registeredConnections_.end()) {
+        oldName = it->second.getName();
+    }
+
+    TIMESTAMP_OUT("[INFO] User:" << (oldName.empty() ? "(unregistered)" : oldName)
+                                 << " | Use command | /name");
+
     auto result = applyUserName(c, nameCandidate);
-    if (result == Lobby::NameChangeResult::NewlyRegistered)
+
+    if (oldName != nameCandidate) {
+        TIMESTAMP_OUT("[INFO] User name changed: "
+                      << (oldName.empty() ? "(unregistered)" : oldName)
+                      << " -> " << nameCandidate);
+    }
+
+    if (result == Lobby::NameChangeResult::NewlyRegistered) {
         announceUserJoined(nameCandidate);
-    if (result == Lobby::NameChangeResult::Renamed) {
+    }
+    else if (result == Lobby::NameChangeResult::Renamed) {
         addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
         broadcastMessage(getOnlineUsersList());
     }

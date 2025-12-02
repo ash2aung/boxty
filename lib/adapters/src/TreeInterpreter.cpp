@@ -646,8 +646,6 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
     std::string dirPart(path.data(), path.data() + dirname_length);
 
     std::cout << "[TreeInterpreter] full executable path = " << exePath << "\n";
-    std::cout << "[TreeInterpreter] dirname_length = " << dirname_length
-              << ", dirname part = " << dirPart << "\n";
 
     std::string base = exePath;
     size_t pos = base.rfind("/bin/");
