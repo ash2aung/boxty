@@ -104,6 +104,11 @@ public:
     RuleStructure 
     handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     
+    RuleStructure
+    handleAssignmentRule(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+
+    QualifiedIdentifier 
+    handleQualifiedIdentifier(ts::Node node);
 
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);

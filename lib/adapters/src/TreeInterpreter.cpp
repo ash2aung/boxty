@@ -1244,6 +1244,39 @@ RuleStructure TreeInterpreter::handleParallelForEach(ts::Node parent_node,
     return structure;
 }
 
+QualifiedIdentifier 
+TreeInterpreter::handleQualifiedIdentifier(ts::Node node){
+    interactWithTree(node);
+    if(node.getNumChildren() == 0){
+        QualifiedIdentifier identifier;
+        identifier.emplace_back(lexicalLeafRetrieval(node, source_code));
+        return identifier;
+    }
+    ts::Node child = node.getNamedChild(1);
+    QualifiedIdentifier identifier = handleQualifiedIdentifier(node.getNamedChild(0));
+    std::string newChild = lexicalLeafRetrieval(child, source_code);
+    if(newChild != ".")
+        identifier.emplace_back(newChild);
+    return identifier;
+}
+
+RuleStructure TreeInterpreter::handleAssignmentRule(ts::Node parent_node,
+std::vector<ts::Node> children_nodes){
+    ts::Node child = parent_node.getChild(0);
+    interactWithTree(parent_node);
+    ts::Node leftChild = parent_node.getNamedChild(0);
+    ts::Node rightChild = parent_node.getNamedChild(1);
+
+    QualifiedIdentifier identifier = handleQualifiedIdentifier(leftChild);
+    Expression expression = buildExpression(rightChild);
+    std::cout << "EXPR: " << expression.type.index() << std::endl;
+    AssignmentRule assignmentRule{identifier, expression};
+    RuleStructure rule;
+    rule.data = assignmentRule;
+    return rule;
+}
+
+
 RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node, 
                                                std::vector<ts::Node> children_nodes) {
     std::string_view parent_type = parent_node.getType();
@@ -1260,6 +1293,8 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node,
         return handleLoop(parent_node, children_nodes);
     } else if (parent_type == "parallel_for") {
         return handleParallelForEach(parent_node, children_nodes);
+    }else if (parent_type == "assignment") {
+        return handleAssignmentRule(parent_node, children_nodes);
     }
     else if (parent_type == "extend") {
         // extend <named list> with <list expression>

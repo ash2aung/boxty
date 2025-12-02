@@ -167,6 +167,25 @@ RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
     // controlStructure.parallelForEach(expressionList, rule.identifier_, rule.ruleList_);
 }
 
+/*Qualified Identifiers are a special kind of identifier, not classified as an expression by the AST*/
+ValueTypeWrapper& RuleExecuter::evaluateQualifiedIdentifier(QualifiedIdentifier identifier){
+    bool hasValue = false;
+    ValueTypeWrapper* curr = &context[identifier[0]];
+    for(int i = 1; i < identifier.size()-1; i++){
+        curr = &(*curr)[identifier[i]];
+    }
+    return *curr;
+}
+
+void RuleExecuter::operator()(const AssignmentRule& structure){
+    QualifiedIdentifier identifier = structure.identifier;
+    Expression expression = structure.expression;
+    ValueTypeWrapper& leftHand = evaluateQualifiedIdentifier(identifier);
+    ValueTypeWrapper rightHand  = evaluateExpression(expression, evaluator);
+    std::string key = identifier[identifier.size()-1];
+    leftHand[key] = rightHand;
+}
+
 // stubs
 void RuleExecuter::operator()(std::monostate mono){
     std::cout << "No rule found" << std::endl;
