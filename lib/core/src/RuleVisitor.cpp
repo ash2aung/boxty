@@ -175,4 +175,3 @@ void RuleExecuter::operator()(std::monostate mono){
 void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure.data);
 }
-
