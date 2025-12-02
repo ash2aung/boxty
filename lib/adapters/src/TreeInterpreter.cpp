@@ -1248,7 +1248,7 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node,
         std::string listName = lexicalLeafRetrieval(children_nodes[0], source_code);
         Expression listExpr = buildExpression(children_nodes[1]); 
         
-        return Extend(listName, listExpr);
+        return RuleStructure(Extend(listName, listExpr));
     }
     else if (parent_type == "discard") {
         // discard <integer expression> from <named list>
@@ -1257,7 +1257,7 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node,
         std::string listName = lexicalLeafRetrieval(children_nodes[1], source_code);
         Expression listExpr = buildExpression(children_nodes[0]);
         
-        return Discard(listName, listExpr);
+        return RuleStructure(Discard(listName, listExpr));
     }
     
     std::cout << "RuleType not implemented: " << parent_type << ". returning monostate from handleRuleTypes\n";

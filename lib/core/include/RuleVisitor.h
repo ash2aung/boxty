@@ -6,6 +6,7 @@
 #include <variant>
 #include <optional>
 #include "ControlStructureRules.hpp"
+#include "ListOpsRules.hpp"
 #include "RuleStructure.hpp"
 #include "GameSpecification.h" // Required to fit the current implementation of storing GameState
     // by reference instead of using a pointer Because GameState only forward declares GameSpec, 
@@ -13,8 +14,6 @@
 
 //Rule Structs
 struct ControlStructures;
- struct Extend;
-struct Discard;
 
 using List = ValueTypeWrapper::List;
 using Map = ValueTypeWrapper::Map;
@@ -26,19 +25,6 @@ using Variable = std::string;
 using ListExpression = std::string;
 using RuleList = std::vector<RuleStructure>;
 using IntegerExpression = std::string;
-
-
-struct Extend{
-    ListName list_name;
-    Expression expression;
-    Extend(ListName listname, Expression expression) : list_name(listname), expression(expression){}
-};
-
-struct Discard{
-    ListName list_name;
-    Expression expression;
-    Discard(ListName listname, Expression expression) : list_name(listname), expression(expression){}
-};
 
 //Visitor pattern to be used here
 struct RuleExecuter{

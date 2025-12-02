@@ -26,7 +26,7 @@ protected:
 };
 
 // Extend //
-TEST_F(ListRulesTest, ParseExtendRule) {
+TEST_F(ListRulesTest, ParseextendRule) {
     std::string path = interpreter->getGameSpecPath(gameFile);
     ts::Tree parseTree = interpreter->parseGameSpec(path);
     ts::Node root = parseTree.getRootNode();
@@ -38,9 +38,9 @@ TEST_F(ListRulesTest, ParseExtendRule) {
     std::vector<ts::Node> children = getChildrenNodes(ruleNode.getNamedChild(0));
     RuleStructure extendRule = interpreter->handleRuleTypes(ruleNode.getNamedChild(0), children);
     
-    ASSERT_TRUE(std::holds_alternative<Extend>(extendRule));
+    ASSERT_TRUE(std::holds_alternative<Extend>(extendRule.data));
     
-    Extend extend = std::get<Extend>(extendRule);
+    Extend extend = std::get<Extend>(extendRule.data);
     EXPECT_EQ(extend.list_name, "winners");
 
     // Verify the expression is an identifier
@@ -129,9 +129,9 @@ TEST_F(ListRulesTest, ExtendWithCompoundExpression)
     // Extend players with weapons.elements.name;
     RuleStructure extendRule = interpreter->handleRuleTypes(ruleNode.getNamedChild(0), children);
     
-    ASSERT_TRUE(std::holds_alternative<Extend>(extendRule));
+    ASSERT_TRUE(std::holds_alternative<Extend>(extendRule.data));
     
-    Extend extend = std::get<Extend>(extendRule);
+    Extend extend = std::get<Extend>(extendRule.data);
     EXPECT_EQ(extend.list_name, "players");
     
     // Verify the expression is a compound expression
@@ -174,7 +174,7 @@ TEST_F(ListRulesTest, ExtendThrowsOnNonListTarget)
 }
 
 // Discard //
-TEST_F(ListRulesTest, ParseDiscardRule) {
+TEST_F(ListRulesTest, ParsediscardRule) {
     std::string path = interpreter->getGameSpecPath(gameFile);
     ts::Tree parseTree = interpreter->parseGameSpec(path);
     ts::Node root = parseTree.getRootNode();
@@ -185,9 +185,9 @@ TEST_F(ListRulesTest, ParseDiscardRule) {
 
     RuleStructure discardRule = interpreter->handleRuleTypes(ruleNode.getNamedChild(0), children);
     
-    ASSERT_TRUE(std::holds_alternative<Discard>(discardRule));
+    ASSERT_TRUE(std::holds_alternative<Discard>(discardRule.data));
     
-    Discard discard = std::get<Discard>(discardRule);
+    Discard discard = std::get<Discard>(discardRule.data);
     EXPECT_EQ(discard.list_name, "winners");
 
     // Verify the expression is a number
