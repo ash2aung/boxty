@@ -1,11 +1,11 @@
 #include "ControlStructures.h"
 #include <algorithm>
 
-ControlStructures::ControlStructures(std::shared_ptr<GameState> context, RuleExecuter* executer)
+ControlStructures::ControlStructures(GameState& context, RuleExecuter* executer)
     : context_(context),
       executer_(executer) { 
         
-    playerMap_ = context_->getPlayerMap();
+    playerMap_ = context_.getPlayerMap();
 }
 
 void 
@@ -17,8 +17,7 @@ ControlStructures::forEach(ValueList& expressions,
     }
     
     std::for_each(expressions.begin(), expressions.end(), [&](auto& item) {
-        context_->setValue(identifier, item.get());
-
+        context_.setValue(identifier, item.get());
         ControlStructures::executeBody(ruleList);
     });
 }
@@ -28,18 +27,14 @@ ControlStructures::match(SharedExp expression, const std::vector<MatchPair> cand
     if (candidates.empty()) {
         return;
     }
-
-    ExpressionEvaluator evaluator(*context_);
+    ExpressionEvaluator evaluator(context_);
     
     // Evaluate the expression
     auto result = evaluateExpression(*expression, evaluator);
-
     // Find the first MatchCandidate that evaluates to the same value as the condition
     auto it = std::find_if(candidates.begin(), candidates.end(), [&](const MatchPair& candidate) {
-        return result == evaluateExpression(*expression, evaluator);
-
+        return result == evaluateExpression(*(candidate.first), evaluator);
     });
-
     // Execute that candidate's rules
     if (it != candidates.end()) {
         ControlStructures::executeBody(it->second);
@@ -54,7 +49,7 @@ ControlStructures::loop(SharedExp loopCondition, const Rules ruleList) {
         return;
     }
 
-    ExpressionEvaluator evaluator(*context_);
+    ExpressionEvaluator evaluator(context_);
     auto result = evaluateExpression(*loopCondition, evaluator);
 
     while (result.getType<bool>()) {
@@ -88,14 +83,14 @@ ControlStructures::parallelForEach(ValueList& players,
                 continue;
             }
 
-            context_->setValue(playerStr, players[i].get());
+            context_.setValue(playerStr, players[i].get());
 
             // Run rules
             if (!ruleList[currRuleIdx].second) { // !blocking
                 execute_rule(*(ruleList[currRuleIdx].first), *executer_);
             } else { // blocking
                 // TODO: Test me!
-                if (playerHasInput((*context_)[playerStr])) {
+                if (playerHasInput((context_)[playerStr])) {
                     // Input exists => execute rule
                     execute_rule(*(ruleList[currRuleIdx].first), *executer_);
                 } else {

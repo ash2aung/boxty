@@ -52,6 +52,7 @@ void RuleExecuter::operator()(const InputVoteRule& rule) {
 }
 
 void RuleExecuter::operator()(const Extend& extend) {
+    std::cout << "EXTEND VISITED" << std::endl;
     ValueTypeWrapper& variables = context.getVariables();
     
     if (!boost::variant2::holds_alternative<Map>(variables.value)) {
@@ -83,6 +84,7 @@ void RuleExecuter::operator()(const Extend& extend) {
 }
 
 void RuleExecuter::operator()(const Discard& discard){
+    std::cout << "DISCARD VISITED" << std::endl;
     ValueTypeWrapper& variables = context.getVariables();
     
     if (!boost::variant2::holds_alternative<Map>(variables.value)) {
@@ -114,36 +116,35 @@ void RuleExecuter::operator()(const Discard& discard){
 
 void 
 RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    std::cout << "FOR EACH VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
 
-    ListName expression = rule.expression_;
+    Expression expression = rule.expression_;
 
-    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
-    const ValueTypeWrapper& wrapper = map.at(expression).get();
-    std::cout << wrapper.value.index() << std::endl;
-    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
-    
+    ValueTypeWrapper wrapper = evaluateExpression(expression, evaluator);
+    ValueList expressionList = wrapper;
     controlStructure.forEach(expressionList, rule.identifier_, rule.ruleList_);
 }
 
 
 void
 RuleExecuter::operator()(const ControlStructs::Match& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    std::cout << "MATCH VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
 
     controlStructure.match(rule.expression_, rule.candidates_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::Loop& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    ControlStructures controlStructure(context, this);
 
     controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    ControlStructures controlStructure(context, this);
 
     auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
     const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
@@ -165,7 +166,9 @@ RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
 }
 
 // stubs
-void RuleExecuter::operator()(std::monostate mono) {}
+void RuleExecuter::operator()(std::monostate mono){
+    std::cout << "No rule found" << std::endl;
+}
 
 void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure.data);

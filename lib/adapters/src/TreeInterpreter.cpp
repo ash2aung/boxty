@@ -771,7 +771,7 @@ TreeInterpreter::handleNumber(ts::Node parent){
 ExpressionType 
 TreeInterpreter::handleBoolean(ts::Node parent){
     ts::Node child = parent.getNamedChild(0);
-    Boolean expression = lexicalLeafRetrieval(child.getNamedChild(0), source_code) == "true" ? true : false; 
+    Boolean expression = lexicalLeafRetrieval(child.getChild(0), source_code) == "true" ? true : false; 
     return expression;
 }
 
@@ -974,13 +974,15 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<std::string_view> compoundExprComposition = {"expression", "identifier"};
     std::vector<std::string_view> stringLiteralExprComposition = {"quoted_string"};
     std::vector<std::string_view> numLiteralComposition = {"number"};
-    std::vector<std::string_view> booleaniteralComposition = {"boolean"};
+    std::vector<std::string_view> booleanLiteralComposition = {"boolean"};
     std::vector<std::string_view> equalityComposition = {"expression", "=", "expression"};
     std::vector<std::string_view> orComposition = {"expression", "||", "expression"};
     std::vector<std::string_view> negatedExprComposition = {"!", "expression"};
     std::vector<std::string_view> additionExprComposition = {"expression", "+", "expression"};
-
-    if(expressionNodeCompositionV2 == negatedExprComposition){
+    if(expressionNodeCompositionV2 == booleanLiteralComposition){
+        return BOOL;
+    }
+    else if(expressionNodeCompositionV2 == negatedExprComposition){
         return NEGATED;
     }else if(expressionNodeCompositionV2 == orComposition){
         return OR;
@@ -1161,11 +1163,29 @@ RuleStructure TreeInterpreter::parseInput(ts::Node parent_node) {
     return RuleStructure{std::monostate()};
 }
 
-RuleStructure TreeInterpreter::handleForEach(ts::Node parent_node, 
-                                             std::vector<ts::Node> children_nodes) {
+// RuleStructure TreeInterpreter::handleForEach(ts::Node parent_node, 
+//                                              std::vector<ts::Node> children_nodes) {
+//     assert(children_nodes.size() == 3);
+//     std::string expression = 
+//         lexicalLeafRetrieval(children_nodes[forExpressionChildID], source_code);
+//         // TODO: Ensure this works and the string doesn't have to be utilized further
+//     std::string identifier = 
+//         lexicalLeafRetrieval(children_nodes[forIdentifierChildID], source_code);
+    
+//     // Create rules executed within the ForEach loop
+//     std::vector<std::shared_ptr<RuleStructure>> rules = 
+//         parseControlStructuresBody(children_nodes[forRulesChildID]);
+
+//     RuleStructure structure{ControlStructs::ForEach{expression, identifier, rules}};
+//     return structure;
+// }
+
+
+RuleStructure TreeInterpreter::handleForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes) {
     assert(children_nodes.size() == 3);
-    std::string expression = 
-        lexicalLeafRetrieval(children_nodes[forExpressionChildID], source_code);
+    // std::string expression = 
+    //     lexicalLeafRetrieval(children_nodes[forExpressionChildID], source_code);
+    Expression expression = buildExpression(children_nodes[forExpressionChildID]);
         // TODO: Ensure this works and the string doesn't have to be utilized further
     std::string identifier = 
         lexicalLeafRetrieval(children_nodes[forIdentifierChildID], source_code);
@@ -1474,11 +1494,6 @@ TreeInterpreter::printControlStructureRuleInternals(const std::shared_ptr<RuleSt
 
         // ForEach
         else if constexpr (std::is_same_v<T, ControlStructs::ForEach>) {
-            std::cout << indent << "ForEach Rule:\n"
-                      << indent << "  identifier = " << value.identifier_ << "\n"
-                      << indent << "  expression = " << value.expression_ << "\n"
-                      << indent << "  rules = {\n";
-
             for (auto& inner : value.ruleList_) {
                 printControlStructureRuleInternals(inner, indentLevel + 2);
             }

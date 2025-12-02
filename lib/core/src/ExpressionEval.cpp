@@ -1,35 +1,6 @@
 #include "ExpressionEval.h"
 #include <iostream>
 
-// MockGameState::MockGameState(const ValueTypeWrapper& c){
-//     constants = c;
-//    ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
-//        variables = vt;
-// }
-
-// void MockGameState::setValue(std::string key, ValueTypeWrapper& v){
-//     state[key] = v;
-//     std::cout<< "Key: " << key << " set " << std::endl;
-// }
-
-// ValueTypeWrapper& MockGameState::operator[](std::string key){
-//     try{
-//         ValueType& stateMap = state.value;
-//         auto actualizedStateMap = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&stateMap);
-//         if(actualizedStateMap->contains(key)){
-//             // ValueTypeWrapper& wrapper = actualizedStateMap[key].get();
-//             ValueTypeWrapper& v = state[key];
-//             return v;
-//         }else{
-
-//             ValueTypeWrapper& v = constants[key];
-//             return v;
-//         }
-
-//     }catch(int errorCode){
-//         std::cout << "Error in getting value from MockGameState: " << errorCode << std::endl;
-//     }
-// }
 
 //handle arguments inside expression that called methods, e.g: item.name(true)
 std::vector<ValueTypeWrapper> handleArgumentList(const ArgumentList& structure, ExpressionEvaluator& eval){
@@ -129,6 +100,16 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const IdentifierExpression& str
     return v;
 }
 
+
+ValueList handleElements(ValueTypeWrapper& wrapper, IdentifierExpression key){
+    ValueList& list = wrapper;
+    ValueList newList;
+    for(auto item : list){
+        ValueTypeWrapper wrapper = item.get()[key];
+        newList.emplace_back(wrapper);
+    }
+    return newList;
+}
 //used to evaluate expressions like thing.name
 ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& structure){
     std::vector<IdentifierExpression> list = structure.exprs;
@@ -136,7 +117,18 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CompoundExpression& struc
     GameState& gameContext = context;
     ValueTypeWrapper curr;
     bool hasValue = false;
+    bool elements = false;
     for(IdentifierExpression identifier : list){
+        if(identifier == "elements"){
+            elements = true;
+            continue;
+        }
+        if(elements){
+            elements = false;
+            ValueList list = handleElements(curr, identifier);
+            curr.value = list;
+            continue;
+        }
         if(!hasValue){
             curr = gameContext[identifier];
             hasValue = true;
