@@ -54,7 +54,7 @@ public:
         return spec_;
     }
 
-
+    
     void
     setPlayerMap(std::unordered_map<std::string, Player>& players);
     

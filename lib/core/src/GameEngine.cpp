@@ -57,6 +57,11 @@ void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
     ValueTypeWrapper config;
     config.value = map;
     gameState.setValue("configuration", config);
+
+    ValueList players;
+    ValueTypeWrapper wrappedPlayers;
+    wrappedPlayers.value = players;
+    gameState.setValue("players", wrappedPlayers);
 }
 
 void GameEngine::setUpRules(GameRules rules){
@@ -72,7 +77,7 @@ void GameEngine::buildFromGameState(GameState& gameState) {
         options_.push_back("Option");
         hasBeats_ = false;
     }
-
+   
 }   
 
 std::shared_ptr<const GameSpecification>
@@ -125,6 +130,13 @@ bool GameEngine::isGameOver() const {
 
 void GameEngine::addPlayer(const std::string& name, GameOutput& out) {
     players_.try_emplace(name, Player{});
+
+    ValueList& list = gameState["players"];
+    ValueMap newPlayer;
+    newPlayer["name"] = name;
+    ValueTypeWrapper wrapped;
+    wrapped.value = newPlayer;
+    list.emplace_back(wrapped);
 }
 
 void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
