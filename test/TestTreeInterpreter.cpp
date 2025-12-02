@@ -238,7 +238,6 @@ TEST_F(TreeInterpreterTests, buildingCompoundExpression){
     EXPECT_EQ(num_of_rounds, 4); 
 }
 
-
 TEST_F(TreeInterpreterTests, evaluatingCallExpressionWithArgs){
     std::string newpath = tree4->getGameSpecPath("RockPaperScissors.txt");
     std::string source = tree4->retrieveFileContent(newpath);

@@ -3,6 +3,8 @@
 
 // MockGameState::MockGameState(const ValueTypeWrapper& c){
 //     constants = c;
+//    ValueType vt = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>();
+//        variables = vt;
 // }
 
 // void MockGameState::setValue(std::string key, ValueTypeWrapper& v){
@@ -237,6 +239,17 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& struct
 // ExpressionEvaluator::ExpressionEvaluator(MockGameState& gs){
 //     context = std::make_shared<MockGameState>(gs);
 // }
+ValueTypeWrapper ExpressionEvaluator::operator()(const StringLiteralExpression& structure){
+    if (structure.interpolations.empty()) {
+        ValueTypeWrapper result(structure.rawText);
+        return result;
+    }
+    
+    std::string interpolated = interpolateString(structure.rawText, structure.interpolations, *this);
+    ValueTypeWrapper result(interpolated);
+    return result;
+}
+
 ExpressionEvaluator::ExpressionEvaluator(GameState& gs) : context(gs){};
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec){
@@ -245,4 +258,50 @@ ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& 
     };
     ExpressionType structure = expression.type;
     return std::visit(perform_visit, structure);
+}
+
+std::string interpolateString(const std::string& rawText, 
+                              const std::vector<std::pair<size_t, std::string>>& interpolations,
+                              ExpressionEvaluator& eval) {
+    std::string result = rawText;
+    
+    // Process interpolations in reverse order to maintain positions
+    for (auto it = interpolations.rbegin(); it != interpolations.rend(); ++it) {
+        const auto& [pos, identifier] = *it;
+        
+        
+        // Check if it's a compound expression (player.name)
+        ValueTypeWrapper value;
+        try {
+            if (identifier.find('.') != std::string::npos) {
+                std::vector<std::string> parts;
+                std::stringstream ss(identifier);
+                std::string part;
+                while (std::getline(ss, part, '.')) {
+                    parts.push_back(part);
+                }
+                
+                CompoundExpression compoundExpr;
+                compoundExpr.exprs = parts;
+                value = eval(compoundExpr);
+            } else {
+                IdentifierExpression idExpr = identifier;
+                value = eval(idExpr);
+            }
+            
+            std::string valueStr = ValueTypeWrapper::toString(value);
+            std::string placeholder = "{" + identifier + "}";
+            size_t placeholderPos = result.find(placeholder, pos);
+
+            if (placeholderPos != std::string::npos) {
+                result.replace(placeholderPos, placeholder.length(), valueStr);
+            } else {
+                throw std::runtime_error("interpolateString: Could not replace placeholder " + placeholder);
+            }
+        } catch (const std::exception& e) {
+            throw std::runtime_error(std::string("Error evaluating interpolation: ") + e.what());
+        }
+    }
+    
+    return result;
 }

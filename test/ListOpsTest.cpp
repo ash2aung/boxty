@@ -155,6 +155,13 @@ TEST_F(ListOperationsTest, DealDistributesCardsToPlayers) {
     EXPECT_EQ(lists["Bob"], bExpected);
 }
 
+TEST_F(ListOperationsTest, DealThrowsOnNegativeCount) {
+    std::vector<std::string> players = {"Alice", "Bob"};
+    std::map<std::string, List> lists;
+
+    EXPECT_THROW(ListOperations::deal(lists, -1, players, deck), std::invalid_argument);
+}
+
 // Discard //
 TEST_F(ListOperationsTest, DiscardRemovesItemsFromFront) {
     auto originalSize = deck.size();
@@ -168,6 +175,10 @@ TEST_F(ListOperationsTest, DiscardAllClearsList) {
     ListOperations::discard(deck.size(), deck);
 
     EXPECT_TRUE(deck.empty());
+}
+
+TEST_F(ListOperationsTest, DiscardThrowsOnNegativeCount) {
+    EXPECT_THROW(ListOperations::discard(-1, deck), std::invalid_argument);
 }
 
 TEST_F(ListOperationsTest, DiscardZeroDoesNothing) {

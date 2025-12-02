@@ -38,6 +38,16 @@ void TreeInterpreter::interactWithTree(ts::Node node)
     std::cout << "type: " << node.getType() << std::endl;
 }
 
+void TreeInterpreter::debugRule(ts::Node ruleNode) {
+    std::cout << "Rule type: " << ruleNode.getType() << "\n";
+    std::cout << "Children:\n";
+    for (size_t i = 0; i < ruleNode.getNumNamedChildren(); ++i) {
+        auto child = ruleNode.getNamedChild(i);
+        std::cout << "  [" << i << "] " << child.getType() 
+                  << " = '" << lexicalLeafRetrieval(child, source_code) << "'\n";
+    }
+}
+
 /*
 -------------------------------------------------------*/
 std::string TreeInterpreter::retrieveFileContent(std::string &path)
@@ -855,6 +865,104 @@ TreeInterpreter::handleNegatedExpression(ts::Node parent){
 
 
 
+void TreeInterpreter::processStringSegments(ts::Node repeatNode, std::ostringstream& oss, 
+                              std::vector<std::pair<size_t, std::string>>& interpolations,
+                              size_t& currentPosition) {
+        int childCount = repeatNode.getNumNamedChildren();
+    
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = repeatNode.getNamedChild(i);
+        std::string_view childType = child.getType();
+        
+        if (childType == "string_text") {
+            // Plain text. No interpolation
+            std::string text = lexicalLeafRetrieval(child, source_code);
+            oss << text;
+            currentPosition += text.length();
+        }
+        else if (childType == "string_interpolation") {
+            // Interpolation: { expression }
+            ts::Node exprNode = findChildByNodeType(child, "expression");
+            
+            if (!exprNode.isNull()) {
+                std::string identifier = lexicalLeafRetrieval(exprNode, source_code);
+                
+                interpolations.push_back({currentPosition, identifier});
+                
+                oss << "{" << identifier << "}";
+                currentPosition += identifier.length() + 2;
+            }
+        }
+        else if (childType == "quoted_string_repeat1") {
+            // Nested quoted_string_repeat1
+            processStringSegments(child, oss, interpolations, currentPosition);
+        }
+    }
+}
+
+ExpressionType 
+TreeInterpreter::handleStringLiteralExpression(ts::Node parent) {
+    StringLiteralExpression expression;
+    
+    std::string_view nodeType = parent.getType();
+    
+    if (nodeType != "quoted_string") {
+        std::string rawText = lexicalLeafRetrieval(parent, source_code);
+        expression.rawText = rawText;
+        return expression;
+    }
+
+     // Check if there's a direct string_text child
+    ts::Node stringTextNode = findChildByNodeType(parent, "string_text");
+    if (!stringTextNode.isNull()) {
+        // Simple string without interpolation - just has string_text directly
+        std::string text = lexicalLeafRetrieval(stringTextNode, source_code);
+        expression.rawText = text;
+        // No interpolations
+        return expression;
+    }
+    
+    // Navigate to quoted_string_repeat1
+    ts::Node repeatNode = findChildByNodeType(parent, "quoted_string_repeat1");
+    
+    if (repeatNode.isNull()) {
+        expression.rawText = "";
+        return expression;
+    }
+    
+    // Process each child of quoted_string_repeat1
+    std::ostringstream fullText;
+    size_t currentPosition = 0;
+    
+    int childCount = repeatNode.getNumNamedChildren();
+    for (int i = 0; i < childCount; i++) {
+        ts::Node child = repeatNode.getNamedChild(i);
+        std::string_view childType = child.getType();
+        
+        if (childType == "string_text") {
+            std::string text = lexicalLeafRetrieval(child, source_code);
+            fullText << text;
+            currentPosition += text.length();
+        }
+        else if (childType == "string_interpolation") {
+            // Extract expression from string_interpolation node
+            ts::Node exprNode = findChildByNodeType(child, "expression");
+            
+            if (!exprNode.isNull()) {
+                std::string identifier = lexicalLeafRetrieval(exprNode, source_code);
+                
+                expression.interpolations.push_back({currentPosition, identifier});
+                
+                fullText << "{" << identifier << "}";
+                currentPosition += identifier.length() + 2;
+            }
+        }
+    }
+    
+    expression.rawText = fullText.str();
+    return expression;
+}
+
 ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<ts::Node> children = getChildrenNodes(expressionNode);
     std::vector<ts::Node> childrenV2 = getUnnamedChildrenNodes(expressionNode);
@@ -864,6 +972,7 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     std::vector<std::string_view> callingExprComposition = {"expression", "builtin", "argument_list"};
     std::vector<std::string_view> identifierExprComposition = {"identifier"};
     std::vector<std::string_view> compoundExprComposition = {"expression", "identifier"};
+    std::vector<std::string_view> stringLiteralExprComposition = {"quoted_string"};
     std::vector<std::string_view> numLiteralComposition = {"number"};
     std::vector<std::string_view> booleaniteralComposition = {"boolean"};
     std::vector<std::string_view> equalityComposition = {"expression", "=", "expression"};
@@ -893,6 +1002,8 @@ ExprType TreeInterpreter::getExpressionType(ts::Node expressionNode){
     }
     else if(expressionNodeComposition == compoundExprComposition){
         return COMPOUND_EXPR;
+    }else if(expressionNodeComposition == stringLiteralExprComposition){
+        return STRING_LITERAL_EXPR;
     }
     else if(expressionNodeComposition == numLiteralComposition)
         return NUMBER;
@@ -932,6 +1043,9 @@ ExpressionType TreeInterpreter::handleExpressionType(ExprType exprType, ts::Node
             break;
         case BOOL:
             return handleBoolean(expressionNode);
+            break;
+        case STRING_LITERAL_EXPR:
+            return handleStringLiteralExpression(expressionNode);
             break;
         default:
             return std::monostate();
@@ -980,7 +1094,6 @@ RuleStructure TreeInterpreter::parseMessage(ts::Node parent_node) {
 
 RuleStructure TreeInterpreter::parseInput(ts::Node parent_node) {
     std::string_view parent_type = parent_node.getType();
-
     if (parent_type == "input_choice") {
         RuleStructure rule { InputChoiceRule{} };
         
@@ -1128,12 +1241,29 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node,
     } else if (parent_type == "parallel_for") {
         return handleParallelForEach(parent_node, children_nodes);
     }
-
+    else if (parent_type == "extend") {
+        // extend <named list> with <list expression>
+        assert(children_nodes.size() >= 2);
+        
+        std::string listName = lexicalLeafRetrieval(children_nodes[0], source_code);
+        Expression listExpr = buildExpression(children_nodes[1]); 
+        
+        return RuleStructure(Extend(listName, listExpr));
+    }
+    else if (parent_type == "discard") {
+        // discard <integer expression> from <named list>
+        assert(children_nodes.size() >= 2);
+        
+        std::string listName = lexicalLeafRetrieval(children_nodes[1], source_code);
+        Expression listExpr = buildExpression(children_nodes[0]);
+        
+        return RuleStructure(Discard(listName, listExpr));
+    }
+    
     std::cout << "RuleType not implemented: " << parent_type << ". returning monostate from handleRuleTypes\n";
     RuleStructure rs{std::monostate()};
     return rs;
 }
-
 
 RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule) {
     if(node.getType() == "rule"){

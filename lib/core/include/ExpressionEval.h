@@ -10,6 +10,7 @@ enum ExprType {
   CALLING_EXPR,
   IDENTIFIER_EXPR,
   COMPOUND_EXPR,
+  STRING_LITERAL_EXPR,
   EQUALITY,
   OR,
   ADD,
@@ -52,6 +53,14 @@ struct CompoundExpression{
     std::vector<IdentifierExpression> exprs;
 };
 
+struct StringLiteralExpression {
+    std::string rawText;
+    // Each interpolation: (start_position, identifier_or_compound_expr)
+    std::vector<std::pair<size_t, std::string>> interpolations;
+    
+    StringLiteralExpression() = default;
+    StringLiteralExpression(const std::string& text) : rawText(text) {}
+};
 //examples: ||, =, &&
 struct BooleanExpression{
     std::shared_ptr<Expression> lefthand;
@@ -68,6 +77,7 @@ using ExpressionType = std::variant<
     CallingExpression,
     IdentifierExpression,
     CompoundExpression,
+    StringLiteralExpression,
     BooleanExpression, //Expression that results in boolean like: expr1 || expr2
     NegatedExpression,
     MathExpression //consists of expression like: expression + expression, etc.
@@ -82,7 +92,10 @@ struct Expression{
 
 struct MockGameState{
     MockGameState(const ValueTypeWrapper& c);
+    MockGameState(const ValueTypeWrapper& c, const ValueTypeWrapper& v) : constants(c), variables(v) {}
+
     ValueTypeWrapper constants;
+    ValueTypeWrapper variables; 
     ValueTypeWrapper state;
     ValueTypeWrapper& operator[](std::string key);
     void setValue(std::string key, ValueTypeWrapper& v);
@@ -105,6 +118,7 @@ struct ExpressionEvaluator{
     ValueTypeWrapper operator()(const BooleanExpression& structure);
     ValueTypeWrapper operator()(const NegatedExpression& structure);
     ValueTypeWrapper operator()(const MathExpression& structure);
+    ValueTypeWrapper operator()(const StringLiteralExpression& structure);
     ValueTypeWrapper operator()(const Number& structure);
     ValueTypeWrapper operator()(const Boolean& structure);
     ValueTypeWrapper operator()(std::monostate mono);
@@ -112,3 +126,6 @@ struct ExpressionEvaluator{
 
 ValueTypeWrapper evaluateExpression(Expression expression, ExpressionEvaluator& exec);
 std::vector<ValueTypeWrapper> handleArgumentList(const ArgumentList& structure,  ExpressionEvaluator& eval);
+std::string interpolateString(const std::string& rawText, 
+                              const std::vector<std::pair<size_t, std::string>>& interpolations,
+                              ExpressionEvaluator& eval);

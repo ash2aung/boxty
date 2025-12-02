@@ -1,4 +1,5 @@
 #include "RuleVisitor.h"
+#include "ListOps.h"
 #include "ControlStructures.h"
 #include <iostream>
 
@@ -48,6 +49,67 @@ RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context), evalu
 void RuleExecuter::operator()(const InputVoteRule& rule) {
     std::cout << "[EXEC] Executing Input Vote Rule" << std::endl;
     std::cout << "  Target Var: " << rule.targetVar << std::endl;
+}
+
+void RuleExecuter::operator()(const Extend& extend) {
+    ValueTypeWrapper& variables = context.getVariables();
+    
+    if (!boost::variant2::holds_alternative<Map>(variables.value)) {
+        throw std::runtime_error("Extend: Variables is not a map");
+    }
+    
+    Map& varMap = boost::variant2::get<Map>(variables.value);
+    if (varMap.find(extend.list_name) == varMap.end()) {
+        throw std::runtime_error("Extend: list '" + extend.list_name + "' not found");
+    }
+    
+    ValueTypeWrapper& targetList = varMap[extend.list_name].get();
+    
+    if (!boost::variant2::holds_alternative<List>(targetList.value)) {
+        throw std::runtime_error("Extend: '" + extend.list_name + "' is not a list");
+    }
+    
+    ExpressionEvaluator eval(context);
+    ValueTypeWrapper sourceValue = evaluateExpression(extend.expression, eval);
+    
+    if (!boost::variant2::holds_alternative<List>(sourceValue.value)) {
+        throw std::runtime_error("Extend: expression does not evaluate to a list");
+    }
+    
+    auto& targetListRef = boost::variant2::get<List>(targetList.value);
+    const auto& sourceList = boost::variant2::get<List>(sourceValue.value);
+    
+    ListOperations::extend(targetListRef, sourceList);
+}
+
+void RuleExecuter::operator()(const Discard& discard){
+    ValueTypeWrapper& variables = context.getVariables();
+    
+    if (!boost::variant2::holds_alternative<Map>(variables.value)) {
+        throw std::runtime_error("Discard: Variables is not a map");
+    }
+    Map& varMap = boost::variant2::get<Map>(variables.value);
+    if (varMap.find(discard.list_name) == varMap.end()) {
+        throw std::runtime_error("Discard: list '" + discard.list_name + "' not found");
+    }
+    
+    ValueTypeWrapper& targetList = varMap[discard.list_name].get();
+    
+    if (!boost::variant2::holds_alternative<List>(targetList.value)) {
+        throw std::runtime_error("Discard: '" + discard.list_name + "' is not a list");
+    }
+    
+    ExpressionEvaluator eval(context);
+    ValueTypeWrapper countValue = evaluateExpression(discard.expression, eval);
+    
+    if (!boost::variant2::holds_alternative<int>(countValue.value)) {
+        throw std::runtime_error("Discard: count expression does not evaluate to int");
+    }
+    
+    auto& listRef = boost::variant2::get<List>(targetList.value);
+    int count = boost::variant2::get<int>(countValue.value);
+    
+    ListOperations::discard(count, listRef);
 }
 
 void 

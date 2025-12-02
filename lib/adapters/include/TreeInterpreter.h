@@ -41,6 +41,7 @@ class TreeInterpreter{
 public:
     
     void interactWithTree(ts::Node node);
+    void debugRule(ts::Node ruleNode);
     TreeInterpreter();
     
     GameSpecification createSpecification(std::string filename);
@@ -127,6 +128,7 @@ public:
     ExpressionType handleMathExpression(ts::Node parent);
     ExpressionType handleNumber(ts::Node parent);
     ExpressionType handleBoolean(ts::Node parent);
+    ExpressionType handleStringLiteralExpression(ts::Node parent); 
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
 
 
@@ -150,6 +152,12 @@ private:
     ts::Node findMapValueByKey(ts::Node parent, const std::string& keyName, std::string& source);
 
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
+    
+    // Helper for recursive string processing
+    void processStringSegments(ts::Node repeatNode, std::ostringstream& oss, 
+                              std::vector<std::pair<size_t, std::string>>& interpolations,
+                              size_t& currentPosition);
 };
 
 std::string lexicalLeafRetrieval(ts::Node node, std::string &source);
+std::vector<ts::Node> getChildrenNodes(ts::Node parent);

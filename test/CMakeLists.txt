@@ -2,8 +2,10 @@ enable_testing()
 
 add_executable(AllTests
     TestTreeInterpreter.cpp
+    ExpressionEvalTest.cpp
     ListOpsTest.cpp
     ListAttributesTest.cpp
+    ListRulesTest.cpp
     TestUser.cpp
     TimerTest.cpp
     GameStateTest.cpp
