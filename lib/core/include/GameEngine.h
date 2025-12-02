@@ -45,8 +45,6 @@ public:
     GatheredConfigs getInitialConfigs() const;
     std::shared_ptr<const GameSpecification> getSpecification() const;
 
-    void updateScoresFromGameState();
-
 private:
     GameState gameState; 
         // Must come before maxRounds_ to match the constructor argList to resolve warnings
