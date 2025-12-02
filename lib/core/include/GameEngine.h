@@ -7,6 +7,8 @@
 #include <memory>
 #include <utility>
 #include "TreeInterpreter.h"
+#include "GameState.h"
+
 
 struct GameOutput {
     std::vector<std::string> publicLines; // Send to session
@@ -27,6 +29,7 @@ public:
     void setUpConfigs(GatheredConfigs gatheredConfigs);
     void start(GameOutput& out);
     bool isGameOver() const;
+    bool hasGameStarted() const {    return gameStarted_;    }
 
     void addPlayer(const std::string& name, GameOutput& out);
     void removePlayer(const std::string& name, GameOutput& out);
@@ -37,6 +40,9 @@ public:
     std::vector<std::string> getAvailableMoves() const {    return options_;    }
 
     std::string toString() const;
+
+    GatheredConfigs getInitialConfigs() const;
+    std::shared_ptr<const GameSpecification> getSpecification() const;
 
 private:
     GameState gameState; 
@@ -60,7 +66,10 @@ private:
     void clearChoices();
     void loadOptionsFromConstants(const ValueTypeWrapper& constants);
 
+    bool gameStarted_ = false;
     static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
     static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
     static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
+
+    GatheredConfigs initialConfigs_;
 };

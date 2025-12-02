@@ -38,7 +38,8 @@ bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, Val
 
 GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
     : gameState(state), 
-      maxRounds_(maxRounds){
+      maxRounds_(maxRounds),
+      initialConfigs_(configs){
         gameState.initializeFromSpec();
         gameState.setPlayerMap(players_);
         setUpConfigs(configs);
@@ -74,6 +75,16 @@ void GameEngine::buildFromGameState(GameState& gameState) {
 
 }   
 
+std::shared_ptr<const GameSpecification>
+GameEngine::getSpecification() const {
+        return gameState.getSpecPtr();
+}
+
+GameEngine::GatheredConfigs
+GameEngine::getInitialConfigs() const {
+    return initialConfigs_;
+}
+
 
 void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
     ValueTypeWrapper arr;
@@ -102,6 +113,7 @@ void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
 }
 
 void GameEngine::start(GameOutput& out) {
+    gameStarted_ = true;
     currentRound_ = 0;
     out.publicLines.push_back("Game started. Use /<option> to make a choice.");
     emitRoundPrompt(out);
@@ -131,7 +143,6 @@ void GameEngine::executeRules(std::vector<RuleStructure> rules){
         std::cout << "Error occurred: " << errorCode << std::endl;
     }
     //TODO: Replacement for applyMove
-    
 }
 
 
@@ -216,7 +227,7 @@ void GameEngine::emitRoundPrompt(GameOutput& out) {
     }
 }
 
-
+// TODO: Hardcoded
 void GameEngine::tallyRound(GameOutput& out) {
     out.publicLines.push_back("--- ROUND " + std::to_string(currentRound_ + 1) + " END ---");
     std::unordered_map<std::string, std::vector<std::string>> whoChose;

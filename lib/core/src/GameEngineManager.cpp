@@ -68,7 +68,7 @@ struct ParseVisitor {
         return s.substr(first, (last - first + 1));
     }
     std::optional<ValueTypeWrapper> operator()(const IntegerConfig& c) {
-        std::cout << "Integer Config visited" << std::endl;
+        //std::cout << "Integer Config visited" << std::endl;
         std::string s = trim(input);
         if (s.empty() && c.defaultValue) return ValueTypeWrapper(*c.defaultValue);
         try {
@@ -277,6 +277,11 @@ GameEngineManager::isJoining(networking::Connection c) const {
     return joining_.contains(c);
 }
 
+bool
+GameEngineManager::isRestarting(networking::Connection c) const {
+    return restarting_.contains(c);
+}
+
 
 // ===========================================================
 // IO for GameEngine
@@ -392,7 +397,7 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
 		GameOutput out;
 		g_sessionEngines[code]->addPlayer(ownerName, out);
 		for (auto& line : out.publicLines)
-    		sendToRoom(code, "[ROOM " + code + "] " + line);
+    		broadcastToSession(code, "[ROOM " + code + "] " + line);
 	}
     catch (...) {
         // fallback cleanup if engine fails
@@ -409,28 +414,49 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
 // ===========================================================
 // TODO - IO
 // ===========================================================
-void
+void // Internal; Private for GEM
 GameEngineManager::deliverToSession(const GameSession& gs, const std::string& text) {
-    if (!addPendingMessage) return;
+    if (!addPendingMessage)
+		return;
     for (auto& kv : userCurrentSession_)
         if (kv.second == gs.code())
             addPendingMessage(kv.first, text);
 }
 
-void  // Room Chat
-GameEngineManager::sendToRoom(const std::string& code, const std::string& text) {
-    auto it = sessions_.find(code);
-    if (it == sessions_.end()) return;
-    deliverToSession(it->second, text);
+void // Chat is always broadcast to entire session (players + audience)
+GameEngineManager::sendChatMessage(const std::string& code, const std::string& text) {
+    broadcastToSession(code, text);
 }
 
-void // Game play
-GameEngineManager::sendToGameSession(const GameSession& gs, const std::string& text) {
-    deliverToSession(gs, text);
+void // broadcast to entire session (audience and players, via Session obj)
+GameEngineManager::broadcastToSession(const GameSession& gs, const std::string& message) {
+	if (!addPendingMessage)
+		return;
+	for (auto& [conn, sessionCode] : userCurrentSession_) {
+		if (sessionCode == gs.code())
+			addPendingMessage(conn, message);
+	}
+}
+
+void // broadcast to entire session (audience and players, via roomID)
+GameEngineManager::broadcastToSession(const std::string& code, const std::string& message) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end())
+		return;
+    deliverToSession(it->second, message);
+}
+
+void // broadcast to session (only players, no audience, via Session obj)
+GameEngineManager::broadcastToPlayers(const GameSession& gs, const std::string& message) {
+	if (!addPendingMessage)
+		return;
+    for (auto& conn : gs.getPlayerConnections()) {
+        addPendingMessage(conn, message);
+    }
 }
 // TODO END
 
-void
+void // PRIVATE to GEM
 GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput& out) {
     auto it = sessions_.find(code);
     if (it == sessions_.end()) return;
@@ -439,7 +465,7 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
     for (const auto& kv : out.privateLines) {
         const std::string& playerName = kv.first;
         const auto& lines = kv.second;
-        networking::Connection targetConn{};
+        networking::Connection targetConn;
         bool found = false;
         for (auto& [name, conn] : getPlayers(sess)) {
             if (name == playerName) {
@@ -454,7 +480,7 @@ GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput
     }
     // Send all PUBLIC lines
     for (const auto& line : out.publicLines) {
-        sendToRoom(code, "[GAME] " + line);
+        broadcastToSession(code, "[GAME] " + line);
     }
 }
 
@@ -533,6 +559,20 @@ GameEngineManager::leaveSession(networking::Connection c) {
     collectForEngineRemoval(r.code, {r.leaveCaller}, r);
     // Remove from session
     it->second.remove(c);
+    auto itEngine = g_sessionEngines.find(r.code);
+    if (itEngine != g_sessionEngines.end()) {
+        if (itEngine->second->hasGameStarted()) {
+            auto specPtr = itEngine->second->getSpecification();
+            int minPlayers = specPtr->player_range.first;
+            int currPlayers = it->second.playersCount();
+            if (currPlayers > 0 && currPlayers < minPlayers) {
+            // force restart but keep only remaining players
+                restartSession(it->second.owner(), r.code);
+                broadcastToSession(r.code,
+                    "[ROOM " + r.code + "] Not enough players — session has been reset.");
+            }
+        }
+    }
     // Session now empty?
     if (it->second.empty()) {
         r.sessionClosed = true;
@@ -543,6 +583,73 @@ GameEngineManager::leaveSession(networking::Connection c) {
     removeUserFromSessionMaps(c);
     return r;
 }
+
+void
+GameEngineManager::handleRestartConfirmation(networking::Connection c, const std::string& args) {
+    std::string reply = toLower(trimWhitespace(args));
+    auto it = restarting_.find(c);
+    if (it == restarting_.end())
+        return;
+    std::string code = it->second;
+    if (reply == "yes" || reply == "y") {
+        restarting_.erase(c);
+        restartSession(c, code);
+	    broadcastToSession(code, "[ROOM " + code + "] Game has been reset.");
+        return;
+    }
+    if (reply == "no" || reply == "n") {
+        restarting_.erase(c);
+        addPendingMessage(c, "[RESTART] Cancelled.");
+        return;
+    }
+    addPendingMessage(c, "[RESTART] Please answer yes or no.");
+}
+
+void
+GameEngineManager::restartSession(networking::Connection owner, const std::string& code) {
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) {
+        addPendingMessage(owner, "[RESTART] Session not found.");
+        return;
+    }
+    GameSession& sess = it->second;
+    int rounds = sess.maxRounds();
+    auto itEngine = g_sessionEngines.find(code);
+    if (itEngine == g_sessionEngines.end()) {
+        addPendingMessage(owner, "[ERROR] Engine not found.");
+        return;
+    }
+    GameEngine* oldEngine = itEngine->second.get();
+    std::shared_ptr<const GameSpecification> specPtr = oldEngine->getSpecification();
+    auto prevConfigs = oldEngine->getInitialConfigs();
+    g_sessionEngines.erase(code);
+    try {
+        GameState state { specPtr };
+        g_sessionEngines[code] = std::make_unique<GameEngine>(state, rounds, prevConfigs);
+        g_sessionEngines[code] ->setUpRules(specPtr->rules);
+    }
+    catch (...) {
+        addPendingMessage(owner, "[ERROR] Failed to restart the game.");
+        return;
+    }
+    // Re-add all the players to engine
+    GameOutput out;
+    for (auto& [name, conn] : getPlayers(sess))
+        g_sessionEngines[code]->addPlayer(name, out);
+    deliverEngineOutput(code, out);
+    // Start automatically - removed for now; owner must /restart and then /start when ready
+    /*
+    StartResult r = startSession(owner);
+    if (!r.success) {
+        addPendingMessage(owner, r.error);
+        return;
+    }
+    deliverEngineOutput(code, r.engineLines);
+    broadcastToSession(code, "[ROOM " + code + "] Game started.");
+    addPendingMessage(owner, "[RESTART] Restart complete. \n[RESTART] Game has begun...");
+    */
+}
+
 
 // If the user is the owner, close the session and return all members to the lobby.
 void
@@ -612,29 +719,67 @@ GameEngineManager::startSession(networking::Connection c) {
         return r;
     }
     r.code = userCurrentSession_[c];
-    auto it = sessions_.find(r.code);
-    if (it == sessions_.end()) {
+    auto itSess = sessions_.find(r.code);
+    if (itSess == sessions_.end()) {
         r.error = "[ERROR] Session not found.";
         return r;
     }
-    if (it->second.owner() != c) {
+    if (itSess->second.owner() != c) {
         r.error = "[ERROR] Only the Owner can start the session.";
         return r;
     }
-    // int currPlayers = it->second.playersCount();                         Commented out to resolve compilation warning. I suggest this code is deleted if unused
-    // int minPlayers = it->second.spec().player_range.first;
-    // if (currPlayers < minPlayers) {
-    //     r.error = "[ERROR] Not enough players to start. "
-    //               "Need at least " + std::to_string(minPlayers) + ".";
-    //     return r;
-    // }
-    if (auto itE = g_sessionEngines.find(r.code); itE != g_sessionEngines.end()) {
-        GameOutput out;
-        itE->second->start(out);
-        r.engineLines = std::move(out);
+    int currPlayers = itSess->second.playersCount();
+    auto itEngine = g_sessionEngines.find(r.code);
+    if (itEngine == g_sessionEngines.end()) {
+        r.error = "[ERROR] Engine not found.";
+        return r;
     }
+    auto specPtr = itEngine->second->getSpecification();
+    int minPlayers = specPtr->player_range.first;
+    if (currPlayers < minPlayers) {
+        r.error = "[ERROR] Not enough players to start. \n[ERROR] Session requires at least " + std::to_string(minPlayers) + " players.";
+        return r;
+    }
+    if (itEngine->second->hasGameStarted()) {
+		restarting_[c] = r.code;
+		r.error = "[START] Game has already started. Restart instead? (yes/no)";
+        return r;
+    }
+    GameOutput out;
+    itEngine->second->start(out);
+    r.engineLines = std::move(out);
     r.success = true;
     return r;
+}
+
+void
+GameEngineManager::executeCmdRestart(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[ERROR] You are not in a session.");
+        return;
+    }
+    std::string code = userCurrentSession_[c];
+    if (!isOwnerOfSession(c, code)) {
+        addPendingMessage(c, "[RESTART] Only the owner may restart the game.");
+        return;
+    }
+    if (!isOwnerOfSession(c, code)) {
+        addPendingMessage(c, "[RESTART] Only the owner may restart the game.");
+        return;
+    }
+    auto itEng = g_sessionEngines.find(code);
+    if (itEng == g_sessionEngines.end()) {
+        addPendingMessage(c, "[ERROR] Game Engine not found.");
+        return;
+    }
+    GameEngine* engine = itEng->second.get();
+    if (!engine->hasGameStarted()) {
+        addPendingMessage(c, "[RESTART] Game cannot be restarted as it has not started yet.");
+        return;
+    }
+    // Ask for confirmation
+    addPendingMessage(c, "[RESTART] Restart the game? (yes/no)");
+    restarting_[c] = code;
 }
 
 // ============================================================================
@@ -653,11 +798,33 @@ GameEngineManager::executeCmdClose(networking::Connection c) {
     }
     ExitResult r = leaveSession(c);
     for (auto& line : r.engineMessages)
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
-    sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
+        broadcastToSession(r.code, "[ROOM " + r.code + "] " + line);
+    broadcastToSession(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
     broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
     TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
 }
+
+
+void
+GameEngineManager::executeCmdGameHelp(networking::Connection c) {
+    addPendingMessage(c, "[HELP] Use the following commands: \n"
+    " === [Help Commands] ====                            \n"
+    "  /name <new name>         - Change your user name\n"
+    "  /create                  - Create a new game\n"
+    "  /join <invite code>      - Join an existing game by invite code\n"
+    "  /list                    - List all public game session rooms\n"
+    "  /help                    - Show help message\n"
+    " === [Game Commands] ===                           \n"
+    "  /start                   - Game creator can start the game when ready\n"
+    "  /restart                 - Game creator can restart the game if it has already started\n"
+    "  /close                   - Game creator can close and end a game session\n"
+    "  /leave                   - Leave current game session room\n"
+    "  /mute                    - Turn on/off Lobby chat\n"
+    "  /game                    - See game info, including list of available moves\n"
+    "  /lobby <message>         - Send a message to the lobby chat\n"
+    );
+}
+
 
 
 void
@@ -668,15 +835,15 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
         return;
     }
     for (auto& line : r.engineMessages)
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + line);
+        broadcastToSession(r.code, "[ROOM " + r.code + "] " + line);
     if (r.wasOwnerOfSession && r.sessionClosed) {
-        sendToRoom(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
+        broadcastToSession(r.code, "[ROOM " + r.code + "] Session closed by owner — returning to lobby.");
         addPendingMessage(c, "[LEAVE] Returned to lobby.");
         broadcastToLobby("[INFO] " + r.leaveCaller + " closed session " + r.code + ".");
         TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Closed Session | Code:" << r.code);
         return;
     }
-    sendToRoom(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
+    broadcastToSession(r.code, "[ROOM " + r.code + "] " + r.leaveCaller + " has left the session.");
     addPendingMessage(c, "[LEAVE] Returned to lobby.");
     TIMESTAMP_OUT("[INFO] User:" << r.leaveCaller << " | Left Session | Code:" << r.code);
     if (r.sessionClosed && broadcastToLobby)
@@ -755,7 +922,7 @@ GameEngineManager::executeCmdRoomChat(networking::Connection c, const std::strin
     }
     const std::string code = userCurrentSession_.at(c);
     std::string speaker = getUserNameOrDefault(c);
-    sendToRoom(code, "[ROOM " + code + "] " + speaker + ": " + msg);
+    sendChatMessage(code, "[ROOM " + code + "] " + speaker + ": " + msg);
 }
 
 void
@@ -773,6 +940,10 @@ GameEngineManager::executeCmdGameAction(networking::Connection c, const std::str
     auto& sess = sessions_.at(code);
     if (itE == g_sessionEngines.end()) {
         addPendingMessage(c, "[ERROR] Engine not started.");
+        return;
+    }
+    if (!itE->second->hasGameStarted()) {
+        addPendingMessage(c, "[GAME] Game has not started yet. Please wait for the game to begin.");
         return;
     }
     bool isPlayer = false;
@@ -804,9 +975,8 @@ GameEngineManager::executeCmdCreate(networking::Connection c, const std::string&
 
 
 // TODO Wishlist: refactor into indidivual function pieces
-// [From Ash's Branch] Replaces individual handle functions
 void GameEngineManager::handleCreateFlow(networking::Connection c, const std::optional<std::string>& inputOpt) {
-    // TODO Wishlist: switch based on pc.step
+    // TODO Wishlist: switch based on pc.step instead of if-else
 	if (!isCreating(c)) {
         creating_[c] = PendingCreation{};
         creating_[c].catalog.clear();
@@ -897,12 +1067,12 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
     // Dynamic Configuring
     if (pc.step == PendingCreation::Step::Configuring) {
         // If we have items to configure
-        std::cout << pc.configKeys.size() << std::endl;
+        //std::cout << pc.configKeys.size() << std::endl;
         if (pc.configIndex < pc.configKeys.size()) {
             const std::string& key = pc.configKeys[pc.configIndex];
-            std::cout << "Key: " << key << std::endl;
+            //std::cout << "Key: " << key << std::endl;
             const auto& variant = pc.spec.setupConfigs.at(key);
-            
+
             if (inputOpt) {
                 auto result = std::visit(ParseVisitor(*inputOpt), variant);
                 if (result) {
@@ -961,28 +1131,57 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
     }
 }
 
-void
+void // TODO Wishlist: refactor into indidivual function pieces
 GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& arg) {
+    // CASE 1 — User is currently choosing (1 = player, 2 = audience)
     if (auto waiting = joining_.find(c); waiting != joining_.end()) {
-        auto r = joinSession(c, waiting->second, trimWhitespace(arg) == "1");
+        auto& sess = sessions_.at(waiting->second);
+        std::string choice = trimWhitespace(arg);
+        if (choice != "1" && choice != "2") {
+            addPendingMessage(c, "[JOIN] Invalid choice. Enter 1 for player or 2 for audience.");
+            return;
+        }
+        bool wantsPlayer = (choice == "1");
+        // Audience not allowed
+        if (!sess.audienceAllowed() && !wantsPlayer) {
+            addPendingMessage(c, "[JOIN] This game does not allow audience members.");
+            addPendingMessage(c, "[JOIN] You must join as a player.");
+            return;
+        }
+        // Player slots full
+        if (wantsPlayer && sess.playersCount() >= sess.maxPlayers()) {
+            // No audience option → cannot join at all
+            if (!sess.audienceAllowed()) {
+                addPendingMessage(c, "[JOIN] Session is full. You cannot join.");
+                return;
+            }
+            // Otherwise force audience
+            addPendingMessage(c, "[JOIN] Player slots full — you can only join as audience.");
+            wantsPlayer = false;
+        }
+        bool asPlayer = wantsPlayer;
+        auto r = joinSession(c, waiting->second, asPlayer);
         joining_.erase(c);
         if (!r.success) {
             addPendingMessage(c, r.error);
             return;
         }
-        sendToRoom(r.code, "[ROOM " + r.code + "] " + r.username +
-            " has joined as " + (trimWhitespace(arg) == "1" ? "player." : "audience."));
+        broadcastToSession(
+            r.code,
+            "[ROOM " + r.code + "] " + r.username +
+                " has joined as " + (asPlayer ? "player." : "audience.")
+        );
         addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
         return;
     }
-    // waiting on leave confirmation?
+    // CASE 2 — User was asked: "Leave current game to join X? (yes/no)"
     if (auto confirm = joinConfirm_.find(c); confirm != joinConfirm_.end()) {
         std::string reply = toLower(arg);
         std::string target = confirm->second;
         if (reply == "yes" || reply == "y") {
             joinConfirm_.erase(c);
             leaveSession(c);
-            executeCmdJoin(c, target);
+            executeCmdJoin(c, target); // retry
             return;
         }
         if (reply == "no" || reply == "n") {
@@ -993,31 +1192,60 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
         addPendingMessage(c, "[JOIN] Please answer yes or no.");
         return;
     }
+    // CASE 3 — /join with no arguments
     if (arg.empty()) {
         addPendingMessage(c, "[JOIN] Usage: /join <SessionCode>");
         return;
     }
+    // CASE 4 — Initial attempt to join a session
     auto r = joinSession(c, arg, std::nullopt);
+    // Already in a different session
     if (r.alreadyInSession) {
         std::string current = userCurrentSession_[c];
         addPendingMessage(c,
             "[JOIN] You are currently in session " + current +
             ". Leave and join " + r.code + "? (yes/no)"
         );
-       joinConfirm_[c] = r.code;
+        joinConfirm_[c] = r.code;
         return;
     }
+    // Need to choose: player or audience
     if (r.needsRoleChoice) {
+        auto& sess = sessions_.at(r.code);
+        // If no audience allowed → force player join
+        if (!sess.audienceAllowed()) {
+            // But if players full → cannot join
+            if (sess.playersCount() >= sess.maxPlayers()) {
+                addPendingMessage(c, "[JOIN] This session does not allow audience members.");
+                addPendingMessage(c, "[JOIN] Session is full. You cannot join.");
+                return;
+            }
+            // Otherwise automatically join as player
+            auto r2 = joinSession(c, r.code, true);
+            if (!r2.success) {
+                addPendingMessage(c, r2.error);
+                return;
+            }
+            broadcastToSession(
+                r2.code,
+                "[ROOM " + r2.code + "] " + r2.username + " has joined as player."
+            );
+            addPendingMessage(c, "[JOIN] Joined " + r2.code + " as player.");
+            return;
+        }
+        // Audience allowed → present choice
         addPendingMessage(c, "[JOIN] Choose: 1 = player, 2 = audience");
         joining_[c] = r.code;
         return;
     }
+    // CASE 5 — Immediate join success (no role choice)
     if (!r.success) {
         addPendingMessage(c, r.error);
         return;
     }
     addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
 }
+
 
 void
 GameEngineManager::executeCmdGame(networking::Connection c) {
@@ -1041,18 +1269,34 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
     // --------------------------
     // SESSION OVERVIEW
     // --------------------------
-    oss << "[GAME] === SESSION INFO ===\n";
-    oss << "[GAME] Code: " << code << "\n";
+    oss << "[GAME] === SESSION OVERVIEW ===\n";
+    oss << "[GAME] Room Code: " << code << "\n";
     oss << "[GAME] Players in session:\n";
-
-    for (auto& [name, conn] : getPlayers(session)) {
+    for (auto& [name, conn] : getPlayers(session))
         oss << " - " << name << "\n";
+    oss << "[GAME] Audience:\n";
+    {
+        auto audienceConns = session.getAudience();
+        if (audienceConns.empty()) {
+            oss << " (none)\n";
+        } else {
+            for (auto& conn : audienceConns) {
+                std::string name = "A user";
+                if (users_) {
+                    auto itU = users_->find(conn);
+                    if (itU != users_->end() && !itU->second.getName().empty())
+                        name = itU->second.getName();
+                }
+                oss << " - " << name << "\n";
+            }
+        }
     }
+
     // --------------------------
     // GAME STATE
     // --------------------------
     oss << "\n[GAME] === GAME STATE ===\n";
-    oss << engine->toString() << "\n";
+    oss << engine->toString() << "\n"; // Scores
     if (engine->isGameOver()) {
         oss << "[GAME] State: GAME OVER\n";
     } else {
@@ -1070,19 +1314,71 @@ GameEngineManager::executeCmdGame(networking::Connection c) {
             oss << "  - " << m << "\n";
         }
     }
-    sendToRoom(code, oss.str());
+    addPendingMessage(c, oss.str());
 }
 
-// TODO Remove for final
+// ============================================================================
+//  TODO: Remove before Final
+// ============================================================================
+
 void
-GameEngineManager::executeCmdDebug(networking::Connection c) {
+GameEngineManager::executeCmdDebugGame(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[DEBUG GAME] You are not in a session.");
+        return;
+    }
+    const std::string code = userCurrentSession_.at(c);
+    auto it = sessions_.find(code);
+    if (it == sessions_.end()) {
+        addPendingMessage(c, "[DEBUG GAME] Session vanished.");
+        return;
+    }
+    GameSession& session = it->second;
+    GameEngine* engine = getGameEngine(code);
+    if (!engine) {
+        addPendingMessage(c, "[DEBUG GAME] Engine missing.");
+        return;
+    }
+    std::ostringstream oss;
+    // Session metadata ----------------------------------------
+    oss << "[DEBUGGAME] === SESSION INFO ===\n";
+    oss << " Code:          " << code << "\n";
+    oss << " Owner:         " << getUserNameOrDefault(session.owner()) << "\n";
+    oss << " Public:        " << (session.getRoomVisibility() ? "yes" : "no") << "\n";
+    oss << " Max Players:   " << session.maxPlayers() << "\n";
+    oss << " Curr Players:  " << session.playersCount() << "\n";
+    oss << " Audience:      " << session.audiencesCount() << "\n\n";
+    // Player list ---------------------------------------------
+    oss << "=== PLAYERS ===\n";
+    for (auto& [name, conn] : getPlayers(session))
+        oss << " - " << name << (conn == session.owner() ? " (owner)" : "") << "\n";
+    // Game state ----------------------------------------------
+    oss << "\n=== ENGINE ===\n";
+    oss << " Started:       " << (engine->hasGameStarted() ? "yes" : "no") << "\n";
+    oss << " Game Over:     " << (engine->isGameOver() ? "yes" : "no") << "\n";
+    if (!engine->isGameOver())
+        oss << " Current Round: " << engine->getCurrentRound() << "\n";
+    oss << "\n--- Engine Summary ---\n";
+    oss << engine->toString() << "\n";
+    // Moves ---------------------------------------------------
+    oss << "\n=== AVAILABLE MOVES ===\n";
+    auto moves = engine->getAvailableMoves();
+    if (moves.empty())
+        oss << " (none)\n";
+    else
+        for (auto& m : moves) oss << " /" << m << "\n";
+    addPendingMessage(c, oss.str());
+}
+
+
+void
+GameEngineManager::executeCmdDebugLobby(networking::Connection c) {
     if (!users_) {
         addPendingMessage(c, "[ERROR] No user map bound.");
         return;
     }
     std::ostringstream oss;
     oss << "[DEBUG] Current User Status\n";
-
     for (auto& kv : *users_) {
         networking::Connection userConn = kv.first;
         const User& user = kv.second;
@@ -1099,7 +1395,7 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
             << " | Conn=" << userConn.id
             << " | " << location
             << " | muted=" << (muted ? "yes" : "no");
-
+        // Creation step info
         if (creating) {
             auto& pc = creating_.at(userConn);
             oss << " | CreatingStep = ";
@@ -1118,49 +1414,112 @@ GameEngineManager::executeCmdDebug(networking::Connection c) {
     addPendingMessage(c, oss.str());
 }
 
-// TODO Remove for final
 void
 GameEngineManager::executeCmdDebugCreate(networking::Connection c) {
     if (isInSession(c)) {
-        addPendingMessage(c, "[DEBUGCREATE] Leave current session first.");
+        addPendingMessage(c, "[DEBUG] Leave current session first.");
         return;
     }
     TreeInterpreter ti;
-    GameSpecification spec;
-    try {
-        spec = ti.createSpecification("RockPaperScissors.txt");
-    } catch (...) {
-        addPendingMessage(c, "[ERROR] Failed to load RockPaperScissors.txt");
-        return;
-    }
+	auto spec = ti.createSpecification("RockPaperScissors.txt");
+    auto specPtr = std::make_shared<GameSpecification>(spec);
+	std::shared_ptr<const GameSpecification> constSpecPtr = specPtr;
     const int maxPlayers = 2;
-    const int rounds     = 3;
-    const bool audienceAllowed = true;
-    const bool roomVisibility = true;
+    const int rounds = 3;
+    const bool isPublic = true;
     std::string code = generateSessionCode();
-    auto specPtr = std::make_shared<const GameSpecification>(spec);
     GameSession gs{
-        code,
+        code,         // room ID
         c,            // owner
-        // specPtr, //should be GamEngine that takes in specPtr instead
         maxPlayers,   // max players
         rounds,       // rounds
-        roomVisibility
+        isPublic,     // public
     };
-    gs.setAudienceAllowed(audienceAllowed);
+    gs.setAudienceAllowed(false);
     sessions_.emplace(code, std::move(gs));
     userCurrentSession_[c] = code;
     setUserRoom(c, code);
     lobbyMuted_.insert(c);
-    // ensure g_sessionEngines is populated
-    // g_sessionEngines[code] = std::make_unique<GameEngine>(spec, rounds);
-    std::string ownerName = getUserNameOrDefault(c);
-    GameOutput out;
-    g_sessionEngines[code]->addPlayer(ownerName, out);
-    for (auto& line : out.publicLines)
-    sendToGameSession(sessions_.at(code), "[ROOM " + code + "] " + line);
-    if (broadcastToLobby && roomVisibility) {
-        broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
+    try {
+        // No dynamic configs for debug → empty map
+        GameState state{ constSpecPtr };
+        std::unordered_map<std::string, ValueTypeWrapper> emptyConfigs;
+        g_sessionEngines[code] =
+            std::make_unique<GameEngine>(state, rounds, emptyConfigs);
+        g_sessionEngines[code]->setUpRules(specPtr->rules);
+        // Add owner to engine
+        std::string ownerName = getUserNameOrDefault(c);
+        GameOutput out;
+        g_sessionEngines[code]->addPlayer(ownerName, out);
+        deliverEngineOutput(code, out);
     }
-    addPendingMessage(c, "[DEBUGCREATE] RPS session created instantly. Code: " + code);
+    catch (...) {
+        sessions_.erase(code);
+        removeUserFromSessionMaps(c);
+        addPendingMessage(c, "[DEBUG] ERROR: failed to create engine.");
+        return;
+    }
+    if (isPublic)
+        broadcastToLobby("[INFO] New PUBLIC DEBUG session " + code + " created.");
+    else if (!isPublic)
+        broadcastToLobby("[INFO] New PRIVATE DEBUG session created.");
+    addPendingMessage(c, "[DEBUG] RPS session created instantly. Code: " + code);
 }
+
+void GameEngineManager::executeCmdDebugAdd(networking::Connection c) {
+    if (!isInSession(c)) {
+        addPendingMessage(c, "[DEBUG ADD] You are not in a session.");
+        return;
+    }
+    if (!users_) {
+        addPendingMessage(c, "[DEBUG ADD] Internal error: users_ pointer not set.");
+        return;
+    }
+    std::string code = userCurrentSession_[c];
+    auto& session = sessions_.at(code);
+    auto* engine = getGameEngine(code);
+    if (!engine) {
+        addPendingMessage(c, "[DEBUG ADD] Engine not running for this session.");
+        return;
+    }
+    int maxPlayers = session.maxPlayers();
+    int existingPlayers = session.playersCount();
+    int freeSlots = maxPlayers - existingPlayers;
+    int addedPlayers = 0;
+    int addedAudience = 0;
+    for (auto& [conn, user] : *users_) {
+        if (conn == c) continue;                         // skip owner
+        if (userCurrentSession_.contains(conn)) continue; // skip users already in a session
+        std::string name = user.getName();
+        // Add as PLAYER if possible
+        if (freeSlots > 0) {
+            session.addPlayer(conn);
+            freeSlots--;
+            GameOutput out;
+            engine->addPlayer(name, out);
+            deliverEngineOutput(code, out);
+            userCurrentSession_[conn] = code;
+            setUserRoom(conn, code);
+            lobbyMuted_.insert(conn);
+            // tell the user and the room
+            addPendingMessage(conn, "[ROOM " + code + "] You were added as PLAYER.");
+            broadcastToSession(code, "[ROOM " + code + "] " + name + " joined as a player.");
+            addedPlayers++;
+            continue;
+        }
+        // Otherwise add as AUDIENCE (if allowed)
+        if (session.audienceAllowed()) {
+            session.addAudience(conn);
+            userCurrentSession_[conn] = code;
+            setUserRoom(conn, code);
+            lobbyMuted_.insert(conn);
+            addPendingMessage(conn, "[ROOM " + code + "] You were added as AUDIENCE.");
+            broadcastToSession(code, "[ROOM " + code + "] " + name + " joined as audience.");
+            addedAudience++;
+        }
+    }
+    addPendingMessage(c,
+        "[DEBUG ADD] Done. Added " + std::to_string(addedPlayers) +
+        " players, " + std::to_string(addedAudience) + " audience.");
+}
+

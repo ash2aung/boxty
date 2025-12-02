@@ -12,6 +12,8 @@ add_executable(AllTests
     #ControlStructuresTest.cpp
     TestLobby.cpp
     TestCommandLeave.cpp
+    TestScoresRule.cpp
+    FakedScoresRule.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
     ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
@@ -22,6 +24,7 @@ add_executable(AllTests
     ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameState.cpp
     ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngineManager.cpp
+    ${CMAKE_SOURCE_DIR}/test/FakedScoresRule.cpp
 )
 
 
@@ -44,7 +47,6 @@ target_include_directories(AllTests
 )
 
 
-# Allows Lobby.h to call private as public during testing (tga)
 target_compile_definitions(AllTests PRIVATE UNIT_TEST)
 include(GoogleTest)
 gtest_discover_tests(AllTests)

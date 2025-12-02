@@ -15,22 +15,41 @@
 #include <optional>
 #include <functional>
 #include <cstdlib>
+#include "User.h"
+#include "GameSpecification.h"
 
 class GameEngine;
 class CommandRouter;
 
+
+
 namespace networking { struct Message; }
 
-// Responsible for managing the lifecycle and routing of all gams (GameSession):
-// 1. Create rooms (via command /create -> select type / player count / rounds)
-// 2. Join, leave, or close rooms (/join, /leave, /close)
-// 3. Handle in-session broadcasts, lobby broadcasts, and mute control (/mute on|off)
-// 4. Manage mappings between connections and their sessions, creation states, and mute states
-//
-// This class does not send network messages to server directly; instead, it delegates all sending through callbacks handled by the Lobby:
-//   addPendingMessage(c, text)  -> send a private message or prompt to a specific connection
-//   broadcastToLobby(text)      -> broadcast a message to the lobby
-//   getUserName(c)              -> query the username associated with a connection
+/*
+ * GameEngineManager
+ * --------------------------------------------------------------------
+ * Responsible for managing the entire lifecycle of multiplayer game
+ * sessions, including:
+ *   - Creating sessions (/create)
+ *   - Starting gameplay (/start)
+ *   - Restarting gameplay (/restart)
+ *   - Joining and leaving sessions (/join, /leave)
+ *   - Closing sessions (/close)
+ *   - Routing in-session chat
+ *   - Delivering GameEngine output to players & audience
+ *   - Tracking multi-step flows (create/join/restart)
+ *   - Mapping users to sessions
+ */
+
+
+// TODO WISHLIST: Creating an IOManager to handle all IO related to the server, including:
+// - Chat
+// - Game Output / Input
+// - System Output / Input
+// - Creating full GameOutput class with priority message management
+// in order to decouple the GameEngineManager from the networking layer and allow for more flexibility in future.
+
+
 
 class GameEngineManager {
 public:
@@ -40,7 +59,7 @@ friend struct TestEngineManager;
 
 
 // =============================================================
-// Result Structs
+// Result Structs Used With Multistep Flows
 // =============================================================
 
 // Returned when calling /leave or /close
@@ -69,7 +88,7 @@ struct StartResult {                                // evenxt handling for '/sta
     std::string error;                              // error handling
     std::string code;                               // room code
     GameOutput engineLines;                         // output from GameEngine
-
+	bool isActive = false;							// has the game started already
 };
 // Returned during game creation sequence.
 struct CreateResult {                               // event handling for '/create'
@@ -83,7 +102,9 @@ struct CreateResult {                               // event handling for '/crea
     std::string error;    // if status == Error
     std::string code;     // filled when Complete
 };
-// TODO Wishlist: Create a GameConfigurations struct to hold details for game
+
+// TODO WISHLIST: Create a GameConfigurations struct to hold details for game to separate the flow and game specifications
+
 // Temporary structure holding /create state for a single user.
 struct PendingCreation {                           // event handling for '/create' -> includes creating the actual game engine
     enum class Step {                              // current step of user
@@ -105,6 +126,7 @@ struct PendingCreation {                           // event handling for '/creat
 	size_t configIndex = 0;
 	std::unordered_map<std::string, ValueTypeWrapper> gatheredConfigs;
 };
+
 
 	// Gets all players (name + connection) in a given game session
 	// In: GameSession reference
@@ -133,12 +155,8 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: None
     void setUserName(std::unordered_map<networking::Connection,User, networking::ConnectionHash>* users);    // Sets user name
 
-
-    // TODO Work in progress - not finalized
-
-    void parseSocialGamingFile(std::string filename);    //parsing of the SocialGaming files into abstract syntax tree
-
     // CommandRouter
+	// Used to direct commands from the User, through Lobby, to correct GameEngineManager function
     void setCommandRouter(CommandRouter* router) { router_ = router; }
 
     // Checks if user is currently in (any) session
@@ -166,46 +184,10 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: true if public
     bool isSessionPublic(const std::string& code) const;
 
+
 	// -------------------------------------------------------------------------
 	// CREATE COMMAND
 	// -------------------------------------------------------------------------
-
-	// TODO Implement Ash's change
-
-/*
-	// Step 1: User selects which game to create
-	// In: PendingCreation object, Input text
-	// Return: CreateResult describing next step or errors
-    CreateResult handleChooseGame(PendingCreation& pc, const std::string& t);
-
-	// Step 2: Choose maximum number of players
-	// In: PendingCreation object, Input text
-	// Return: CreateResult describing next step or errors
-	CreateResult handleChooseMaxPlayers(PendingCreation& pc, const std::string& t);
-
-	// Step 3: Choose how many rounds the game should run
-	// In: PendingCreation object, Input text
-	// Return: CreateResult describing next step or errors
-	CreateResult handleChooseRounds(PendingCreation& pc, const std::string& t);
-
-	// Step 4: Choose if audience is allowed
-	// In: PendingCreation object, Input text
-	// Return: CreateResult describing next step or errors
-	CreateResult handleChooseAudience(PendingCreation& pc, const std::string& t);
-
-	// Step 5: Choose if game session is public or private
-	// In: PendingCreation object, Input text
-	// Return: CreateResult describing next step or errors
-	CreateResult handleChooseVisibility(PendingCreation& pc, const std::string& t);
-
-	// Step 6: Finalizes creation, creates session + game engine
-	// In: Connection ID, PendingCreation object
-	// Return: generated session code
-	std::string finalizeCreation(networking::Connection c, PendingCreation& pc);
-*/
-
-	// TODO // relevant?
-	// void handleCommand(networking::Connection c, const std::string& cmdline);
 
 	// In: Connection ID, PendingCreation object
 	// Return: generated session code
@@ -317,6 +299,28 @@ struct PendingCreation {                           // event handling for '/creat
 	void executeCmdStart(networking::Connection c);
 
 	// -------------------------------------------------------------------------
+	// RESTART SESSION
+	// -------------------------------------------------------------------------
+
+// TODO reset game state fixes once GameState and GameEngine implementation is finished.
+// Currently may not be reset to original GameState
+
+	// Handles restart confirmation from user to avoid accidental restarts
+	// In: Connection ID, input from user for answer
+	// Return: None
+	void handleRestartConfirmation(networking::Connection c, const std::string& args);
+
+	// COMMAND: /restart
+	// In: Connection ID, Room ID
+	// Return: None
+	void executeCmdRestart(networking::Connection c);
+
+	// Restarts gameplay (owner only)
+	// In: Connection ID, Session ID
+	// Return: RestartResult containing engine output
+	void restartSession(networking::Connection c, const std::string& code);
+
+	// -------------------------------------------------------------------------
 	// SESSION CHAT AND GAME ACTIONS
 	// -------------------------------------------------------------------------
 
@@ -335,25 +339,14 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: None
 	void executeCmdGame(networking::Connection c);
 
-
 	// -------------------------------------------------------------------------
-	// DEBUG COMMANDS
+	// Game Help
 	// -------------------------------------------------------------------------
 
-	// COMMAND: Shows detailed debug info about the current user,
-		// including room, mute state, creation/join flow, etc.
-	// Reason: Dev tool used to inspect internal state of a single user.
-	void executeCmdDebug(networking::Connection c);
-
-	// COMMAND: Lists all active sessions, public and private, with full details.
-	// Reason: Dev tool for inspecting every running game session.
-	void executeCmdDebugList(networking::Connection c);
-
-	// COMMAND: Instantly creates a Rock-Paper-Scissors debug session
-		// (hardcoded values: 2 players, 3 rounds, public, audience allowed).
-	// Reason: Dev shortcut to quickly create a test game without running /create flow over and over
-	void executeCmdDebugCreate(networking::Connection c);
-
+	// Shows game help information
+	// In: Connection ID
+	// Return: None
+	void executeCmdGameHelp(networking::Connection c);
 
 	// -------------------------------------------------------------------------
 	// Disconnect Handler + Flow Checks
@@ -374,42 +367,74 @@ struct PendingCreation {                           // event handling for '/creat
 	// Return: true if joining
 	bool isJoining(networking::Connection c) const;
 
+	// Checks if user is in the restart flow
+	// In: Connection ID
+	// Return: true if joining
+	bool isRestarting(networking::Connection c) const;
+
 	// Finds a connection ID by username
 	// In: Username
 	// Return: optional Connection ID; testing purposes
 	std::optional<networking::Connection> findConnectionByName(const std::string& name) const;
 
-
-    // IOManager will use these functions to remain disconnected from User mappings
-    // TODO Rename for clarity
-
-	// Sends message to all users in a session
+	// Sends a(n internal) message to all PLAYERS within a game session (Only players)
 	// In: GameSession, Message Text
 	// Return: None
-	void deliverToSession(const GameSession& gs, const std::string& text);
+	void broadcastToPlayers(const GameSession& gs, const std::string& message);
 
-	// Sends message to a room given its session code
+	// Sends a(n internal) message to all Users within a game session (audience AND players)
 	// In: Session code, Message Text
 	// Return: None
-	void sendToRoom(const std::string& code, const std::string& message);
+	void broadcastToSession(const std::string& code, const std::string& message);
 
-	// Sends message to active players only
+	// Sends a(n internal) message to all Users within a game session (audience AND players)
 	// In: GameSession, Message Text
 	// Return: None
-	void sendToGameSession(const GameSession& gs, const std::string& message);
+	void broadcastToSession(const GameSession& gs, const std::string& msg);
 
-	// TODO GameOutput lines should have:
-		// Audience only
-		// Player only
-		// ALL
-		// Single User
+	// Sends chat message to all Users within a room (audience AND players)
+	// In: Session code, Message Text
+	// Return: None
+	void sendChatMessage(const std::string& code, const std::string& msg);
 
 	// Sends both private + public GameEngine output to correct targets
 	// In: Session code, GameOutput
 	// Return: None
 	void deliverEngineOutput(const std::string& code, const GameOutput& out);
 
+	// -------------------------------------------------------------------------
+	// DEBUG COMMANDS
+	// -------------------------------------------------------------------------
+
+
+    // COMMAND: Automatically adds all existing players to session.
+    // Reason: Laziness, ease of testing, and formally: Dev tool used to quickly add all players to a session for testing purposes.
+    void executeCmdDebugAdd(networking::Connection c);
+
+	// COMMAND: Shows detailed debug info about the current users,
+	// including room, mute state, creation/join flow, etc.
+	// Reason: Dev tool used to inspect internal state of a single user.
+	void executeCmdDebugLobby(networking::Connection c);
+
+	// COMMAND: Lists all active sessions, public and private, with full details.
+	// Reason: Dev tool for inspecting every running game session.
+	void executeCmdDebugList(networking::Connection c);
+
+	// COMMAND: Instantly creates a Rock-Paper-Scissors debug session
+	// (hardcoded values: 2 players, 3 rounds, public, audience allowed).
+	// Reason: Dev shortcut to quickly create a test game without running /create flow over and over
+	void executeCmdDebugCreate(networking::Connection c);
+
+	// COMMAND: Shows detailed debug info about the current game engine
+	// Reason: Dev tool used to inspect internal state of a single game engine.
+	void executeCmdDebugGame(networking::Connection c);
+
 private:
+
+	// Iterates over all users in a game session
+	// In: GameSession obj, Message text
+	// Return: None
+	void deliverToSession(const GameSession& gs, const std::string& text);
 
 	// Gets username or fallback of "A user"
 	// In: Connection ID
@@ -474,6 +499,12 @@ private:
 	// Value: Target session code they want to join
 	// Reason: Supports “Leave this session and join X? (yes/no)” confirmation flow.
 	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> joinConfirm_;
-	
+
+	// Tracks users who are trying to restart a session
+	// Key: Connection ID
+	// Value: Target session code they want to restart
+	// Reason: Enables the multi-step restart flow to ask for confirmation and to reset the game state.
+	std::unordered_map<networking::Connection, std::string, networking::ConnectionHash> restarting_;
+
 	std::unordered_map<std::string, std::unique_ptr<GameEngine>> g_sessionEngines;
 };

@@ -7,7 +7,6 @@
 - Drishty (dda)
 - Eshean (aea)
 - Fiona (fca)
-- Mahdi (mba)
 - Tasha (tga)
 - Yang (yla)
 
@@ -41,7 +40,6 @@
 
         localhost:8080
         
-**TO COMPLETE**
 
 
 
