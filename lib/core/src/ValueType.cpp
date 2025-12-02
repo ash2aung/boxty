@@ -15,6 +15,20 @@ const ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) const {
     return list[index].get();
 }
 
+ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) {
+    if (!boost::variant2::holds_alternative<List>(value)) {
+        throw std::runtime_error("ValueTypeWrapper: value is not a list");
+    }
+
+    auto& list = boost::variant2::get<List>(value);
+    if (index < 0 || static_cast<size_t>(index) >= list.size()) {
+        throw std::runtime_error("ValueTypeWrapper: index " + std::to_string(index) 
+            + " out of range[0, " + std::to_string(list.size()) + "]");
+    }
+
+    return list[index].get();
+}
+
 const ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) const {
     return at(key);
 }
@@ -161,15 +175,6 @@ ValueTypeWrapper::ValueTypeWrapper(ValueType value_type)
 
 bool ValueTypeWrapper::operator==(const ValueTypeWrapper& value) const {
     return equals(*this, value);
-}
-
-template <typename T>
-T 
-ValueTypeWrapper::getType() const {
-    if (!boost::variant2::holds_alternative<T>(value)) {
-        throw std::bad_cast();
-    }
-    return boost::variant2::get<T>(value);
 }
 
 // Helper methods

@@ -118,11 +118,10 @@ toLower(std::string s) {std::transform(s.begin(), s.end(), s.begin(),
 std::string
 GameEngineManager::getUserNameOrDefault(networking::Connection c) {
     std::string name = "A user";
-    if (getUserName) {
-    	if (auto n = getUserName(c)) {
-			name = *n;
-        }
+    if (getUserName) { // Added braces to fix compilation warning
+        if (auto n = getUserName(c)) name = *n;
     }
+
 	return name;
 }
 
@@ -381,7 +380,10 @@ GameEngineManager::finalizeCreation(networking::Connection c, PendingCreation& p
         pc.rounds,
         pc.roomVisibility
     };
-    auto [sessionIt, ok] = sessions_.emplace(code, std::move(gs));
+
+    bool ok;
+    std::tie(std::ignore, ok) = sessions_.emplace(code, std::move(gs));
+        // Changed to this to resolve compilation warning. Tells the compiler the first returned value can be ignored
 
     // 4. Update Infrastructure Mappings
     userCurrentSession_[c] = code;
@@ -452,6 +454,7 @@ GameEngineManager::broadcastToPlayers(const GameSession& gs, const std::string& 
         addPendingMessage(conn, message);
     }
 }
+// TODO END
 
 void // PRIVATE to GEM
 GameEngineManager::deliverEngineOutput(const std::string& code, const GameOutput& out) {

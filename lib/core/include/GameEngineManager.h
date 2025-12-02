@@ -46,6 +46,7 @@ namespace networking { struct Message; }
 // - Chat
 // - Game Output / Input
 // - System Output / Input
+// - Creating full GameOutput class with priority message management
 // in order to decouple the GameEngineManager from the networking layer and allow for more flexibility in future.
 
 
