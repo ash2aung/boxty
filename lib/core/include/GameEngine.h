@@ -9,7 +9,6 @@
 #include "TreeInterpreter.h"
 #include "GameState.h"
 
-
 struct GameOutput {
     std::vector<std::string> publicLines; // Send to session
     std::unordered_map<std::string, std::vector<std::string>> privateLines;
