@@ -16,6 +16,10 @@
 //Rule Structs
 struct ControlStructures;
 
+enum RuleFlowSignal {
+    INPUT_WAITING = 1
+};
+
 using List = ValueTypeWrapper::List;
 using Map = ValueTypeWrapper::Map;
 // added structs for message & input
@@ -70,3 +74,9 @@ struct RuleExecuter{
 
 void execute_rule(RuleStructure& structure, RuleExecuter& exec);
 
+void replaceAll(std::string& s,
+                const std::string& from,
+                const std::string& to);
+
+std::string formatMessageTemplate(RuleExecuter& exec,
+                                  std::string raw);

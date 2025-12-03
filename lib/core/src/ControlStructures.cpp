@@ -65,46 +65,33 @@ void
 ControlStructures::parallelForEach(ValueList& players,
                                    std::string playerStr,
                                    ParallelRules ruleList) {
-    
     if (ruleList.empty() || players.empty()) {
         return;
     }
-    
+
     std::vector<size_t> playerRuleIdx(players.size(), 0);
     bool anyPending = true;
-    
+
     while (anyPending) {
         size_t i = 0;
-        while (i < players.size()) {            
+        while (i < players.size()) {
             size_t& currRuleIdx = playerRuleIdx[i];
 
             if (currRuleIdx >= ruleList.size()) {
-                i++;
+                ++i;
                 continue;
             }
 
             context_.setValue(playerStr, players[i].get());
 
-            // Run rules
-            if (!ruleList[currRuleIdx].second) { // !blocking
-                execute_rule(*(ruleList[currRuleIdx].first), *executer_);
-            } else { // blocking
-                // TODO: Test me!
-                if (playerHasInput((context_)[playerStr])) {
-                    // Input exists => execute rule
-                    execute_rule(*(ruleList[currRuleIdx].first), *executer_);
-                } else {
-                    // User hasn't given input => go to next player
-                    i++;
-                    continue;
-                }
-            }
+            execute_rule(*(ruleList[currRuleIdx].first), *executer_);
 
-            currRuleIdx++;
+            ++currRuleIdx;
         }
 
-        // Check if all players are done
-        anyPending = std::find_if(playerRuleIdx.begin(), playerRuleIdx.end(), 
+        anyPending = std::find_if(
+            playerRuleIdx.begin(),
+            playerRuleIdx.end(),
             [&ruleList](size_t currIdx) {
                 return currIdx < ruleList.size();
             }

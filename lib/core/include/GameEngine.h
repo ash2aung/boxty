@@ -37,6 +37,9 @@ public:
     void timer(GameOutput& out);
 
     int getCurrentRound() const {    return currentRound_;    }
+
+    const std::unordered_map<std::string, Player>& getPlayers() const { return players_; }
+
     std::vector<std::string> getAvailableMoves() const {    return options_;    }
 
     std::string toString() const;
@@ -44,6 +47,9 @@ public:
     GatheredConfigs getInitialConfigs() const;
     std::shared_ptr<const GameSpecification> getSpecification() const;
 
+    static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
+    static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
+    static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
 private:
     GameState gameState; 
         // Must come before maxRounds_ to match the constructor argList to resolve warnings
@@ -65,11 +71,9 @@ private:
     void tallyRound(GameOutput& out);
     void clearChoices();
     void loadOptionsFromConstants(const ValueTypeWrapper& constants);
+    void updateScoresFromWinners();
 
     bool gameStarted_ = false;
-    static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
-    static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
-    static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
 
     GatheredConfigs initialConfigs_;
 };

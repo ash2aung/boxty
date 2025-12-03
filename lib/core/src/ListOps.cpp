@@ -85,7 +85,7 @@ void ListOperations::discard(int count, List& list) {
     }
 
     if (count == 0) {
-        spdlog::warn("ListOperations::discard(): count is 0, discarding nothing.");
+        // spdlog::warn("ListOperations::discard(): count is 0, discarding nothing.");
     }
     
     const auto toRemove = std::min(static_cast<size_t>(count), list.size());

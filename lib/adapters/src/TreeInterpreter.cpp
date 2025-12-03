@@ -20,31 +20,31 @@ void printByteRange(ts::Node node)
     ts::Extent<uint32_t> byte_range = node.getByteRange();
     uint32_t start = byte_range.start;
     uint32_t end = byte_range.end;
-    std::cout << "start:" << start << " | " << "end:" << end << std::endl;
-    std::cout << "-------------------------" << std::endl;
+    // std::cout << "start:" << start << " | " << "end:" << end << std::endl;
+    // std::cout << "-------------------------" << std::endl;
 }
 
 void TreeInterpreter::interactWithTree(ts::Node node)
 {
     ts::Extent<uint32_t> range1 = node.getByteRange();
     printByteRange(node);
-    std::cout << source_code.size() << std::endl;
-    std::cout << "-------------------------" << std::endl;
-    std::cout << source_code.substr(range1.start, range1.end - range1.start) << std::endl;
-    std::cout << "-------------------------" << std::endl;
-    std::cout << "number of named children: " << node.getNumNamedChildren() << std::endl;
-    std::cout << "number of children: " << node.getNumChildren() << std::endl;
-    std::cout << "-------------------------" << std::endl;
-    std::cout << "type: " << node.getType() << std::endl;
+    // std::cout << source_code.size() << std::endl;
+    // std::cout << "-------------------------" << std::endl;
+    // std::cout << source_code.substr(range1.start, range1.end - range1.start) << std::endl;
+    // std::cout << "-------------------------" << std::endl;
+    // std::cout << "number of named children: " << node.getNumNamedChildren() << std::endl;
+    // std::cout << "number of children: " << node.getNumChildren() << std::endl;
+    // std::cout << "-------------------------" << std::endl;
+    // std::cout << "type: " << node.getType() << std::endl;
 }
 
 void TreeInterpreter::debugRule(ts::Node ruleNode) {
-    std::cout << "Rule type: " << ruleNode.getType() << "\n";
-    std::cout << "Children:\n";
+    // std::cout << "Rule type: " << ruleNode.getType() << "\n";
+    // std::cout << "Children:\n";
     for (size_t i = 0; i < ruleNode.getNumNamedChildren(); ++i) {
         auto child = ruleNode.getNamedChild(i);
-        std::cout << "  [" << i << "] " << child.getType() 
-                  << " = '" << lexicalLeafRetrieval(child, source_code) << "'\n";
+        // std::cout << "  [" << i << "] " << child.getType() 
+        //           << " = '" << lexicalLeafRetrieval(child, source_code) << "'\n";
     }
 }
 
@@ -626,7 +626,7 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
 
     length = wai_getExecutablePath(nullptr, 0, &dirname_length);
     if (length <= 0) {
-        std::cout << "[TreeInterpreter][ERROR] wai_getExecutablePath returned <= 0\n";
+        // std::cout << "[TreeInterpreter][ERROR] wai_getExecutablePath returned <= 0\n";
         return "";
     }
 
@@ -645,7 +645,7 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
     std::string exePath(path.data());
     std::string dirPart(path.data(), path.data() + dirname_length);
 
-    std::cout << "[TreeInterpreter] full executable path = " << exePath << "\n";
+    // std::cout << "[TreeInterpreter] full executable path = " << exePath << "\n";
 
     std::string base = exePath;
     size_t pos = base.rfind("/bin/");
@@ -662,7 +662,7 @@ std::string TreeInterpreter::getGameSpecPath(std::string filename){
     }
 
     std::string out = base + "/resources/specs/" + filename;
-    std::cout << "[TreeInterpreter] resolved spec path = " << out << "\n";
+    // std::cout << "[TreeInterpreter] resolved spec path = " << out << "\n";
     return out;
 }
 
@@ -1065,7 +1065,7 @@ void TreeInterpreter::showExpression(ts::Node expr_node){
     std::vector<std::string> corresponding_names = nodesToLex(children);
     std::vector<std::string_view> corresponding_types = nodesToTypes(children);
     for(size_t i = 0; i < children.size(); i++){
-        std::cout << corresponding_names[i] << " : " << corresponding_types[i] << std::endl;
+        // std::cout << corresponding_names[i] << " : " << corresponding_types[i] << std::endl;
     }
 }
 
@@ -1267,7 +1267,7 @@ std::vector<ts::Node> children_nodes){
 
     QualifiedIdentifier identifier = handleQualifiedIdentifier(leftChild);
     Expression expression = buildExpression(rightChild);
-    std::cout << "EXPR: " << expression.type.index() << std::endl;
+    // std::cout << "EXPR: " << expression.type.index() << std::endl;
     AssignmentRule assignmentRule{identifier, expression};
     RuleStructure rule;
     rule.data = assignmentRule;
@@ -1313,14 +1313,14 @@ RuleStructure TreeInterpreter::handleRuleTypes(ts::Node parent_node,
         return RuleStructure(Discard(listName, listExpr));
     }
     
-    std::cout << "RuleType not implemented: " << parent_type << ". returning monostate from handleRuleTypes\n";
+    // std::cout << "RuleType not implemented: " << parent_type << ". returning monostate from handleRuleTypes\n";
     RuleStructure rs{std::monostate()};
     return rs;
 }
 
 RuleStructure TreeInterpreter::InterpretRules(ts::Node node, bool isRule) {
     if(node.getType() == "rule"){
-        std::cout<< "rule found!" << std::endl;
+        // std::cout<< "rule found!" << std::endl;
         return InterpretRules(node.getNamedChild(0), true);
     }
     else if(isRule){
@@ -1521,7 +1521,7 @@ TreeInterpreter::printControlStructureRuleInternals(const std::shared_ptr<RuleSt
 
         // Monostate
         if constexpr (std::is_same_v<T, std::monostate>) {
-            std::cout << indent << "Unimplemented\n";
+            // std::cout << indent << "Unimplemented\n";
             return;
         }
 
@@ -1531,74 +1531,74 @@ TreeInterpreter::printControlStructureRuleInternals(const std::shared_ptr<RuleSt
                 printControlStructureRuleInternals(inner, indentLevel + 2);
             }
 
-            std::cout << indent << "  }\n";
+            // std::cout << indent << "  }\n";
         }
 
         // Match
         else if constexpr (std::is_same_v<T, ControlStructs::Match>) {
-            std::cout << indent << "Match:\n"
-                      << indent << "  expression = ";
+            // std::cout << indent << "Match:\n"
+            //           << indent << "  expression = ";
             printExpression(value.expression_);
-            std::cout << "\n"
-                      << indent << "  candidates = [\n";
+            // std::cout << "\n"
+            //           << indent << "  candidates = [\n";
 
             for (const auto& [candidateExp, candidateRules] : value.candidates_) {
-                std::cout << indent << "    candidate:\n"
-                          << indent << "      expression = ";
+                // std::cout << indent << "    candidate:\n"
+                //           << indent << "      expression = ";
                 printExpression(candidateExp);
-                std::cout << "\n"
-                          << indent << "      rules = {\n";
+                // std::cout << "\n"
+                //           << indent << "      rules = {\n";
 
                 for (auto& r : candidateRules) {
                     printControlStructureRuleInternals(r, indentLevel + 4);
                 }
 
-                std::cout << indent << "      }\n";
+                // std::cout << indent << "      }\n";
             }
 
-            std::cout << indent << "  ]\n";
+            // std::cout << indent << "  ]\n";
         }
 
         // Loop
         else if constexpr (std::is_same_v<T, ControlStructs::Loop>) {
-            std::cout << indent << "Loop:\n"
-                      << indent << "  loopCondition = ";
+            // std::cout << indent << "Loop:\n"
+            //          << indent << "  loopCondition = ";
             printExpression(value.loopCondition_);
-            std::cout << "\n"
-                      << indent << "  rules = {\n";
+            // std::cout << "\n"
+            //          << indent << "  rules = {\n";
 
             for (auto& r : value.ruleList_) {
                 printControlStructureRuleInternals(r, indentLevel + 2);
             }
 
-            std::cout << indent << "  }\n";
+            // std::cout << indent << "  }\n";
         }
 
         // ParallelForEach
         else if constexpr (std::is_same_v<T, ControlStructs::ParallelForEach>) {
-            std::cout << indent << "ParallelForEach:\n"
-                      << indent << "  expression = " << value.expression_ << "\n"
-                      << indent << "  identifier = " << value.identifier_ << "\n"
-                      << indent << "  rules = [\n";
+            // std::cout << indent << "ParallelForEach:\n"
+            //           << indent << "  expression = " << value.expression_ << "\n"
+            //           << indent << "  identifier = " << value.identifier_ << "\n"
+            //           << indent << "  rules = [\n";
 
             for (const auto& [innerRule, isBlocking] : value.ruleList_) {
-                std::cout << indent << "    (blocking = "
-                          << (isBlocking ? "true" : "false") << ")\n";
+                // std::cout << indent << "    (blocking = "
+                //           << (isBlocking ? "true" : "false") << ")\n";
 
                 printControlStructureRuleInternals(innerRule, indentLevel + 3);
             }
 
-            std::cout << indent << "  ]\n";
+            // std::cout << indent << "  ]\n";
         }
 
         // Message
         else if constexpr (std::is_same_v<T, MessageRule>) {
-            std::cout << indent << "Message:\n";
+            // std::cout << indent << "Message:\n";
         }
 
         // InputChoice
         else {
-            std::cout << indent << "InputChoiceRule:\n";
+            // std::cout << indent << "InputChoiceRule:\n";
         }
 
     }, rule->data);
@@ -1607,9 +1607,9 @@ TreeInterpreter::printControlStructureRuleInternals(const std::shared_ptr<RuleSt
 void 
 TreeInterpreter::printExpression(const SharedExp& expr) {
     if (!expr) {
-        std::cout << "(null expression)";
+        // std::cout << "(null expression)";
         return;
     }
 
-    std::cout << "Expression: " << expr->type.index();
+    // std::cout << "Expression: " << expr->type.index();
 }

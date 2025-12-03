@@ -7,8 +7,6 @@
 #include <unordered_map>
 #include <vector>
 
-// At the moment, the GameEngine code is only for testing and contains some hard-coded logic. 
-// It will be updated once the parser and rule are implemented.
 using Vec = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>;
 using Map = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
 
@@ -122,6 +120,7 @@ void GameEngine::start(GameOutput& out) {
     gameStarted_ = true;
     currentRound_ = 0;
     out.publicLines.push_back("Game started. Use /<option> to make a choice.");
+    out.publicLines.push_back("The game result will be repeated twice to ensure players see it clearly.");
     emitRoundPrompt(out);
 }
 
@@ -133,11 +132,23 @@ void GameEngine::addPlayer(const std::string& name, GameOutput& out) {
     players_.try_emplace(name, Player{});
 
     ValueList& list = gameState["players"];
+
     ValueMap newPlayer;
-    newPlayer["name"] = name;
+    newPlayer["name"] = ValueTypeWrapper{name};
+    newPlayer["wins"] = ValueTypeWrapper{0};
+
     ValueTypeWrapper wrapped;
     wrapped.value = newPlayer;
     list.emplace_back(wrapped);
+
+    auto& perP  = gameState.getPerPlayer();
+    auto& pmap  = GameState::getOrCreateMap(perP);
+    ValueTypeWrapper& playerObj = pmap[name].get();
+    if (!boost::variant2::holds_alternative<Map>(playerObj.value)) {
+        playerObj.value = Map{};
+    }
+    auto& playerMap = boost::variant2::get<Map>(playerObj.value);
+    playerMap["wins"] = ValueTypeWrapper{0};
 }
 
 void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
@@ -146,83 +157,111 @@ void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
 
 
 void GameEngine::executeRules(std::vector<RuleStructure> rules, GameOutput& output){
+    RuleExecuter executer{gameState};
+    executer.addEngine(*this);
+    executer.addGameOutput(output);
+
     try {
-        RuleExecuter executer{gameState};
-        executer.addEngine(*this);
-        executer.addGameOutput(output);
-        for(auto rule : rules){
+        for (auto& rule : rules) {
             execute_rule(rule, executer);
         }
     }
-    catch (int errorCode) {
-        std::cout << "Error occurred: " << errorCode << std::endl;
+    catch (RuleFlowSignal signal) {
+        if (signal == INPUT_WAITING) {
+            return;
+        } else {
+            std::cout << "Error occurred: " << signal << std::endl;
+        }
     }
-    //TODO: Replacement for applyMove
 }
 
-
-void GameEngine::applyMove(const std::string& name, const std::string& move, GameOutput& out) {
+void GameEngine::applyMove(const std::string& name,
+                           const std::string& move,
+                           GameOutput& out) {
     auto it = players_.find(name);
     if (it == players_.end()) {
         return;
     }
-    std::string mv = move;
-    std::transform(mv.begin(), mv.end(), mv.begin(), ::tolower);
-    std::vector<std::string> optionsLower;
-    optionsLower.reserve(options_.size());
+
+    std::string canonicalMove = move;
+
+    auto ieq = [](char a, char b) {
+        return std::tolower(static_cast<unsigned char>(a)) ==
+               std::tolower(static_cast<unsigned char>(b));
+    };
+
     for (const auto& opt : options_) {
-        std::string low = opt;
-        std::transform(low.begin(), low.end(), low.begin(), ::tolower);
-        optionsLower.push_back(low);
-    }
-    auto itOpt = std::find(optionsLower.begin(), optionsLower.end(), mv);
-    if (itOpt == optionsLower.end()) {
-        std::ostringstream oss;
-        oss << "Invalid option. Use one of: ";
-        for (size_t i = 0; i < options_.size(); ++i) {
-            if (i) oss << ", ";
-            oss << "/" << options_[i];   // prefix '/' and use lowercase
+        if (opt.size() != move.size()) continue;
+        bool same = true;
+        for (std::size_t i = 0; i < opt.size(); ++i) {
+            if (!ieq(opt[i], move[i])) {
+                same = false;
+                break;
+            }
         }
-        out.privateLines[name].push_back(oss.str());
-        return;
+        if (same) {
+            canonicalMove = opt;
+            break;
+        }
     }
-    std::string canonicalMove = options_[std::distance(optionsLower.begin(), itOpt)];
+
     it->second.choice = canonicalMove;
-    std::string confirmLine = "You selected " + canonicalMove;
+
+    {
+        ValueList& playersList = gameState["players"];
+        for (auto& wrapper : playersList) {
+            ValueTypeWrapper& obj = wrapper.get();
+            ValueTypeWrapper tmp;
+            if (tryField(obj, "name", tmp)) {
+                std::string n;
+                if (tryGetString(tmp, n) && n == name) {
+                    obj["weapon"] = ValueTypeWrapper{canonicalMove};
+                    break;
+                }
+            }
+        }
+    }
+    {
+        auto& perP  = gameState.getPerPlayer();
+        auto& pmap  = GameState::getOrCreateMap(perP);
+        ValueTypeWrapper& playerObj = pmap[name].get();
+        if (!boost::variant2::holds_alternative<Map>(playerObj.value)) {
+            playerObj.value = Map{};
+        }
+        auto& playerMap = boost::variant2::get<Map>(playerObj.value);
+        playerMap["weapon"] = ValueTypeWrapper{canonicalMove};
+    }
+
+    out.privateLines[name].push_back("You selected " + canonicalMove);
+
     bool allChosen = true;
     for (const auto& kv : players_) {
-        const auto& player = kv.second;
-        if (!player.choice.has_value()) {
+        if (!kv.second.choice.has_value()) {
             allChosen = false;
             break;
         }
     }
     if (!allChosen) {
-        out.privateLines[name].push_back(confirmLine);
         return;
     }
-    // All players have chosen
-    out.privateLines[name].push_back(confirmLine);
-    // Finish round and emit outcome
-    tallyRound(out);
 
     executeRules(gameRules, out);
-    // Next round (or game over)
+    updateScoresFromWinners();
     clearChoices();
     ++currentRound_;
+
     if (isGameOver()) {
         out.publicLines.push_back("--- GAME OVER ---");
         out.publicLines.push_back(toString());
     } else {
-        emitRoundPrompt(out);
+    emitRoundPrompt(out);
     }
 }
 
 void GameEngine::timer(GameOutput&) {
 }
 
-// TODO Hardcoded logic at the moment
-// TODO Public Lines should be only players
+
 void GameEngine::emitRoundPrompt(GameOutput& out) {
     winners_.clear();
     {   // ---- PUBLIC ROUND PROMPT ----
@@ -244,52 +283,39 @@ void GameEngine::emitRoundPrompt(GameOutput& out) {
     }
 }
 
-// TODO: Hardcoded
+
 void GameEngine::tallyRound(GameOutput& out) {
-    out.publicLines.push_back("--- ROUND " + std::to_string(currentRound_ + 1) + " END ---");
-    std::unordered_map<std::string, std::vector<std::string>> whoChose;
-    for (auto& [name, p] : players_) {
-        if (p.choice) whoChose[*p.choice].push_back(name);
-    }
-    if (whoChose.size() != 2 || beats_.empty()) {
-        out.publicLines.push_back("Tie game!");
-        return;
-    }
-
-    auto it = whoChose.begin();
-    const std::string a = it->first; const auto playersA = it->second; ++it;
-    const std::string b = it->first; const auto playersB = it->second;
-
-    std::vector<std::string> winners;
-    auto beat = [&](const std::string& x, const std::string& y) {
-        auto it = beats_.find(x);
-        return it != beats_.end() && it->second == y;
-    };
-
-    if (beat(a, b)) winners = playersA;
-    else if (beat(b, a)) winners = playersB;
-
-    if (winners.empty()) {
-        out.publicLines.push_back("Tie game!");
-        return;
-    }
-
-    std::ostringstream oss;
-    oss << "Winners: ";
-    for (size_t i = 0; i < winners.size(); ++i) {
-        if (i) oss << ", ";
-        oss << winners[i];
-        players_[winners[i]].wins += 1;
-    }
-    out.publicLines.push_back(oss.str());
 }
 
 
 
 void GameEngine::clearChoices() {
-    for (auto& kv : players_) kv.second.choice.reset();
-}
+    {
+        ValueList& playersList = gameState["players"];
+        for (auto& wrapper : playersList) {
+            ValueTypeWrapper& obj = wrapper.get();
+            if (auto mapPtr = boost::variant2::get_if<Map>(&obj.value)) {
+                mapPtr->erase("weapon");
+            }
+        }
+    }
 
+    {
+        auto& perP = gameState.getPerPlayer();
+        auto* mapPtr = boost::variant2::get_if<Map>(&perP.value);
+        if (mapPtr) {
+            for (auto& [name, valWrap] : *mapPtr) {
+                if (auto objMap = boost::variant2::get_if<Map>(&valWrap.get().value)) {
+                    objMap->erase("weapon");
+                }
+            }
+        }
+    }
+
+    for (auto& [name, player] : players_) {
+        player.choice.reset();
+    }
+}
 std::string GameEngine::toString() const {
     std::vector<std::pair<std::string,int>> table;
     table.reserve(players_.size());
@@ -306,3 +332,39 @@ std::string GameEngine::toString() const {
     return oss.str();
 }
 
+void GameEngine::updateScoresFromWinners() {
+    try {
+        ValueTypeWrapper& vars = gameState.getVariables();
+        auto* varsMap = boost::variant2::get_if<Map>(&vars.value);
+        if (!varsMap) return;
+
+        auto it = varsMap->find("winners");
+        if (it == varsMap->end()) return;
+
+        ValueTypeWrapper& winnersVal = it->second.get();
+        auto* winnersList = boost::variant2::get_if<List>(&winnersVal.value);
+        if (!winnersList) return;
+
+        int numWinners = winnersList->size();
+        int numPlayers = players_.size();
+
+        if (numWinners == 0 || numWinners == numPlayers) {
+            return;
+        }
+
+        for (auto& wwrap : *winnersList) {
+            ValueTypeWrapper& pobj = wwrap.get();
+            ValueTypeWrapper nameV;
+            std::string nm;
+
+            if (GameEngine::tryField(pobj, "name", nameV) &&
+                GameEngine::tryGetString(nameV, nm)) {
+                auto pit = players_.find(nm);
+                if (pit != players_.end()) {
+                    pit->second.wins += 1;
+                }
+            }
+        }
+    } catch (...) {
+    }
+}
