@@ -114,6 +114,34 @@ void RuleExecuter::operator()(const Discard& discard){
     ListOperations::discard(count, listRef);
 }
 
+void 
+RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
+    std::cout << "FOR EACH VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
+
+    Expression expression = rule.expression_;
+
+    ValueTypeWrapper wrapper = evaluateExpression(expression, evaluator);
+    ValueList expressionList = wrapper;
+    controlStructure.forEach(expressionList, rule.identifier_, rule.ruleList_);
+}
+
+
+void
+RuleExecuter::operator()(const ControlStructs::Match& rule) {
+    std::cout << "MATCH VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
+
+    controlStructure.match(rule.expression_, rule.candidates_);
+}
+
+void
+RuleExecuter::operator()(const ControlStructs::Loop& rule) {
+    ControlStructures controlStructure(context, this);
+
+    controlStructure.loop(rule.loopCondition_, rule.ruleList_);
+}
+
 void
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
     std::cout << "PARALLEL_FOR VISITED" << std::endl;
@@ -135,21 +163,6 @@ RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
     }
 
     controlStructure.forEach(expressionList, rule.identifier_, ruleList);
-}
-
-void
-RuleExecuter::operator()(const ControlStructs::Match& rule) {
-    std::cout << "MATCH VISITED" << std::endl;
-    ControlStructures controlStructure(context, this);
-
-    controlStructure.match(rule.expression_, rule.candidates_);
-}
-
-void
-RuleExecuter::operator()(const ControlStructs::Loop& rule) {
-    ControlStructures controlStructure(context, this);
-
-    controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
 /*Qualified Identifiers are a special kind of identifier, not classified as an expression by the AST*/
