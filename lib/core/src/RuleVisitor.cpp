@@ -114,18 +114,28 @@ void RuleExecuter::operator()(const Discard& discard){
     ListOperations::discard(count, listRef);
 }
 
-void 
-RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
-    std::cout << "FOR EACH VISITED" << std::endl;
+void
+RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
+    std::cout << "PARALLEL_FOR VISITED" << std::endl;
     ControlStructures controlStructure(context, this);
 
-    Expression expression = rule.expression_;
+    ValueTypeWrapper& wrapper = context[rule.expression_];
 
-    ValueTypeWrapper wrapper = evaluateExpression(expression, evaluator);
+    if (!boost::variant2::holds_alternative<List>(wrapper.value)) {
+        std::cerr << "[ParallelForEach] '" << rule.expression_
+                  << "' is not a list in GameState\n";
+        return;
+    }
+
     ValueList expressionList = wrapper;
-    controlStructure.forEach(expressionList, rule.identifier_, rule.ruleList_);
-}
 
+    Rules ruleList;
+    for (auto& p : rule.ruleList_) {
+        ruleList.push_back(p.first);
+    }
+
+    controlStructure.forEach(expressionList, rule.identifier_, ruleList);
+}
 
 void
 RuleExecuter::operator()(const ControlStructs::Match& rule) {
