@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 #include "TreeInterpreter.h"
+#include "GameState.h"
 
 struct GameOutput {
     std::vector<std::string> publicLines; // Send to session
@@ -15,11 +16,20 @@ struct GameOutput {
 };
 
 class GameEngine {
+    using GatheredConfigs = std::unordered_map<std::string, ValueTypeWrapper>;
+    using GameRules = std::vector<RuleStructure>;
 public:
-    explicit GameEngine(const GameSpecification& spec, int maxRounds);
 
+    explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
+    void setUpRules(GameRules);
+    void executeRules(std::vector<RuleStructure> rules);
+    void executeRules(std::vector<RuleStructure> rules, GameOutput& out);
+    void buildFromGameState(GameState& state);
+    //sets up configuration in GameState
+    void setUpConfigs(GatheredConfigs gatheredConfigs);
     void start(GameOutput& out);
     bool isGameOver() const;
+    bool hasGameStarted() const {    return gameStarted_;    }
 
     void addPlayer(const std::string& name, GameOutput& out);
     void removePlayer(const std::string& name, GameOutput& out);
@@ -27,13 +37,23 @@ public:
     void timer(GameOutput& out);
 
     int getCurrentRound() const {    return currentRound_;    }
+
+    const std::unordered_map<std::string, Player>& getPlayers() const { return players_; }
+
     std::vector<std::string> getAvailableMoves() const {    return options_;    }
 
     std::string toString() const;
 
-private:
-    struct Player { int wins = 0; std::optional<std::string> choice; };
+    GatheredConfigs getInitialConfigs() const;
+    std::shared_ptr<const GameSpecification> getSpecification() const;
 
+    static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
+    static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
+    static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
+private:
+    GameState gameState; 
+        // Must come before maxRounds_ to match the constructor argList to resolve warnings
+    
     int maxRounds_ = 1;
     std::string roundsPrompt_;
     std::vector<std::string> options_;
@@ -43,6 +63,7 @@ private:
     int currentRound_ = 0;
     std::unordered_map<std::string, Player> players_;
     std::vector<std::string> winners_;
+    GameRules gameRules;
 
 private:
     void buildFromSpec(const GameSpecification& spec, int maxRounds);
@@ -50,8 +71,9 @@ private:
     void tallyRound(GameOutput& out);
     void clearChoices();
     void loadOptionsFromConstants(const ValueTypeWrapper& constants);
+    void updateScoresFromWinners();
 
-    static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
-    static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
-    static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
+    bool gameStarted_ = false;
+
+    GatheredConfigs initialConfigs_;
 };

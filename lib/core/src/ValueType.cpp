@@ -15,6 +15,20 @@ const ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) const {
     return list[index].get();
 }
 
+ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) {
+    if (!boost::variant2::holds_alternative<List>(value)) {
+        throw std::runtime_error("ValueTypeWrapper: value is not a list");
+    }
+
+    auto& list = boost::variant2::get<List>(value);
+    if (index < 0 || static_cast<size_t>(index) >= list.size()) {
+        throw std::runtime_error("ValueTypeWrapper: index " + std::to_string(index) 
+            + " out of range[0, " + std::to_string(list.size()) + "]");
+    }
+
+    return list[index].get();
+}
+
 const ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) const {
     return at(key);
 }
@@ -54,6 +68,17 @@ ValueTypeWrapper::operator std::string() const
         throw std::runtime_error("implicit conversion to std::string failed");
     }
 }
+ValueTypeWrapper::operator std::string()
+{
+    if (std::string *val = boost::variant2::get_if<std::string>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to std::string failed");
+    }
+}
 
 
 ValueTypeWrapper::operator int()
@@ -64,7 +89,19 @@ ValueTypeWrapper::operator int()
     }
     else
     {
-        throw std::runtime_error("implicit conversion to int failed");
+        throw std::runtime_error("explicit conversion to int failed");
+    }
+}
+
+ValueTypeWrapper::operator bool()
+{
+    if (const bool *val = boost::variant2::get_if<bool>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("explicit conversion to bool failed");
     }
 }
 
@@ -78,6 +115,50 @@ ValueTypeWrapper::operator List() const{
     else
     {
         throw std::runtime_error("implicit conversion to vector failed");
+    }
+}
+ValueTypeWrapper::operator List&(){
+   if (auto *val = boost::variant2::get_if<List>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to read-only map failed");
+    }
+}
+
+ValueTypeWrapper::operator Map() const{
+     if (const Map *val = boost::variant2::get_if<Map>(&value))
+
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to map failed");
+    }
+}
+
+ValueTypeWrapper::operator const Map&() const{
+   if (const Map *val = boost::variant2::get_if<Map>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to read-only map failed");
+    }
+}
+
+ValueTypeWrapper::operator Map&(){
+   if (auto *val = boost::variant2::get_if<Map>(&value))
+    {
+        return *val;
+    }
+    else
+    {
+        throw std::runtime_error("implicit conversion to read-only map failed");
     }
 }
 
@@ -96,16 +177,15 @@ bool ValueTypeWrapper::operator==(const ValueTypeWrapper& value) const {
     return equals(*this, value);
 }
 
-template <typename T>
-T 
-ValueTypeWrapper::getType() const {
-    if (!boost::variant2::holds_alternative<T>(value)) {
-        throw std::bad_cast();
+// Helper methods
+
+bool ValueTypeWrapper::isEmptyMap() const{
+    if (const auto *val = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value)){
+        return val->empty();
     }
-    return boost::variant2::get<T>(value);
+    return false;
 }
 
-// Helper methods
 bool ValueTypeWrapper::equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b) {
     const auto& valueA = a.value;
     const auto& valueB = b.value;

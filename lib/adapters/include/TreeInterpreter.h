@@ -15,7 +15,19 @@
 #include "whereami.h"
 #include "GameSpecification.h"
 #include "Rule.h"
-#include "RuleVisitor.h"
+// #include "RuleVisitor.h"
+
+
+// constants used to access children of different node types
+const int forIdentifierChildID          = 0;
+const int forExpressionChildID          = 1;
+const int forRulesChildID               = 2;
+
+const int matchEntryExpressionChildID   = 0;
+const int matchEntryCandidatesChildID   = 1;
+
+const int whileExpressionChildID        = 0;
+const int whileRulesChildID             = 1;
 
 extern "C" {
     const TSLanguage* tree_sitter_socialgaming();
@@ -29,6 +41,7 @@ class TreeInterpreter{
 public:
     
     void interactWithTree(ts::Node node);
+    void debugRule(ts::Node ruleNode);
     TreeInterpreter();
     
     GameSpecification createSpecification(std::string filename);
@@ -59,10 +72,51 @@ public:
     
     ValueTypeWrapper WalkTreeFromStartingNode(ts::Node node);
     ValueTypeWrapper parseConstants(ts::Node root_node);
+    ValueTypeWrapper parseVariables(ts::Node variables_node);
+    ValueTypeWrapper parsePerPlayer(ts::Node per_player_node);
+    ValueTypeWrapper parsePerAudience(ts::Node per_audience_node);
+    std::vector<RuleStructure> parseRules(ts::Node root_node);
+
+
+    // Control Structure parsing
+    std::vector<std::shared_ptr<RuleStructure>> 
+    parseControlStructuresBody(ts::Node bodyNode);
+
+    std::vector<MatchPair>
+    parseMatchCandidates(ts::Node matchEntryNode);
+
+    std::vector<std::shared_ptr<RuleStructure>>
+    parseLoopBody(ts::Node bodyNode);
+
+    ParallelRules
+    parseParallelBody(ts::Node bodyNode);
+
+    // Control Structure handling
+    RuleStructure 
+    handleForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+
+    RuleStructure 
+    handleMatch(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
+    RuleStructure 
+    handleLoop(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
+    RuleStructure 
+    handleParallelForEach(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+    
+    RuleStructure
+    handleAssignmentRule(ts::Node parent_node, std::vector<ts::Node> children_nodes);
+
+    QualifiedIdentifier 
+    handleQualifiedIdentifier(ts::Node node);
 
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);
     RuleStructure InterpretRules(ts::Node node, bool isRule);
     void showExpression(ts::Node expr_node);
+    
+    // parsing methods for message and input rules
+    RuleStructure parseMessage(ts::Node node);
+    RuleStructure parseInput(ts::Node node);
 
 
     
@@ -70,11 +124,24 @@ public:
     ExpressionType handleExpressionType(ExprType exprType, ts::Node expr_node);
     ExprType getExpressionType(ts::Node expressionNode);
 
-    ExpressionType handleArgumentListExpression(ts::Node parent);
+    ArgumentList handleArgumentList(ts::Node parent);
     ExpressionType handleIdentifierExpression(ts::Node parent);
     ExpressionType handleCallExpression(ts::Node parent);
     ExpressionType handleCompoundExpression(ts::Node parent);
+    ExpressionType handleBooleanExpression(ts::Node parent);
+    ExpressionType handleNegatedExpression(ts::Node parent);
+    ExpressionType handleMathExpression(ts::Node parent);
+    ExpressionType handleNumber(ts::Node parent);
+    ExpressionType handleBoolean(ts::Node parent);
+    ExpressionType handleStringLiteralExpression(ts::Node parent); 
     std::vector<IdentifierExpression> handleHelperCompoundExpression(ts::Node expressionNode);
+
+
+    void
+    printControlStructureRuleInternals(std::shared_ptr<RuleStructure> rule, int indentLevel);
+
+    void
+    printExpression(const std::shared_ptr<Expression>& expr);
 
 private:
     GameSpecification game_spec;
@@ -83,13 +150,19 @@ private:
     ts::Node* astRoot;
 
 
-    void parseConfiguration(GameSpecification& specs, ts::Node configNode, std::string& source);
+    void parseConfiguration(ts::Node root_node);
     void parseSetupSection(GameSpecification& specs, ts::Node setupNode, std::string& source);
 
     ts::Node findChildByNodeType(ts::Node parent, const std::string& nodeType);
     ts::Node findMapValueByKey(ts::Node parent, const std::string& keyName, std::string& source);
 
     std::unordered_map<std::string, std::string> extractChoicesMap(ts::Node node, std::string& source);
+    
+    // Helper for recursive string processing
+    void processStringSegments(ts::Node repeatNode, std::ostringstream& oss, 
+                              std::vector<std::pair<size_t, std::string>>& interpolations,
+                              size_t& currentPosition);
 };
 
 std::string lexicalLeafRetrieval(ts::Node node, std::string &source);
+std::vector<ts::Node> getChildrenNodes(ts::Node parent);

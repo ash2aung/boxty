@@ -8,7 +8,7 @@
 #include <optional>
 #include <memory>
 #include "ValueType.h"
-
+#include "RuleVisitor.h"
 
 // Base configuration item
 struct ConfigItem {
@@ -21,6 +21,7 @@ struct ConfigItem {
 struct IntegerConfig : ConfigItem {
     int rangeMin = 0;
     int rangeMax = 0;
+    std::string prompt;
     std::optional<int> defaultValue;
     
     IntegerConfig() { kind = "integer"; }
@@ -77,7 +78,6 @@ using ConfigVariant = std::variant<
 struct GameSpecification{
     GameSpecification();
     std::string name;
-    std::pair<int, int> num_rounds;
     std::pair<int, int> player_range;
     bool audience;
     bool public_voting;
@@ -85,7 +85,9 @@ struct GameSpecification{
     ValueTypeWrapper constants;
     ValueTypeWrapper perPlayer;
     ValueTypeWrapper perAudience;
-    
     // maps config name to its definition
     std::unordered_map<std::string, ConfigVariant> setupConfigs;
+    // preserves the order of keys as they appeared in the file
+    std::vector<std::string> setupConfigOrder;
+    std::vector<RuleStructure> rules;
 };
