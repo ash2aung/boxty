@@ -652,29 +652,53 @@ protected:
 //     EXPECT_EQ(integerConfig.rangeMax, 20);
 // }   
 
-TEST_F(TreeInterpreterTests, RulesWorking){
+// TEST_F(TreeInterpreterTests, RulesWorking){
 
-    GameSpecification spec = tree4->createSpecification("Rules2.game");
+//     GameSpecification spec = tree4->createSpecification("Rules2.game");
+//     std::vector<RuleStructure> rules = spec.rules;
+//     GameState gs{std::make_shared<const GameSpecification>(spec)};
+//     ValueList players;
+
+//     ValueMap player1;
+//     player1["weapon"] = ValueTypeWrapper{"Rock"};
+//     player1["name"] = ValueTypeWrapper{"Josh"};
+//     ValueTypeWrapper player;
+//     player.value = player1;
+//     players.emplace_back(player);
+    
+//     ValueTypeWrapper playerList;
+//     playerList.value = players;
+//     gs.setValue("players", playerList);
+
+//     ValueMap map;
+//     map["rounds"] = ValueTypeWrapper{2};
+//     ValueTypeWrapper config;
+//     config.value = map;
+//     gs.setValue("configuration", config);
+
+//     RuleExecuter rule_executer{gs};
+//     std::cout << "----------------------------------------------" << std::endl;
+//     std::cout << "RULES SIZE: " << rules.size() << std::endl;
+//     std::cout << "----------------------------------------------" << std::endl;
+//     execute_rule(rules[0], rule_executer);
+//     std::cout << "----------------------------------------------" << std::endl;
+//     ValueList v = gs["winners"];
+//     ValueTypeWrapper m = v[0].get();
+
+//     std::cout << std::string(m["weapon"]) << std::endl;
+// }   
+
+TEST_F(TreeInterpreterTests, AssignmentRule){
+
+    GameSpecification spec = tree4->createSpecification("Rules.game");
     std::vector<RuleStructure> rules = spec.rules;
     GameState gs{std::make_shared<const GameSpecification>(spec)};
-    ValueList players;
-
-    ValueMap player1;
-    player1["weapon"] = ValueTypeWrapper{"Rock"};
-    player1["name"] = ValueTypeWrapper{"Josh"};
-    ValueTypeWrapper player;
-    player.value = player1;
-    players.emplace_back(player);
-    
-    ValueTypeWrapper playerList;
-    playerList.value = players;
-    gs.setValue("players", playerList);
 
     ValueMap map;
-    map["rounds"] = ValueTypeWrapper{2};
+    map["wins"] = ValueTypeWrapper{2};
     ValueTypeWrapper config;
     config.value = map;
-    gs.setValue("configuration", config);
+    gs.setValue("winner", config);
 
     RuleExecuter rule_executer{gs};
     std::cout << "----------------------------------------------" << std::endl;
@@ -682,9 +706,7 @@ TEST_F(TreeInterpreterTests, RulesWorking){
     std::cout << "----------------------------------------------" << std::endl;
     execute_rule(rules[0], rule_executer);
     std::cout << "----------------------------------------------" << std::endl;
-    ValueList v = gs["winners"];
-    ValueTypeWrapper m = v[0].get();
-
-    std::cout << std::string(m["weapon"]) << std::endl;
-
+    int v = static_cast<int>(gs["winner"]["wins"]);
+    std::cout << v << std::endl;
+    EXPECT_EQ(v, 3);
 }   

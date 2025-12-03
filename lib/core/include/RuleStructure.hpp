@@ -3,6 +3,7 @@
 #include "ControlStructureRules.hpp"
 #include "IORules.hpp"
 #include "ListOpsRules.hpp"
+#include "AssignmentRule.hpp"
 
 struct RuleStructure {
     using Variant = std::variant<
@@ -17,7 +18,8 @@ struct RuleStructure {
         InputRangeRule,
         InputVoteRule,
         Extend,
-        Discard
+        Discard,
+        AssignmentRule
     >; //to be visited by RuleExecuter
 
     Variant data;

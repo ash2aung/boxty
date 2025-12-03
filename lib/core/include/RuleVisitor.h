@@ -6,6 +6,7 @@
 #include <variant>
 #include <optional>
 #include "ControlStructureRules.hpp"
+#include "AssignmentRule.hpp"
 #include "ListOpsRules.hpp"
 #include "RuleStructure.hpp"
 #include "GameSpecification.h" // Required to fit the current implementation of storing GameState
@@ -26,14 +27,19 @@ using ListExpression = std::string;
 using RuleList = std::vector<RuleStructure>;
 using IntegerExpression = std::string;
 
+
 class GameEngine;
 struct GameOutput;
+
 //Visitor pattern to be used here
 struct RuleExecuter{
     GameState& context;
     ExpressionEvaluator evaluator;
 
     RuleExecuter(GameState& new_context);
+
+
+    ValueTypeWrapper& evaluateQualifiedIdentifier(QualifiedIdentifier identifier);
 
     GameEngine* engine = nullptr;
     GameOutput* output = nullptr;
@@ -57,7 +63,9 @@ struct RuleExecuter{
     void operator()(const InputTextRule& structure);
     void operator()(const InputRangeRule& structure);
     void operator()(const InputVoteRule& structure);
-    
+
+    void operator()(const AssignmentRule& structure);
+
 };
 
 void execute_rule(RuleStructure& structure, RuleExecuter& exec);
