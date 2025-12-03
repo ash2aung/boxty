@@ -9,7 +9,6 @@
 #include "TreeInterpreter.h"
 #include "GameState.h"
 
-
 struct GameOutput {
     std::vector<std::string> publicLines; // Send to session
     std::unordered_map<std::string, std::vector<std::string>> privateLines;
@@ -24,6 +23,7 @@ public:
     explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
     void setUpRules(GameRules);
     void executeRules(std::vector<RuleStructure> rules);
+    void executeRules(std::vector<RuleStructure> rules, GameOutput& out);
     void buildFromGameState(GameState& state);
     //sets up configuration in GameState
     void setUpConfigs(GatheredConfigs gatheredConfigs);
