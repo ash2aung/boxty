@@ -152,31 +152,6 @@ RuleExecuter::operator()(const ControlStructs::Loop& rule) {
     controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
-void
-RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
-    ControlStructures controlStructure(context, this);
-
-    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
-    const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
-    std::cout << wrapper.value.index() << std::endl;
-    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
-
-    // TODO: Current implementation doesn't have ParallelForEach working
-    {
-        // Strip away the second part of the pair in ruleList_
-        Rules ruleList;
-        for (auto& rule : rule.ruleList_) {
-            ruleList.push_back(rule.first);
-        }
-
-        controlStructure.forEach(expressionList, rule.identifier_, ruleList);
-    }
-
-
-
-    // controlStructure.parallelForEach(expressionList, rule.identifier_, rule.ruleList_);
-}
-
 /*Qualified Identifiers are a special kind of identifier, not classified as an expression by the AST*/
 ValueTypeWrapper& RuleExecuter::evaluateQualifiedIdentifier(QualifiedIdentifier identifier){
     bool hasValue = false;
