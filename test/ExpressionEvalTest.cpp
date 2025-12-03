@@ -11,7 +11,7 @@ protected:
     void SetUp() override
     {
         interpreter = new TreeInterpreter();
-        gameFile = "RockPaperScissors.txt";
+        gameFile = "RockPaperScissors.game";
     }
 
     void TearDown() override

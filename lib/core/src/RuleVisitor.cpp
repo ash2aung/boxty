@@ -1,44 +1,131 @@
 #include "RuleVisitor.h"
 #include "ListOps.h"
 #include "ControlStructures.h"
+#include "GameEngine.h"
 #include <iostream>
+
 
 // message 
 void RuleExecuter::operator()(const MessageRule& rule) {
-    std::cout << "[EXEC] Executing Message Rule" << std::endl;
-    
+    ExpressionEvaluator eval(context);
+    std::vector<std::string> targetPlayers;
+
     if (std::holds_alternative<std::string>(rule.target)) {
-        std::cout << "  Target: " << std::get<std::string>(rule.target) << std::endl;
+        std::string t = std::get<std::string>(rule.target);
+
+        if (t == "all") {
+            for (auto& [name, p] : engine->getPlayers()) {
+                targetPlayers.push_back(name);
+            }
+        } else {
+        }
     } else {
-        std::cout << "  Target: [Expression]" << std::endl;
+        ValueTypeWrapper listVal = evaluateExpression(std::get<Expression>(rule.target), eval);
+
+        if (auto p = boost::variant2::get_if<List>(&listVal.value)) {
+            for (auto& elem : *p) {
+                std::string name;
+                if (engine->tryGetString(elem.get(), name)) {
+                    targetPlayers.push_back(name);
+                }
+            }
+        }
     }
-    std::cout << "  Content: [Expression]" << std::endl;
+
+    ValueTypeWrapper msgVal = evaluateExpression(rule.content, eval);
+    std::string msg;
+
+    if (auto pStr = boost::variant2::get_if<std::string>(&msgVal.value)) {
+        msg = *pStr;
+    } else {
+        msg = "<invalid message>";
+    }
+
+    msg = formatMessageTemplate(*this, msg);
     
-    /* in the real version, it would be would:
-       1. Evaluate rule.target -> List<Player>
-       2. Evaluate rule.content -> String
-       3. Call IOManager::send(...)
-    */
+    if (msg.find("Choose your weapon!") != std::string::npos ||
+        msg.find("Round ") != std::string::npos) {
+        return;     // Stop DSL from printing its prompts
+    }
+    if (!output) {
+        // std::cout << "[EXEC] Message: " << msg << std::endl;
+        return;
+    }
+
+    if (targetPlayers.empty()) {
+        output->publicLines.push_back(msg);
+    } else {
+        for (auto& name : targetPlayers) {
+            output->privateLines[name].push_back(msg);
+        }
+    }
 }
 
 // inputs
 void RuleExecuter::operator()(const InputChoiceRule& rule) {
-    std::cout << "[EXEC] Executing Input Choice Rule" << std::endl;
-    std::cout << "  Player Var: " << rule.player << std::endl;
-    std::cout << "  Target Var: " << rule.targetVar << std::endl;
-    // in real version: generate InputChoice object and send to GameEngine
+    ExpressionEvaluator eval(context);
+    
+    ValueTypeWrapper& playerVal = context[rule.player];
+    ValueTypeWrapper nameVal;
+    std::string playerName;
+
+    if (!engine
+        || !engine->tryField(playerVal, "name", nameVal)
+        || !engine->tryGetString(nameVal, playerName)) {
+        // std::cout << "[InputChoice] invalid player variable: " << rule.player << std::endl;
+        return;
+    }
+
+    if (!output) {
+        // std::cout << "[InputChoice] prompt for " << playerName
+        //           << " on var " << rule.targetVar << std::endl;
+        return;
+    }
 }
+
+
 
 void RuleExecuter::operator()(const InputTextRule& rule) {
-    std::cout << "[EXEC] Executing Input Text Rule" << std::endl;
-    std::cout << "  Player Var: " << rule.player << std::endl;
-    std::cout << "  Target Var: " << rule.targetVar << std::endl;
+    ValueTypeWrapper& playerVal = context[rule.player];
+    std::string playerName;
+
+    if (!engine || !engine->tryGetString(playerVal, playerName)) {
+        // std::cout << "[InputText] invalid player variable: " << rule.player << std::endl;
+        return;
+    }
+
+    if (!output) {
+        // std::cout << "[InputText] prompt for " << playerName
+        //           << " on var " << rule.targetVar << std::endl;
+        return;
+    }
+
+    std::string prompt = "Please enter text for " + rule.targetVar + ".";
+    output->privateLines[playerName].push_back(prompt);
 }
 
+
 void RuleExecuter::operator()(const InputRangeRule& rule) {
-    std::cout << "[EXEC] Executing Input Range Rule" << std::endl;
-    std::cout << "  Player Var: " << rule.player << std::endl;
-    std::cout << "  Range: " << rule.range.first << " to " << rule.range.second << std::endl;
+    ValueTypeWrapper& playerVal = context[rule.player];
+    std::string playerName;
+
+    if (!engine || !engine->tryGetString(playerVal, playerName)) {
+        // std::cout << "[InputRange] invalid player variable: " << rule.player << std::endl;
+        return;
+    }
+
+    if (!output) {
+        // std::cout << "[InputRange] prompt for " << playerName
+        //           << " on var " << rule.targetVar << std::endl;
+        return;
+    }
+
+    std::ostringstream oss;
+    oss << "Please enter a number in range ["
+        << rule.range.first << ", " << rule.range.second
+        << "] for " << rule.targetVar << ".";
+
+    output->privateLines[playerName].push_back(oss.str());
 }
 
 
@@ -47,11 +134,19 @@ RuleExecuter::RuleExecuter(GameState& new_context) : context(new_context), evalu
 
 
 void RuleExecuter::operator()(const InputVoteRule& rule) {
-    std::cout << "[EXEC] Executing Input Vote Rule" << std::endl;
-    std::cout << "  Target Var: " << rule.targetVar << std::endl;
-}
+    if (!engine || !output) {
+        // std::cout << "[InputVote] prompt for everyone on var "
+        //           << rule.targetVar << std::endl;
+        return;
+    }
 
+    for (auto& [name, p] : engine->getPlayers()) {
+        std::string prompt = "Please vote for " + rule.targetVar + ".";
+        output->privateLines[name].push_back(prompt);
+    }
+}
 void RuleExecuter::operator()(const Extend& extend) {
+    // std::cout << "EXTEND VISITED" << std::endl;
     ValueTypeWrapper& variables = context.getVariables();
     
     if (!boost::variant2::holds_alternative<Map>(variables.value)) {
@@ -83,6 +178,7 @@ void RuleExecuter::operator()(const Extend& extend) {
 }
 
 void RuleExecuter::operator()(const Discard& discard){
+    // std::cout << "DISCARD VISITED" << std::endl;
     ValueTypeWrapper& variables = context.getVariables();
     
     if (!boost::variant2::holds_alternative<Map>(variables.value)) {
@@ -114,59 +210,159 @@ void RuleExecuter::operator()(const Discard& discard){
 
 void 
 RuleExecuter::operator()(const ControlStructs::ForEach& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    // std::cout << "FOR EACH VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
 
-    ListName expression = rule.expression_;
+    Expression expression = rule.expression_;
 
-    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
-    const ValueTypeWrapper& wrapper = map.at(expression).get();
-    std::cout << wrapper.value.index() << std::endl;
-    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
-    
+    ValueTypeWrapper wrapper = evaluateExpression(expression, evaluator);
+    ValueList expressionList = wrapper;
     controlStructure.forEach(expressionList, rule.identifier_, rule.ruleList_);
 }
 
 
 void
 RuleExecuter::operator()(const ControlStructs::Match& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    // std::cout << "MATCH VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
 
     controlStructure.match(rule.expression_, rule.candidates_);
 }
 
 void
 RuleExecuter::operator()(const ControlStructs::Loop& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    ControlStructures controlStructure(context, this);
 
     controlStructure.loop(rule.loopCondition_, rule.ruleList_);
 }
 
-void
+void 
 RuleExecuter::operator()(const ControlStructs::ParallelForEach& rule) {
-    ControlStructures controlStructure(std::make_shared<GameState>(context), this);
+    // std::cout << "PARALLEL_FOR VISITED" << std::endl;
+    ControlStructures controlStructure(context, this);
 
-    auto& map = boost::variant2::get<ValueMap>(context.getSpec().constants.value);
-    const ValueTypeWrapper& wrapper = map.at(rule.expression_).get();
-    std::cout << wrapper.value.index() << std::endl;
-    ValueList expressionList = boost::variant2::get<ValueList>(wrapper.value);
+    ValueTypeWrapper& wrapper = context[rule.expression_];
 
-    // TODO: Current implementation doesn't have ParallelForEach working
-    {
-        // Strip away the second part of the pair in ruleList_
-        Rules ruleList;
-        for (auto& rule : rule.ruleList_) {
-            ruleList.push_back(rule.first);
-        }
-
-        controlStructure.forEach(expressionList, rule.identifier_, ruleList);
+    if (!boost::variant2::holds_alternative<List>(wrapper.value)) {
+        std::cerr << "[ParallelForEach] '" << rule.expression_
+                  << "' is not a list in GameState\n";
+        return;
     }
 
-    // controlStructure.parallelForEach(expressionList, rule.identifier_, rule.ruleList_);
+    ValueList expressionList = wrapper;
+
+    controlStructure.parallelForEach(expressionList,
+                                     rule.identifier_,
+                                     rule.ruleList_);
+}
+
+/*Qualified Identifiers are a special kind of identifier, not classified as an expression by the AST*/
+ValueTypeWrapper& RuleExecuter::evaluateQualifiedIdentifier(QualifiedIdentifier identifier){
+    bool hasValue = false;
+    ValueTypeWrapper* curr = &context[identifier[0]];
+    for(int i = 1; i < identifier.size()-1; i++){
+        curr = &(*curr)[identifier[i]];
+    }
+    return *curr;
+}
+
+void RuleExecuter::operator()(const AssignmentRule& structure){
+    QualifiedIdentifier identifier = structure.identifier;
+    Expression expression = structure.expression;
+    ValueTypeWrapper& base = evaluateQualifiedIdentifier(identifier);
+    ValueTypeWrapper rightHand = evaluateExpression(expression, evaluator);
+
+    std::string key = identifier.back();
+
+    Map& m = boost::variant2::get<Map>(base.value);
+    m[key] = rightHand;
 }
 
 // stubs
-void RuleExecuter::operator()(std::monostate mono) {}
+void RuleExecuter::operator()(std::monostate mono){
+    // std::cout << "No rule found" << std::endl;
+}
 
 void execute_rule(RuleStructure& structure, RuleExecuter& exec) {
     std::visit(exec, structure.data);
+}
+
+void replaceAll(std::string& s,
+                       const std::string& from,
+                       const std::string& to) {
+    if (from.empty()) return;
+    std::size_t pos = 0;
+    while ((pos = s.find(from, pos)) != std::string::npos) {
+        s.replace(pos, from.length(), to);
+        pos += to.length();
+    }
+}
+
+std::string formatMessageTemplate(RuleExecuter& exec,
+                                         std::string raw) {
+    if (raw.size() >= 2 && raw.front() == '"' && raw.back() == '"') {
+        raw = raw.substr(1, raw.size() - 2);
+    }
+
+    GameState& context = exec.context;
+
+    if (raw.find("{round}") != std::string::npos) {
+        int roundVal = 0;
+        bool found = false;
+
+        try {
+            ValueTypeWrapper& rv = context["round"];
+            if (auto pInt = boost::variant2::get_if<int>(&rv.value)) {
+                roundVal = *pInt;
+                found = true;
+            }
+        } catch (...) {
+        }
+
+        if (!found && exec.engine) {
+            roundVal = exec.engine->getCurrentRound() + 1;
+            found = true;
+        }
+
+        if (found) {
+            replaceAll(raw, "{round}", std::to_string(roundVal));
+        }
+    }
+    if (raw.find("{winners.elements.name}") != std::string::npos) {
+        std::string namesStr;
+
+        try {
+            ValueTypeWrapper& vars = context.getVariables();
+            if (auto varsMap = boost::variant2::get_if<Map>(&vars.value)) {
+                auto it = varsMap->find("winners");
+                if (it != varsMap->end()) {
+                    ValueTypeWrapper& winnersVal = it->second.get();
+                    if (auto winnersList = boost::variant2::get_if<List>(&winnersVal.value)) {
+
+                        bool first = true;
+                        for (auto& wwrap : *winnersList) {
+                            ValueTypeWrapper& pobj = wwrap.get();
+                            ValueTypeWrapper nameV;
+                            std::string nm;
+
+                            if (exec.engine &&
+                                GameEngine::tryField(pobj, "name", nameV) &&
+                                GameEngine::tryGetString(nameV, nm)) {
+                                if (!first) {
+                                    namesStr += ", ";
+                                }
+                                namesStr += nm;
+                                first = false;
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (...) {
+        }
+
+        replaceAll(raw, "{winners.elements.name}", namesStr);
+    }
+
+    return raw;
 }

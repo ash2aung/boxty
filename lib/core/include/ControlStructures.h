@@ -22,7 +22,7 @@ execute_rule(RuleStructure& rule, RuleExecuter& exec);
 
 class ControlStructures {
 public:
-    ControlStructures(std::shared_ptr<GameState> context, RuleExecuter* executer);
+    ControlStructures(GameState& context, RuleExecuter* executer);
 
     void 
     forEach(ValueList& expressions,
@@ -44,7 +44,7 @@ public:
     inParallel(const ParallelRules ruleList);
 
 private:
-    std::shared_ptr<GameState> context_;
+    GameState& context_;
     RuleExecuter* executer_;
     const std::unordered_map<std::string, Player>* playerMap_;
 

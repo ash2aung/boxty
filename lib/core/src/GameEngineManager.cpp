@@ -306,7 +306,7 @@ discoverGamesViaParser() {
     std::vector<GameCatalogEntry> out;
 
     TreeInterpreter ti;
-    const std::string anyPath = ti.getGameSpecPath("RockPaperScissors.txt");
+    const std::string anyPath = ti.getGameSpecPath("RockPaperScissors.game");
     std::string base = anyPath;
     {
         const auto pos = base.find_last_of("/\\");
@@ -320,8 +320,8 @@ discoverGamesViaParser() {
         const char* nm = ent->d_name;
         if (!nm) continue;
         std::string name(nm);
-        if (name.size() < 4) continue;
-        if (name.substr(name.size() - 4) != ".txt") continue;
+        if (name.size() < 5) continue;
+        if (name.substr(name.size() - 5) != ".game") continue;
 
         try {
             GameSpecification spec = ti.createSpecification(name);
@@ -780,6 +780,9 @@ GameEngineManager::executeCmdRestart(networking::Connection c) {
     // Ask for confirmation
     addPendingMessage(c, "[RESTART] Restart the game? (yes/no)");
     restarting_[c] = code;
+
+    std::string ownerName = getUserNameOrDefault(c);
+    TIMESTAMP_OUT("[ROOM] User:" << ownerName << " | Restart Game | Session Code:" << code);
 }
 
 // ============================================================================
@@ -807,6 +810,8 @@ GameEngineManager::executeCmdClose(networking::Connection c) {
 
 void
 GameEngineManager::executeCmdGameHelp(networking::Connection c) {
+    std::string name = getUserNameOrDefault(c);
+    TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /help");
     addPendingMessage(c, "[HELP] Use the following commands: \n"
     " === [Help Commands] ====                            \n"
     "  /name <new name>         - Change your user name\n"
@@ -852,25 +857,34 @@ GameEngineManager::executeCmdLeave(networking::Connection c) {
 
 void
 GameEngineManager::executeCmdStart(networking::Connection c) {
+    std::string name = getUserNameOrDefault(c);
+    TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /start");
+
     auto r = startSession(c);
     if (!r.success) {
         addPendingMessage(c, r.error);
         return;
     }
+    std::string ownerName = name;
+    std::string code = r.code;
+    TIMESTAMP_OUT("[ROOM] User:" << ownerName << " | Start Session | Session Code:" << code);
     deliverEngineOutput(r.code, r.engineLines);
 }
 
 void
 GameEngineManager::executeCmdMute(networking::Connection c, const std::string& arg) {
+    std::string name = getUserNameOrDefault(c);
     if (!isInSession(c)) {
         addPendingMessage(c, "[MUTE] You are not in a room.");
         return;
     }
     if (arg == "on") {
+        TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /mute on");
         setLobbyMute(c, true);
         addPendingMessage(c, "[MUTE] Lobby messages will be hidden while you are in a room.");
     }
     else if (arg == "off") {
+        TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /mute off");
         setLobbyMute(c, false);
         addPendingMessage(c, "[MUTE] Lobby messages will be visible while you are in a room.");
     }
@@ -881,6 +895,9 @@ GameEngineManager::executeCmdMute(networking::Connection c, const std::string& a
 
 void
 GameEngineManager::executeCmdList(networking::Connection c) {
+    std::string name = getUserNameOrDefault(c);
+    TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /list");
+
     auto codes = listActivePublicSessionCodes();
     std::ostringstream oss;
     oss << "[LIST] Public sessions:" << (codes.empty() ? " (none)" : "");
@@ -965,6 +982,10 @@ GameEngineManager::executeCmdGameAction(networking::Connection c, const std::str
 
 void
 GameEngineManager::executeCmdCreate(networking::Connection c, const std::string& input) {
+    std::string name = getUserNameOrDefault(c);
+    if (!isCreating(c)) {
+        TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /create");
+    }
     if (isInSession(c)) {
         addPendingMessage(c, "[CREATE] You are already in a game. Please '/leave' to be able to create a game.");
         return;
@@ -1121,7 +1142,9 @@ void GameEngineManager::handleCreateFlow(networking::Connection c, const std::op
         }
         pc.roomVisibility = isPublic;
         // Finalize
+        std::string ownerName = getUserNameOrDefault(c);
         std::string code = finalizeCreation(c, pc);
+        TIMESTAMP_OUT("[ROOM] User:" << ownerName << " | Create Session | Session Code:" << code);
         creating_.erase(it); // Clear creation state
         if (addPendingMessage)
             addPendingMessage(c, "[CREATE] Session created! Role: Owner. Code: " + code +
@@ -1166,6 +1189,9 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
             addPendingMessage(c, r.error);
             return;
         }
+
+        TIMESTAMP_OUT("[INFO] User:" << r.username << " | Join Session | Session Code:" << r.code);
+
         broadcastToSession(
             r.code,
             "[ROOM " + r.code + "] " + r.username +
@@ -1243,6 +1269,7 @@ GameEngineManager::executeCmdJoin(networking::Connection c, const std::string& a
         addPendingMessage(c, r.error);
         return;
     }
+    TIMESTAMP_OUT("[INFO] User:" << r.username << " | Join Session | Session Code:" << r.code);
     addPendingMessage(c, "[JOIN] Joined " + r.code + ".");
 }
 

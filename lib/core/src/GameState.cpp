@@ -210,7 +210,9 @@ GameState's properties should be returned */
 ValueTypeWrapper& GameState::operator[](const std::string& key){
     const ValueTypeWrapper& constants = spec_->constants;
 
-    std::vector<ValueTypeWrapper*> mutableStateProperties = {&variables_, &configuration_, &perPlayer_, &perAudience_, &localState};
+    std::vector<ValueTypeWrapper*> mutableStateProperties = {
+        &localState, &variables_, &configuration_, &perPlayer_, &perAudience_
+    };
     std::vector<const ValueTypeWrapper*> immutableStateProperties = {&constants};
     //first search through mutableStateProperties
     for(auto property : mutableStateProperties){
@@ -234,7 +236,7 @@ ValueTypeWrapper& GameState::operator[](const std::string& key){
 }
 
 void GameState::setValue(const std::string& key, ValueTypeWrapper& value){
-    ValueMap& map = localState;
+    ValueMap& map = getOrCreateMap(localState);
     map[key] = value;
 }
 

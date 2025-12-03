@@ -24,19 +24,32 @@ namespace ControlStructs {
             }"
         ruleList_ = { winner.wins <- winner.wins + 1 }
 */
+// struct ForEach {
+//     std::string expression_;
+//     std::string identifier_;
+//     Rules ruleList_;
+
+//     ForEach(std::string expression,
+//             std::string identifier,
+//             Rules ruleList)
+//     : expression_(std::move(expression)),
+//       identifier_(std::move(identifier)),
+//       ruleList_(ruleList) { }
+// };
+
+
 struct ForEach {
-    std::string expression_;
+    Expression expression_;
     std::string identifier_;
     Rules ruleList_;
 
-    ForEach(std::string expression,
+    ForEach(Expression expression,
             std::string identifier,
             Rules ruleList)
     : expression_(std::move(expression)),
       identifier_(std::move(identifier)),
       ruleList_(ruleList) { }
 };
-
 
 /*
     expression_ is the value we're trying to find the first intance of

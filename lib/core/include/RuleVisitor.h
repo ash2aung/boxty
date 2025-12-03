@@ -6,6 +6,7 @@
 #include <variant>
 #include <optional>
 #include "ControlStructureRules.hpp"
+#include "AssignmentRule.hpp"
 #include "ListOpsRules.hpp"
 #include "RuleStructure.hpp"
 #include "GameSpecification.h" // Required to fit the current implementation of storing GameState
@@ -14,6 +15,10 @@
 
 //Rule Structs
 struct ControlStructures;
+
+enum RuleFlowSignal {
+    INPUT_WAITING = 1
+};
 
 using List = ValueTypeWrapper::List;
 using Map = ValueTypeWrapper::Map;
@@ -26,12 +31,25 @@ using ListExpression = std::string;
 using RuleList = std::vector<RuleStructure>;
 using IntegerExpression = std::string;
 
+
+class GameEngine;
+struct GameOutput;
+
 //Visitor pattern to be used here
 struct RuleExecuter{
     GameState& context;
     ExpressionEvaluator evaluator;
 
     RuleExecuter(GameState& new_context);
+
+
+    ValueTypeWrapper& evaluateQualifiedIdentifier(QualifiedIdentifier identifier);
+
+    GameEngine* engine = nullptr;
+    GameOutput* output = nullptr;
+    bool paused = false;
+    inline void addEngine(GameEngine& e) { engine = &e; }
+    inline void addGameOutput(GameOutput& o) { output = &o; }
 
     // void setUpExpressionEvaluator();
     void operator()(std::monostate mono);
@@ -50,7 +68,15 @@ struct RuleExecuter{
     void operator()(const InputRangeRule& structure);
     void operator()(const InputVoteRule& structure);
 
+    void operator()(const AssignmentRule& structure);
+
 };
 
 void execute_rule(RuleStructure& structure, RuleExecuter& exec);
 
+void replaceAll(std::string& s,
+                const std::string& from,
+                const std::string& to);
+
+std::string formatMessageTemplate(RuleExecuter& exec,
+                                  std::string raw);

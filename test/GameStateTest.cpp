@@ -316,7 +316,7 @@ TEST_F(GameStateTests, ConfigMapisAccessibleAndMutable)
 TEST_F(GameStateTests, InitializeFromGameSpec)
 {
     TreeInterpreter interpreter;
-    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.txt");
+    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.game");
     GameState gs{std::make_shared<const GameSpecification>(spec)};
 
     //testing constants value access
@@ -338,7 +338,7 @@ TEST_F(GameStateTests, InitializeFromGameSpec)
 
 TEST_F(GameStateTests, SetValuesInGameSpec){
     TreeInterpreter interpreter;
-    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.txt");
+    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.game");
     GameState gs{std::make_shared<const GameSpecification>(spec)};
     ValueTypeWrapper v{"skibidi"};
     gs.setValue("dog", v);
