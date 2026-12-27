@@ -164,20 +164,25 @@ objects with a `type`; the full list is in `lib/core/src/WebCommands.cpp` and
 
 ## Team
 
-The course project was made by:
+Eight people made the course project in fall 2025. This is what the commit history shows each of
+them worked on:
 
-- Ash Aung (hwa)
-- Brandon Chattha (bnc)
-- Drishty Dhiman (dda)
-- Eshean Arumainathan (aea)
-- Fiona Cun (fca)
-- Mahdi Beigahmadi
-- Tasha Gandevia (tga)
-- Yang Long (yla)
+| Name | Main work |
+| --- | --- |
+| Ash Aung (hwa) | The first session registry and game state, and their connection to sessions. Reading a game's `configuration` and settings from `.game` files, and asking the owner for those settings when a session is created. Parsing of message and input rules. |
+| Brandon Chattha (bnc) | Control structures: loops, `match` and the parallel rules. The first value type, multicast to groups in a session, and public and private sessions. |
+| Drishty Dhiman (dda) | The game state built from a specification, with its tests. Requests for player input: choice, range, text and vote. |
+| Eshean Arumainathan (aea) | The tree-sitter interpreter for `.game` files, expressions and how they are evaluated, the assignment rule, and connecting the state to the engine. |
+| Fiona Cun (fca) | List operations and their rules, the value type, the timer, the first broadcaster, and tests for these. |
+| Mahdi Beigahmadi | The first version of the game engine class, and fixes and tests for list operations. |
+| Tasha Gandevia (tga) | The lobby, users, commands and the manager for creating, joining, leaving and restarting sessions. The scores rule, the chat, and tests for these. |
+| Yang Long (yla) | Bringing in the networking sample, the first lobby and session manager, the web page and its phone layout, the engine that ran games in the course version, and the final work on running rules. |
 
-The Git history keeps every commit under its author's name. The rules engine, the JSON format and
-the web page were rebuilt in December 2026, after the course, on top of the team's lobby, sessions,
-game language and list operations.
+Most parts were changed by several people, so this names the main work and not every commit. The Git
+history keeps every commit under its author's name.
+
+After the course, in December 2026, the rules engine, the JSON format and the web page were rebuilt
+on top of the team's lobby, sessions, game language and list operations.
 
 The networking code and the grammar of the `.game` language are by Nick Sumner, who
 also provided the project's starting code. It is under the MIT License, see
