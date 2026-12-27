@@ -62,9 +62,8 @@ TEST_F(GameStateTests, PerPlayerDefaultsCopiedIntoState)
     auto& perPlayerMap = GameState::getOrCreateMap(gameState->getPerPlayer());
     ASSERT_TRUE(perPlayerMap.contains("Drish"));
     auto& entry = perPlayerMap["Drish"].get();
-    using MapType = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
-    ASSERT_TRUE(boost::variant2::holds_alternative<MapType>(entry.value));
-    auto& innerMap = boost::variant2::get<MapType>(entry.value);
+    ASSERT_TRUE(entry.isPerson());
+    auto& innerMap = *entry.fields();
     ASSERT_TRUE(innerMap.contains("wins"));
     auto& winsWrapper = innerMap["wins"].get();
     ASSERT_TRUE(boost::variant2::holds_alternative<int>(winsWrapper.value));
@@ -99,10 +98,11 @@ TEST_F(GameStateTests, AddAudienceUsesDefaultsWithoutMutatingSpec)
 
     auto& audMap = GameState::getOrCreateMap(gameState->getPerAudience());
     ASSERT_TRUE(audMap.contains("kitty"));
-    // each audience member should get a copy of the perAudienceDefaults_ , empty map here
-    EXPECT_TRUE(boost::variant2::holds_alternative<MapType>(audMap["kitty"].get().value));
-    auto& kittyMap = boost::variant2::get<MapType>(audMap["kitty"].get().value);
-    EXPECT_TRUE(kittyMap.empty());
+    // each audience member should get a copy of the perAudienceDefaults_ , which only adds a name here
+    ASSERT_TRUE(audMap["kitty"].get().isPerson());
+    auto& kittyMap = *audMap["kitty"].get().fields();
+    EXPECT_EQ(kittyMap.size(), 1);
+    EXPECT_EQ(std::string(kittyMap["name"].get()), "kitty");
 
     // makes sure spec's perAudience is untouched 
     auto& specAudMap = boost::variant2::get<MapType>(spec->perAudience.value);
@@ -316,7 +316,7 @@ TEST_F(GameStateTests, ConfigMapisAccessibleAndMutable)
 TEST_F(GameStateTests, InitializeFromGameSpec)
 {
     TreeInterpreter interpreter;
-    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.game");
+    GameSpecification spec = interpreter.createSpecification(TEST_SPECS "/RockPaperScissors.game");
     GameState gs{std::make_shared<const GameSpecification>(spec)};
 
     //testing constants value access
@@ -331,18 +331,37 @@ TEST_F(GameStateTests, InitializeFromGameSpec)
     ValueList list = gs["winners"];
     EXPECT_EQ(list.size(), 0);
 
-    //testing perPlayer wins property wrongly gives a string value
-    // ValueTypeWrapper& v = gs["wins"];
-    // std::cout << v.value.index() << std::endl;
+    //wins belongs to each player, so it is not a name of its own
+    EXPECT_THROW(gs["wins"], std::runtime_error);
 }
 
 TEST_F(GameStateTests, SetValuesInGameSpec){
     TreeInterpreter interpreter;
-    GameSpecification spec = interpreter.createSpecification("RockPaperScissors.game");
+    GameSpecification spec = interpreter.createSpecification(TEST_SPECS "/RockPaperScissors.game");
     GameState gs{std::make_shared<const GameSpecification>(spec)};
     ValueTypeWrapper v{"skibidi"};
     gs.setValue("dog", v);
     std::string found = gs["dog"];
     EXPECT_EQ(found, "skibidi");
 
+}
+
+// Everything that refers to a player refers to the same player
+TEST_F(GameStateTests, PlayersAreShared)
+{
+    gameState->addPlayer(User("Ann"));
+    ValueList copyOfPlayers = gameState->players();
+    (*copyOfPlayers.at(0).get().fields())["wins"] = ValueTypeWrapper(5);
+    EXPECT_EQ(static_cast<int>((*gameState)["players"][0]["wins"]), 5);
+}
+
+TEST_F(GameStateTests, ConstantsCannotBeChanged)
+{
+    std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>> constants;
+    constants["limit"] = ValueTypeWrapper(3);
+    spec->constants = ValueTypeWrapper(constants);
+    gameState = std::make_unique<GameState>(spec);
+    EXPECT_EQ(static_cast<int>((*gameState)["limit"]), 3);
+    EXPECT_THROW(gameState->changeable("limit"), std::runtime_error);
+    EXPECT_NO_THROW(gameState->changeable("winners"));
 }

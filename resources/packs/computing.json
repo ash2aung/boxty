@@ -1,0 +1,82 @@
+[
+  {
+    "question": "Which data structure takes the last item in as the first one out?",
+    "choices": [
+      "Queue",
+      "Stack",
+      "Heap",
+      "Linked list"
+    ],
+    "answer": "Stack"
+  },
+  {
+    "question": "What is 1010 in binary as a decimal number?",
+    "choices": [
+      "8",
+      "10",
+      "12",
+      "20"
+    ],
+    "answer": "10"
+  },
+  {
+    "question": "Who wrote the first program meant for Babbage's Analytical Engine?",
+    "choices": [
+      "Ada Lovelace",
+      "Alan Turing",
+      "Grace Hopper",
+      "Charles Babbage"
+    ],
+    "answer": "Ada Lovelace"
+  },
+  {
+    "question": "What is the worst case of binary search in a sorted list of n items?",
+    "choices": [
+      "O(1)",
+      "O(log n)",
+      "O(n)",
+      "O(n log n)"
+    ],
+    "answer": "O(log n)"
+  },
+  {
+    "question": "Which HTTP status code means that a page was not found?",
+    "choices": [
+      "200",
+      "301",
+      "404",
+      "500"
+    ],
+    "answer": "404"
+  },
+  {
+    "question": "Which language was C++ first based on?",
+    "choices": [
+      "C",
+      "Java",
+      "Pascal",
+      "Lisp"
+    ],
+    "answer": "C"
+  },
+  {
+    "question": "How many bits are in a byte?",
+    "choices": [
+      "4",
+      "8",
+      "16",
+      "32"
+    ],
+    "answer": "8"
+  },
+  {
+    "question": "Which Git command brings another branch's commits into yours?",
+    "choices": [
+      "git add",
+      "git merge",
+      "git stash",
+      "git init"
+    ],
+    "answer": "git merge"
+  }
+]

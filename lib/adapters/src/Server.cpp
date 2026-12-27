@@ -79,7 +79,7 @@ public:
       serverImpl{serverImpl},
       websocket{std::move(socket)},
       readBuffer{serverImpl.incoming}
-      { }
+      { websocket.read_message_max(1024 * 1024); }
 
   void start(boost::beast::http::request<boost::beast::http::string_body>& request);
   void send(std::string outgoing);
@@ -245,7 +245,8 @@ HTTPSession::handleRequest() {
       [this, session, sharedResponse] (std::error_code ec, std::size_t /*bytes*/) {
         if (ec) {
           session->serverImpl.reportError("Error writing to HTTP stream");
-          socket.shutdown(boost::asio::ip::tcp::socket::shutdown_send);
+          boost::system::error_code ignored;
+          socket.shutdown(boost::asio::ip::tcp::socket::shutdown_send, ignored);
         } else if (sharedResponse->need_eof()) {
           // This signifies a deliberate close
           boost::system::error_code ec;
@@ -277,6 +278,7 @@ HTTPSession::handleRequest() {
       method != boost::beast::http::verb::get
       && method != boost::beast::http::verb::head) {
     send(badRequest("Unknown HTTP-method"));
+    return;
   }
 
   // We only support index.html and /.
@@ -290,6 +292,7 @@ HTTPSession::handleRequest() {
   };
   if (!shouldServeIndex(request.target())) {
     send(badRequest("Illegal request-target"));
+    return;
   }
 
   boost::beast::http::string_body::value_type body = serverImpl.httpMessage;

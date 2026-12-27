@@ -1,38 +1,29 @@
 #pragma once
 
+#include <functional>
 #include <string>
+#include <unordered_map>
 #include "Server.h"
-#include "TimeStamp.h"
 
 class Lobby;
 class GameEngineManager;
 
-
 /**
-CommandRouter is a dispatcher used for all user-issued commands.
+CommandRouter is a dispatcher used for all user-issued text commands.
 
-The CommandRouter is responsible for determining commands ('/<cmd>') and
-routing to the correct subsystem (GEM, GE, Lobby).
+It takes a command such as "/join" with its arguments and passes it to the
+Lobby or the GameEngineManager. Inside a session, any other command is taken
+as an answer to the game's question, such as "/Rock".
 **/
-
 class CommandRouter {
 public:
-	// Constructs a CommandRouter object with references to Lobby and GameEngineManager
 	CommandRouter(Lobby& lobby, GameEngineManager& gem);
 
-	// Routes an incoming command to the correct subsystem.
-	// In: the string input by the user is split into cmd (/<cmd>) and args (room ID, new name, etc)
-	// Out: True if command was recognized and handled; False if unknown command
-	bool route(networking::Connection c,
-			   const std::string& cmd, // first input if starts with '/' by user
-			   const std::string& args); // room code in '/join 123456' or name requested in '/name Alice'
+	// cmd is the first word with its slash, args is the rest of the line
+	void route(networking::Connection c, const std::string& cmd, const std::string& args);
 
 private:
-	Lobby& lobby_;	// Dependency injection
-	GameEngineManager& gem_; // Dependency injection
-	// Mapping of command names to handler functions
-	// Each handler accepts
-		// - networking::Connection c (the caller)
-		// - std::string (the argument text; args from above)
-	std::unordered_map<std::string, std::function<void(networking::Connection, const std::string&)>> commands_; // Map of commands to their respective handlers
+	GameEngineManager& gem_;
+	using Handler = std::function<void(networking::Connection, const std::string&)>;
+	std::unordered_map<std::string, Handler> commands_;
 };

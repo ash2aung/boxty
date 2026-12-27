@@ -1,134 +1,89 @@
 #include "Lobby.h"
+#include "CommandRouter.h"
 #include "TimeStamp.h"
+#include "WebCommands.h"
 
-#include <random>
-#include <sstream>
 #include <algorithm>
-#include <optional>
 #include <cctype>
-#include <iostream>
+#include <sstream>
 
 using networking::Connection;
 using networking::Message;
 
-User* Lobby::getUser(Connection c) {
-    auto it = registeredConnections_.find(c);
-    return (it != registeredConnections_.end()) ? &it->second : nullptr;
-}
+namespace {
 
-// TODO Centralize in IOMANAGER
-std::string Lobby::trimWhitespace(std::string s) {
+constexpr size_t LONGEST_NAME = 10;
+constexpr size_t LONGEST_CHAT = 500;
+
+std::string trimWhitespace(std::string s) {
     auto not_space = [](unsigned char ch){ return !std::isspace(ch); };
     s.erase(s.begin(), std::find_if(s.begin(), s.end(), not_space));
     s.erase(std::find_if(s.rbegin(), s.rend(), not_space).base(), s.end());
     return s;
 }
 
-bool
-Lobby::isRenaming(networking::Connection c) const {
-    return renaming_.contains(c);
+std::string toLower(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return std::tolower(c); });
+    return s;
 }
 
-void
-Lobby::bindGemCallbacks() {
-    gem_->addPendingMessage = [this](networking::Connection c, const std::string& text) {
-        this->addPendingMessage(c, text);
-    };
-    gem_->broadcastToLobby = [this](const std::string& text) {
-        this->broadcastMessage(text);
-    };
-    gem_->getUserName = [this](networking::Connection c) -> std::optional<std::string> {
-        auto it = registeredConnections_.find(c);
-        if (it != registeredConnections_.end())
-            return it->second.getName();
-        return std::nullopt;
-    };
-    gem_->setUserName(&registeredConnections_);
+} // namespace
+
+void Lobby::bindGemCallbacks() {
+    gem_->addPendingMessage = [this](Connection c, const std::string& text) { addPendingMessage(c, text); };
+    gem_->broadcastToLobby = [this](const std::string& text) { broadcastMessage(text); };
+    gem_->getUserName = [this](Connection c) { return getName(c); };
+    gem_->isWebClient = [this](Connection c) { return isWebClient(c); };
 }
 
 // ============================================================================
-//  Name Validation Helpers
+//  Names
 // ============================================================================
-void
-Lobby::rejectCommandBeforeNaming(Connection c) {
-    addPendingMessage(c, "[ERROR] Please enter your username first.");
-}
 
 std::optional<std::string>
-Lobby::validateNameRequest(const std::string& name) const {
+Lobby::validateNameRequest(Connection c, const std::string& name) const {
+    if (gem_->isInSession(c))
+        return "You can't change your name while you are in a session.";
     if (name.empty())
-        return "[NAME] Usage: /name <username>";
-    if (!isNameValid(name))
-        return "[NAME] Invalid username. Only letters and numbers (A–Z, 0–9) are allowed.";
-    if (isNameTaken(name))
-        return "[NAME] Sorry, that name is taken.";
-    if (name.length() > 10)
-        return "[NAME] Sorry, usernames need to be 10 characters or less.";
-    return std::nullopt; // success
+        return "Usage: /name <username>";
+    if (!std::all_of(name.begin(), name.end(), [](unsigned char ch) { return std::isalnum(ch); }))
+        return "Invalid username. Only letters and numbers (A-Z, 0-9) are allowed.";
+    if (name.length() > LONGEST_NAME)
+        return "Sorry, usernames need to be 10 characters or less.";
+    if (isNameTaken(c, name))
+        return "Sorry, that name is taken.";
+    return std::nullopt;
 }
 
-bool Lobby::isNameValid(const std::string& name) const {
-    // Reject empty names
-    if (name.empty()) return false;
-    return std::all_of(name.begin(), name.end(),
-        [](unsigned char c) { return std::isalnum(c); });
-}
-
-bool Lobby::isNameTaken(const std::string& name) const {
-    auto toLower = [](const std::string& s) {
-        std::string lower = s;
-        std::transform(lower.begin(), lower.end(), lower.begin(),
-            [](unsigned char c) { return std::tolower(c); });
-        return lower;
-    };
-    // Reject duplicate names
-    const std::string nameLower = toLower(name);
-    for (const auto& [_, user] : registeredConnections_) {
-        if (toLower(user.getName()) == nameLower) {
-            return true;
-        }
+bool Lobby::isNameTaken(Connection c, const std::string& name) const {
+    const std::string wanted = toLower(name);
+    for (const auto& [other, user] : registeredConnections_) {
+        if (other != c && toLower(user.getName()) == wanted) return true;
     }
-    return false;
-}
-
-// ============================================================================
-//  User Related
-// ============================================================================
-bool Lobby::removeRegisteredUser(Connection c) {
-    // If user was unregistered, remove and stop
-    if (unregisteredConnections_.erase(c) > 0)
-        return true; // unregistered user removed, nothing to broadcast
-
-    // If user is registered, remove them from namedUsers_
-    auto it = registeredConnections_.find(c);
-    if (it == registeredConnections_.end())
-        return false; // nothing to remove
-
-    std::string name = it->second.getName();
-    registeredConnections_.erase(it);
-
-    // Broadcast that the user left
-    broadcastMessage("[INFO] " + name + " left the lobby.");
-    return true;
-}
-
-Lobby::NameChangeResult
-Lobby::applyUserName(Connection c, const std::string& name) {
-    if (setUserName(c, name)) {
-        renaming_.erase(c);
-        return NameChangeResult::Renamed;
-    }
-    addRegisteredUser(c, name);
-    return NameChangeResult::NewlyRegistered;
-}
-
-bool
-Lobby::isUnregistered(networking::Connection c) const {
-    return unregisteredConnections_.contains(c) > 0;
+    return gem_->isNameReserved(name);
 }
 
 std::optional<std::string>
-Lobby::getName(networking::Connection c) const {
+Lobby::requestName(Connection c, const std::string& name) {
+    if (auto problem = validateNameRequest(c, name)) return problem;
+    unregisteredConnections_.erase(c);
+    registeredConnections_.insert_or_assign(c, User(c, name));
+    return std::nullopt;
+}
+
+void Lobby::restoreName(Connection c, const std::string& name) {
+    for (auto it = registeredConnections_.begin(); it != registeredConnections_.end(); ++it) {
+        if (it->second.getName() != name || it->first == c) continue;
+        unregisteredConnections_.insert(it->first);
+        registeredConnections_.erase(it);
+        break;
+    }
+    unregisteredConnections_.erase(c);
+    registeredConnections_.insert_or_assign(c, User(c, name));
+}
+
+std::optional<std::string>
+Lobby::getName(Connection c) const {
     if (auto it = registeredConnections_.find(c); it != registeredConnections_.end()) return it->second.getName();
     return std::nullopt;
 }
@@ -137,248 +92,132 @@ std::string
 Lobby::getOnlineUsersList() const {
     std::string list = "[WHO] Online: ";
     bool first = true;
-    for (const auto& [_, user] : registeredConnections_) {
+    for (const auto& [c, user] : registeredConnections_) {
         if (!first) list += ", ";
         first = false;
-        std::string room = user.getDisplayRoomID();
-        if (gem_ && gem_->sessionExists(room))
-            if (!gem_->isSessionPublic(room))
-                room = "PRIVATE";
-        list += user.getName() + " [" + room + "]";
+        list += user.getName() + " [" + gem_->roomOf(c) + "]";
     }
     if (first) list += "(none)";
     return list;
 }
 
-bool Lobby::setUserName(networking::Connection c, const std::string& name) {
-    auto it = registeredConnections_.find(c);
-    if (it == registeredConnections_.end())
-        return false;
-    it->second.setName(name);
-    return true;
-}
-
-void Lobby::addRegisteredUser(networking::Connection c, const std::string& name) {
-    registeredConnections_.emplace(c, User(c, name, UserRole::Player)); //TODO User doesn't need to hold role anymore
-    unregisteredConnections_.erase(c);
-}
-
-void Lobby::announceUserJoined(const std::string& name) {
-    broadcastMessage("[LOBBY] " + name + " joined the lobby.");
-    broadcastMessage(getOnlineUsersList());
-}
-
 // ============================================================================
-//  TODO GAME ENGINE MANAGER - Currently both feed back all session codes, public or not
+//  Messages
 // ============================================================================
-std::vector<std::string>
-Lobby::listActivePublicSessionCodes() const {
-    return gem_->listActivePublicSessionCodes();
+
+void Lobby::addPendingMessage(Connection c, const std::string& text) {
+    pending_.push_back(Message{c, text});
 }
 
-// TODO IOMANAGER
-void
- Lobby::addPendingMessage(Connection c, const std::string& text) {
-    Message m;
-    m.connection = c;
-    m.text = text;
-    pending_.push_back(std::move(m));
-}
-
-// TODO IOMANAGER
-void
-Lobby::broadcastMessage(const std::string& text) {
-    for (const auto& kv : registeredConnections_) {
-        // If a user is in a game room and has mute enabled, lobby messages will not be sent to them (commands remain functional).
-        if (gem_->isInSession(kv.first) && gem_->isLobbyMuted(kv.first)) {
-            continue;
-        }
-        addPendingMessage(kv.first, text);
+void Lobby::broadcastMessage(const std::string& text) {
+    for (const auto& [c, user] : registeredConnections_) {
+        // Web clients have no lobby chat, and people in a session can mute it
+        if (web_.contains(c) || gem_->isLobbyMuted(c)) continue;
+        addPendingMessage(c, text);
     }
 }
 
-// TODO IOMANAGER HYBRID
-void
-Lobby::onConnect(Connection c) {
-    // connect GameSessionManager to namedUsers_
-    //gem_->setNamedUsers(&namedUsers_);
-    // Registers a callback function for the GameSessionManager,
-    // allowing it to retrieve the current user's username
-    // (also used to display usernames when users enter or leave a room)
+void Lobby::exportPendingMessages(std::deque<Message>& outbox) {
+    std::move(pending_.begin(), pending_.end(), std::back_inserter(outbox));
+    pending_.clear();
+}
+
+void Lobby::onConnect(Connection c) {
     bindGemCallbacks();
     unregisteredConnections_.insert(c);
     addPendingMessage(c, "[SYSTEM] Welcome! \n[SYSTEM] Use '/help' to see a list of available commands.");
     addPendingMessage(c, "[NAME] Please enter your username:");
-    //addPendingMessage(c, getOnlineUsersList());
 }
 
-// TODO IOMANAGER HYBRID
-void
-Lobby::onDisconnect(Connection c) {
-    // When a user disconnects directly, closeSessionIfOwner() is executed once to close the session,
-    // regardless of whether the user is actually a game session owner.
-    // This technically triggers an error message "[ERROR] Only Owner can close the current session" if user is not owning any session,
-    // but since the user has already disconnected, they will not receive it.
-    // The purpose is to ensure, in a simple way, that any session owned by a disconnected user is properly closed and destroyed.
-    // Similarly, when a user disconnects, they automatically leave the session.
-    gem_->leaveSession(c);
-    if (unregisteredConnections_.erase(c) > 0) { return; }
-    removeRegisteredUser(c);
+void Lobby::onDisconnect(Connection c) {
     gem_->onDisconnect(c);
+    const auto name = getName(c);
+    registeredConnections_.erase(c);
+    unregisteredConnections_.erase(c);
+    renaming_.erase(c);
+    const bool wasWeb = web_.erase(c) > 0;
+    if (name && !wasWeb) broadcastMessage("[INFO] " + *name + " left the lobby.");
 }
 
-void
-Lobby::splitUserInput(
-    const std::string& input,
-    std::string& outCmd,
-    std::string& outArgs) {
-    std::string trimmed = trimWhitespace(input);
-    if (!trimmed.empty() && trimmed[0] == '/') {
-        std::istringstream iss(trimmed);
-        iss >> outCmd;
-        std::getline(iss, outArgs);
-        outArgs = trimWhitespace(outArgs);
-        std::transform(outCmd.begin(), outCmd.end(), outCmd.begin(),
-                       [](unsigned char c){ return std::tolower(c); });
-    }
-    else {
-        outCmd.clear();
-        outArgs = trimmed;
-    }
-}
-
-// TODO IOMANAGER
-bool
-Lobby::onMessage(Connection c, const std::string& text)  {
-    std::string cmd, args;
-    splitUserInput(text, cmd, args);
-    if (isUnregistered(c)) { // user is not registered, using '/' commands is not allowed
-        if (!text.empty() && text[0] == '/') {
-            rejectCommandBeforeNaming(c);
-            return true;
-        }
-        executeCmdName(c, text);
-        return true;
-    }
-    if (isRenaming(c)) { // user is in the process of renaming
-        renaming_.erase(c);
-        executeCmdName(c, args);
-        return true;
-    }
-    if (gem_->isCreating(c)) { // user is in the process of creating
-        gem_->executeCmdCreate(c, args);  // pass args only
-        return true;
-    }
-    if (gem_->isJoining(c)) {
-        gem_->executeCmdJoin(c, args); // pass args only
-        return true;
-    }
-    if (gem_->isRestarting(c)) {
-        gem_->handleRestartConfirmation(c, args);
-        return true;
-    }
-    if (!cmd.empty())
-        return router_->route(c, cmd, args);
-    if (gem_->isInSession(c))
-        gem_->executeCmdRoomChat(c, text);
-    else
-        executeCmdLobbyChat(c, text);
-    return true;
-}
-
-// TODO IOMANAGER
-void
-Lobby::exportPendingMessages(std::deque<Message>& outbox) {
-    while (!pending_.empty()) {
-        outbox.push_back(std::move(pending_.front()));
-        pending_.pop_front();
-    }
-}
-
-// -----------------------------------------------------------------------------
-// /help
-// -----------------------------------------------------------------------------
-void Lobby::executeCmdHelp(networking::Connection c) {
-    if (gem_->isInSession(c)) {
-        gem_->executeCmdGameHelp(c); // When in session specific commands, along with regular commands
+void Lobby::onMessage(Connection c, const std::string& text)  {
+    if (webCommands_ && (web_.contains(c) || WebCommands::isHello(text))) {
+        web_.insert(c);
+        webCommands_->handle(c, text);
         return;
     }
-    std::string name = "(unregistered)";
-    if (auto it = registeredConnections_.find(c); it != registeredConnections_.end()) {
-        name = it->second.getName();
-    }
-    TIMESTAMP_OUT("[INFO] User:" << name << " | Use command | /help");
 
-    addPendingMessage(c, "[HELP] Use the following commands: \n"
-    " [Help Commands]                            \n"
-    "  /name            - Change your user name\n"
-    "  /create          - Create a new game\n"
-    "  /join            - Join an existing game by invite code\n"
-    "  /list            - List all public game session rooms\n"
-    "  /help            - Show help message");
+    const std::string line = trimWhitespace(text);
+    if (isUnregistered(c)) { // user is not registered, using '/' commands is not allowed
+        if (line.starts_with('/')) addPendingMessage(c, "[ERROR] Please enter your username first.");
+        else executeCmdName(c, line);
+        return;
+    }
+    if (renaming_.erase(c) > 0) {
+        executeCmdName(c, line);
+        return;
+    }
+    if (gem_->isInConversation(c)) { // user is replying to a question, such as during /create
+        gem_->continueConversation(c, line);
+        return;
+    }
+    if (line.starts_with('/')) {
+        std::istringstream words(line);
+        std::string cmd, args;
+        words >> cmd;
+        std::getline(words, args);
+        if (router_) router_->route(c, cmd, trimWhitespace(args));
+        return;
+    }
+    if (gem_->isInSession(c)) gem_->executeCmdRoomChat(c, line);
+    else executeCmdLobbyChat(c, line);
 }
 
 // -----------------------------------------------------------------------------
-// /name
+// Commands
 // -----------------------------------------------------------------------------
-void
-Lobby::executeCmdName(networking::Connection c, const std::string& nameCandidate) {
-    // If user typed "/name" with no args, we ask them for the new name
-    if (nameCandidate.empty()) {
+
+void Lobby::executeCmdHelp(Connection c) {
+    if (gem_->isInSession(c)) {
+        gem_->executeCmdGameHelp(c); // the commands that are useful inside a session
+        return;
+    }
+    addPendingMessage(c, "[HELP] Commands:\n"
+    "  /create              - Create a new game\n"
+    "  /join <invite code>  - Join a game\n"
+    "  /list                - List the public sessions\n"
+    "  /name <new name>     - Change your username\n"
+    "  /who                 - Show who is online\n"
+    "  /help                - Show this message\n"
+    " Anything else you type is sent to everyone in the lobby.");
+}
+
+void Lobby::executeCmdName(Connection c, const std::string& nameCandidate) {
+    const auto oldName = getName(c);
+    if (nameCandidate.empty() && oldName) {
         renaming_.insert(c);
         addPendingMessage(c, "[NAME] Please enter your new username:");
         return;
     }
-
-    // Handle invalid name
-    if (auto err = validateNameRequest(nameCandidate)) {
-        addPendingMessage(c, *err);
-        addPendingMessage(c, "[NAME] Please enter your new username:");
+    if (auto problem = requestName(c, nameCandidate)) {
+        addPendingMessage(c, "[NAME] " + *problem);
+        if (!oldName) addPendingMessage(c, "[NAME] Please enter your username:");
         return;
     }
-
-    std::string oldName = "";
-    if (auto it = registeredConnections_.find(c); it != registeredConnections_.end()) {
-        oldName = it->second.getName();
-    }
-
-    TIMESTAMP_OUT("[INFO] User:" << (oldName.empty() ? "(unregistered)" : oldName)
-                                 << " | Use command | /name");
-
-    auto result = applyUserName(c, nameCandidate);
-
-    if (oldName != nameCandidate) {
-        TIMESTAMP_OUT("[INFO] User name changed: "
-                      << (oldName.empty() ? "(unregistered)" : oldName)
-                      << " -> " << nameCandidate);
-    }
-
-    if (result == Lobby::NameChangeResult::NewlyRegistered) {
-        announceUserJoined(nameCandidate);
-    }
-    else if (result == Lobby::NameChangeResult::Renamed) {
-        addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
-        broadcastMessage(getOnlineUsersList());
-    }
+    if (oldName) addPendingMessage(c, "[NAME] Your username is now: " + nameCandidate);
+    else broadcastMessage("[LOBBY] " + nameCandidate + " joined the lobby.");
+    broadcastMessage(getOnlineUsersList());
 }
 
-// -----------------------------------------------------------------------------
-// /who
-// -----------------------------------------------------------------------------
-void Lobby::executeCmdWho(networking::Connection c) {
+void Lobby::executeCmdWho(Connection c) {
     addPendingMessage(c, getOnlineUsersList());
 }
 
-// -----------------------------------------------------------------------------
-// /lobby and chat
-// -----------------------------------------------------------------------------
-void
-Lobby::executeCmdLobbyChat(networking::Connection c, const std::string& text) {
-    // In theory will never happen, but kept as a guard (race cases)
-    User* user = getUser(c);
-    if (!user)
+void Lobby::executeCmdLobbyChat(Connection c, const std::string& text) {
+    const auto name = getName(c);
+    if (!name || text.empty()) return;
+    if (text.size() > LONGEST_CHAT) {
+        addPendingMessage(c, "[ERROR] That message is too long.");
         return;
-    std::string userName = user->getName();
-    const std::string line = "[LOBBY] " + userName + ": " + text;
-    broadcastMessage(line);
+    }
+    broadcastMessage("[LOBBY] " + *name + ": " + text);
 }

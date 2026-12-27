@@ -1,0 +1,106 @@
+// Everyone guesses a secret number at the same time. The closest guess wins the round.
+configuration {
+  name: "Guess the Number"
+  player range: (1, 8)
+  audience: true
+  setup: {
+    rounds {
+      kind: integer
+      prompt: "Rounds"
+      range: (1, 10)
+      default: 3
+    }
+    rating {
+      kind: boolean
+      prompt: "Ask everyone to rate the game at the end?"
+      default: true
+    }
+  }
+}
+
+constants {
+  highest: 100
+}
+
+variables {
+  numbers: [],
+  secret: 0,
+  closest: 0,
+  winners: [],
+  late: false
+}
+
+per-player {
+  points: 0,
+  guess: 0,
+  distance: 0,
+  rating: 0
+}
+
+per-audience {}
+
+rules {
+  for round in configuration.rounds.upfrom(1) {
+    numbers <- highest.upfrom(1);
+    shuffle numbers;
+    discard highest - 1 from numbers;
+    for number in numbers { secret <- number; }
+
+    message all "Round {round}: guess the number between 1 and {highest}.";
+    time for 20 at most in late {
+      parallel for player in players {
+        input range to player {
+          prompt: "Your guess?"
+          range: (1, 100)
+          low: "lowest"
+          high: "highest"
+          target: player.guess
+        }
+      }
+    }
+    match late {
+      true => { message all "Time's up!"; }
+    }
+
+    closest <- highest;
+    for player in players {
+      player.distance <- highest;
+      match player.guess != "" {
+        true => {
+          player.distance <- player.guess - secret;
+          match player.distance < 0 {
+            true => { player.distance <- 0 - player.distance; }
+          }
+        }
+      }
+      match player.distance < closest {
+        true => { closest <- player.distance; }
+      }
+    }
+
+    winners <- players.collect(player, player.distance = closest && player.guess != "");
+    message all "The number was {secret}.";
+    match winners.size() > 0 {
+      true => { message all "Closest: {winners}, off by {closest}."; }
+      false => { message all "Nobody guessed."; }
+    }
+    for winner in winners { winner.points <- winner.points + 1; }
+    scores ["points"];
+  }
+
+  match configuration.rating {
+    true => {
+      parallel for player in players {
+        input range to player {
+          prompt: "How was the game?"
+          range: (1, 5)
+          low: "boring"
+          high: "great"
+          target: player.rating
+          timeout: 15
+        }
+      }
+      message all "Ratings: {players.rating}";
+    }
+  }
+}

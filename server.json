@@ -1,0 +1,7 @@
+{
+  "port": 4002,
+  "page": "webchat.html",
+  "games": {
+    "folder": "resources/specs"
+  }
+}

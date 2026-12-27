@@ -12,10 +12,13 @@ add_library(externallibs STATIC
   src/whereami.c
 )
 add_library(adapters
-  src/TreeInterpreter.cpp
-  src/Server.cpp
   src/Client.cpp
-  src/GameSpecification.cpp
+  src/GameCatalog.cpp
+  src/JsonSpecification.cpp
+  src/Server.cpp
+  src/ServerConfig.cpp
+  src/SpecificationTools.cpp
+  src/TreeInterpreter.cpp
 )
 
 
@@ -33,11 +36,9 @@ target_include_directories(adapters
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${boost_variant_SOURCE_DIR}/include
-    ${boost_variant2_SOURCE_DIR}/include
 )
 
-target_link_libraries(adapters PRIVATE core)
+target_link_libraries(adapters PUBLIC core nlohmann_json::nlohmann_json)
 
 if (NETWORKING_EMSCRIPTEN_BUILD)
   target_link_libraries(adapters
@@ -50,21 +51,19 @@ if (NETWORKING_EMSCRIPTEN_BUILD)
   )
 
 else()
-  find_package(Boost 1.72 CONFIG COMPONENTS)
   target_link_libraries(adapters
     PUBLIC
       tree-sitter-socialgaming
       cpp-tree-sitter
       externallibs
     PRIVATE
-      Boost::boost
+      Boost::headers
   )
 endif()
 
 set_target_properties(adapters
                       PROPERTIES
                       LINKER_LANGUAGE CXX
-                      CXX_STANDARD 17
 )
 
 

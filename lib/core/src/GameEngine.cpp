@@ -1,370 +1,167 @@
 #include "GameEngine.h"
-#include "RuleVisitor.h"
 #include <algorithm>
+#include <cctype>
 #include <charconv>
-#include <sstream>
-#include <boost/variant2/variant.hpp>
-#include <unordered_map>
-#include <vector>
+#include "GameSpecification.h"
 
-using Vec = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>;
-using Map = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
+namespace {
 
-bool GameEngine::tryGetString(const ValueTypeWrapper& v, std::string& out) {
-    if (auto p = boost::variant2::get_if<std::string>(&v.value)) { out = *p; return true; }
-    return false;
+constexpr size_t LONGEST_ANSWER = 500;
+
+std::string trim(const std::string& s) {
+    const auto first = s.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return "";
+    return s.substr(first, s.find_last_not_of(" \t\r\n") - first + 1);
 }
 
-bool GameEngine::tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out) {
-    if (auto p = boost::variant2::get_if<Vec>(&v.value)) {
-        if (i >= p->size()) return false;
-        out = (*p)[i].get();
-        return true;
+bool sameText(const std::string& a, const std::string& b) {
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](unsigned char x, unsigned char y) {
+        return std::tolower(x) == std::tolower(y);
+    });
+}
+
+std::optional<int> toNumber(const std::string& text) {
+    int number = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
+    if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
+    return number;
+}
+
+// The choice that an answer means, either by its text or by its position in the list
+std::optional<std::string> pickChoice(const std::vector<std::string>& choices, const std::string& answer) {
+    for (const auto& choice : choices) if (choice == answer) return choice;
+    for (const auto& choice : choices) if (sameText(trim(choice), answer)) return choice;
+    if (const auto position = toNumber(answer); position && *position >= 1 && *position <= static_cast<int>(choices.size())) {
+        return choices[*position - 1];
     }
-    return false;
+    return std::nullopt;
 }
 
-bool GameEngine::tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out) {
-    if (auto p = boost::variant2::get_if<Map>(&v.value)) {
-        auto it = p->find(key);
-        if (it == p->end()) return false;
-        out = it->second.get();
-        return true;
+} // namespace
+
+GameEngine::GameEngine(std::shared_ptr<const GameSpecification> spec, const Settings& settings)
+    : spec_(std::move(spec)), state_(spec_), executer_(state_, this) {
+    state_.setConfiguration(settings);
+}
+
+void GameEngine::addPlayer(const std::string& name) { state_.addPlayer(User(name)); }
+void GameEngine::addAudience(const std::string& name) { state_.addAudience(User(name)); }
+
+void GameEngine::removePerson(const std::string& name) {
+    // Rules that wait for this person see that they are gone, and carry on without them
+    state_.removePlayer(name);
+    state_.removeAudience(name);
+}
+
+void GameEngine::start(TimePoint now) {
+    if (started_) return;
+    started_ = true;
+    task_ = play();
+    tick(now);
+}
+
+Task GameEngine::play() {
+    for (const auto& rule : spec_->rules) {
+        Task task = executer_.run(rule);
+        while (!task.resume()) co_yield Pause{};
     }
-    return false;
 }
 
-
-GameEngine::GameEngine(GameState state, int maxRounds, GatheredConfigs configs)
-    : gameState(state), 
-      maxRounds_(maxRounds),
-      initialConfigs_(configs){
-        gameState.initializeFromSpec();
-        gameState.setPlayerMap(players_);
-        setUpConfigs(configs);
-        buildFromGameState(state);
-}
-
-void GameEngine::setUpConfigs(GatheredConfigs gatheredConfigs){
-    gameState.setConfiguration(gatheredConfigs);
-
-    /*To explain whats going on down below, 
-    this is to account for when something in 
-    rules accesses configuration.rounds*/
-    ValueMap map;
-    map["rounds"] = ValueTypeWrapper{maxRounds_};
-    ValueTypeWrapper config;
-    config.value = map;
-    gameState.setValue("configuration", config);
-
-    ValueList players;
-    ValueTypeWrapper wrappedPlayers;
-    wrappedPlayers.value = players;
-    gameState.setValue("players", wrappedPlayers);
-}
-
-void GameEngine::setUpRules(GameRules rules){
-    gameRules = std::move(rules);
-}
-
-void GameEngine::buildFromGameState(GameState& gameState) {
-
-    //load constants in
-    const ValueTypeWrapper& constants = gameState.getConstants();
-    loadOptionsFromConstants(constants);
-    if (options_.empty()) {
-        options_.push_back("Option");
-        hasBeats_ = false;
-    }
-   
-}   
-
-std::shared_ptr<const GameSpecification>
-GameEngine::getSpecification() const {
-        return gameState.getSpecPtr();
-}
-
-GameEngine::GatheredConfigs
-GameEngine::getInitialConfigs() const {
-    return initialConfigs_;
-}
-
-
-void GameEngine::loadOptionsFromConstants(const ValueTypeWrapper& constants) {
-    ValueTypeWrapper arr;
-    if (!tryField(constants, "weapons", arr)) {
-        hasBeats_ = false;
-        return;
-    }
-
-    for (size_t i = 0;; ++i) {
-        ValueTypeWrapper item;
-        if (!tryIndex(arr, i, item)) break;
-
-        ValueTypeWrapper nameV, beatsV;
-        std::string nameStr;
-        if (!tryField(item, "name", nameV) || !tryGetString(nameV, nameStr)) continue;
-
-        options_.push_back(nameStr);
-
-        std::string beatsStr;
-        if (tryField(item, "beats", beatsV) && tryGetString(beatsV, beatsStr)) {
-            beats_[nameStr] = beatsStr;
-        }
-    }
-
-    hasBeats_ = !beats_.empty();
-}
-
-void GameEngine::start(GameOutput& out) {
-    gameStarted_ = true;
-    currentRound_ = 0;
-    out.publicLines.push_back("Game started. Use /<option> to make a choice.");
-    out.publicLines.push_back("The game result will be repeated twice to ensure players see it clearly.");
-    emitRoundPrompt(out);
-}
-
-bool GameEngine::isGameOver() const {
-    return currentRound_ >= maxRounds_;
-}
-
-void GameEngine::addPlayer(const std::string& name, GameOutput& out) {
-    players_.try_emplace(name, Player{});
-
-    ValueList& list = gameState["players"];
-
-    ValueMap newPlayer;
-    newPlayer["name"] = ValueTypeWrapper{name};
-    newPlayer["wins"] = ValueTypeWrapper{0};
-
-    ValueTypeWrapper wrapped;
-    wrapped.value = newPlayer;
-    list.emplace_back(wrapped);
-
-    auto& perP  = gameState.getPerPlayer();
-    auto& pmap  = GameState::getOrCreateMap(perP);
-    ValueTypeWrapper& playerObj = pmap[name].get();
-    if (!boost::variant2::holds_alternative<Map>(playerObj.value)) {
-        playerObj.value = Map{};
-    }
-    auto& playerMap = boost::variant2::get<Map>(playerObj.value);
-    playerMap["wins"] = ValueTypeWrapper{0};
-}
-
-void GameEngine::removePlayer(const std::string& name, GameOutput& out) {
-    players_.erase(name);
-}
-
-
-void GameEngine::executeRules(std::vector<RuleStructure> rules, GameOutput& output){
-    RuleExecuter executer{gameState};
-    executer.addEngine(*this);
-    executer.addGameOutput(output);
-
+void GameEngine::tick(TimePoint now) {
+    now_ = now;
+    if (!started_ || over_) return;
     try {
-        for (auto& rule : rules) {
-            execute_rule(rule, executer);
-        }
+        if (!task_.resume()) return;
+        show(GameOver{});
+    } catch (const std::exception& e) {
+        for (const auto& question : questions_) show(GamePromptClosed{question.prompt.id, question.prompt.person, true});
+        show(GameOver{e.what()});
     }
-    catch (RuleFlowSignal signal) {
-        if (signal == INPUT_WAITING) {
-            return;
-        } else {
-            std::cout << "Error occurred: " << signal << std::endl;
-        }
-    }
+    over_ = true;
+    questions_.clear();
 }
 
-void GameEngine::applyMove(const std::string& name,
-                           const std::string& move,
-                           GameOutput& out) {
-    auto it = players_.find(name);
-    if (it == players_.end()) {
-        return;
-    }
+std::optional<std::string> GameEngine::answer(const std::string& name, const std::string& text, std::optional<int> id) {
+    const auto question = std::find_if(questions_.begin(), questions_.end(), [&](const Question& q) {
+        return q.prompt.person == name && !q.answer && (!id || q.prompt.id == *id);
+    });
+    if (question == questions_.end()) return "There is no question for you to answer right now.";
+    if (question->until && now_ >= *question->until) return "The time to answer is up.";
 
-    std::string canonicalMove = move;
-
-    auto ieq = [](char a, char b) {
-        return std::tolower(static_cast<unsigned char>(a)) ==
-               std::tolower(static_cast<unsigned char>(b));
-    };
-
-    for (const auto& opt : options_) {
-        if (opt.size() != move.size()) continue;
-        bool same = true;
-        for (std::size_t i = 0; i < opt.size(); ++i) {
-            if (!ieq(opt[i], move[i])) {
-                same = false;
-                break;
-            }
-        }
-        if (same) {
-            canonicalMove = opt;
+    const GamePrompt& prompt = question->prompt;
+    const std::string given = trim(text);
+    std::optional<std::string> accepted;
+    std::string problem;
+    switch (prompt.kind) {
+        case GamePrompt::Kind::Choice:
+        case GamePrompt::Kind::Vote:
+            accepted = pickChoice(prompt.choices, given);
+            problem = "That isn't one of the choices.";
             break;
-        }
-    }
-
-    it->second.choice = canonicalMove;
-
-    {
-        ValueList& playersList = gameState["players"];
-        for (auto& wrapper : playersList) {
-            ValueTypeWrapper& obj = wrapper.get();
-            ValueTypeWrapper tmp;
-            if (tryField(obj, "name", tmp)) {
-                std::string n;
-                if (tryGetString(tmp, n) && n == name) {
-                    obj["weapon"] = ValueTypeWrapper{canonicalMove};
-                    break;
-                }
-            }
-        }
-    }
-    {
-        auto& perP  = gameState.getPerPlayer();
-        auto& pmap  = GameState::getOrCreateMap(perP);
-        ValueTypeWrapper& playerObj = pmap[name].get();
-        if (!boost::variant2::holds_alternative<Map>(playerObj.value)) {
-            playerObj.value = Map{};
-        }
-        auto& playerMap = boost::variant2::get<Map>(playerObj.value);
-        playerMap["weapon"] = ValueTypeWrapper{canonicalMove};
-    }
-
-    out.privateLines[name].push_back("You selected " + canonicalMove);
-
-    bool allChosen = true;
-    for (const auto& kv : players_) {
-        if (!kv.second.choice.has_value()) {
-            allChosen = false;
+        case GamePrompt::Kind::Text:
+            if (!given.empty() && given.size() <= LONGEST_ANSWER) accepted = given;
+            problem = given.empty() ? "The answer is empty." : "That answer is too long.";
             break;
-        }
-    }
-    if (!allChosen) {
-        return;
-    }
-
-    executeRules(gameRules, out);
-    updateScoresFromWinners();
-    clearChoices();
-    ++currentRound_;
-
-    if (isGameOver()) {
-        out.publicLines.push_back("--- GAME OVER ---");
-        out.publicLines.push_back(toString());
-    } else {
-    emitRoundPrompt(out);
-    }
-}
-
-void GameEngine::timer(GameOutput&) {
-}
-
-
-void GameEngine::emitRoundPrompt(GameOutput& out) {
-    winners_.clear();
-    {   // ---- PUBLIC ROUND PROMPT ----
-        std::ostringstream oss;
-        oss <<  "--- ROUND " << (currentRound_ + 1) << " START ---";
-        out.publicLines.push_back(oss.str());
-    }
-        // ---- PRIVATE PLAYER PROMPTS ----
-    for (auto& [name, p] : players_) {
-        std::ostringstream oss;
-        oss << name << ", Choose your weapon! [choices: ";
-        for (size_t i = 0; i < options_.size(); ++i) {
-            if (i) oss << ", ";
-            oss << options_[i];
-        }
-        oss << "]";
-        // send only to that player
-        out.privateLines[name].push_back(oss.str());
-    }
-}
-
-
-void GameEngine::tallyRound(GameOutput& out) {
-}
-
-
-
-void GameEngine::clearChoices() {
-    {
-        ValueList& playersList = gameState["players"];
-        for (auto& wrapper : playersList) {
-            ValueTypeWrapper& obj = wrapper.get();
-            if (auto mapPtr = boost::variant2::get_if<Map>(&obj.value)) {
-                mapPtr->erase("weapon");
+        case GamePrompt::Kind::Range:
+            if (const auto number = toNumber(given); number && *number >= prompt.min && *number <= prompt.max) {
+                accepted = std::to_string(*number);
             }
-        }
+            problem = "The answer should be a whole number from " + std::to_string(prompt.min) +
+                      " to " + std::to_string(prompt.max) + ".";
+            break;
     }
-
-    {
-        auto& perP = gameState.getPerPlayer();
-        auto* mapPtr = boost::variant2::get_if<Map>(&perP.value);
-        if (mapPtr) {
-            for (auto& [name, valWrap] : *mapPtr) {
-                if (auto objMap = boost::variant2::get_if<Map>(&valWrap.get().value)) {
-                    objMap->erase("weapon");
-                }
-            }
-        }
-    }
-
-    for (auto& [name, player] : players_) {
-        player.choice.reset();
-    }
-}
-std::string GameEngine::toString() const {
-    std::vector<std::pair<std::string,int>> table;
-    table.reserve(players_.size());
-    for (auto& kv : players_) table.push_back({kv.first, kv.second.wins});
-    std::sort(table.begin(), table.end(),
-              [](auto& a, auto& b){ return a.second > b.second || (a.second==b.second && a.first<b.first); });
-
-    std::ostringstream oss;
-    oss << "Scores (wins): ";
-    for (size_t i = 0; i < table.size(); ++i) {
-        if (i) oss << " | ";
-        oss << table[i].first << "=" << table[i].second;
-    }
-    return oss.str();
+    if (!accepted) return problem;
+    question->answer = accepted;
+    show(GamePromptClosed{prompt.id, prompt.person, false});
+    return std::nullopt;
 }
 
-void GameEngine::updateScoresFromWinners() {
-    try {
-        ValueTypeWrapper& vars = gameState.getVariables();
-        auto* varsMap = boost::variant2::get_if<Map>(&vars.value);
-        if (!varsMap) return;
-
-        auto it = varsMap->find("winners");
-        if (it == varsMap->end()) return;
-
-        ValueTypeWrapper& winnersVal = it->second.get();
-        auto* winnersList = boost::variant2::get_if<List>(&winnersVal.value);
-        if (!winnersList) return;
-
-        int numWinners = winnersList->size();
-        int numPlayers = players_.size();
-
-        if (numWinners == 0 || numWinners == numPlayers) {
-            return;
-        }
-
-        for (auto& wwrap : *winnersList) {
-            ValueTypeWrapper& pobj = wwrap.get();
-            ValueTypeWrapper nameV;
-            std::string nm;
-
-            if (GameEngine::tryField(pobj, "name", nameV) &&
-                GameEngine::tryGetString(nameV, nm)) {
-                auto pit = players_.find(nm);
-                if (pit != players_.end()) {
-                    pit->second.wins += 1;
-                }
-            }
-        }
-    } catch (...) {
+std::vector<GamePrompt> GameEngine::openPrompts(const std::string& name) const {
+    std::vector<GamePrompt> open;
+    for (const auto& question : questions_) {
+        if (question.prompt.person != name || question.answer) continue;
+        open.push_back(question.prompt);
+        open.back().seconds = secondsLeft(question);
     }
+    return open;
+}
+
+GameOutput GameEngine::takeOutput() { return std::exchange(output_, {}); }
+
+int GameEngine::ask(GamePrompt prompt, std::optional<TimePoint> until) {
+    prompt.id = nextId_++;
+    questions_.push_back({std::move(prompt), until, std::nullopt});
+    Question& question = questions_.back();
+    question.prompt.seconds = secondsLeft(question);
+    if (state_.hasPerson(question.prompt.person)) show(question.prompt);
+    return question.prompt.id;
+}
+
+bool GameEngine::isWaiting(int id) const {
+    const Question* question = findQuestion(id);
+    return question && !question->answer && state_.hasPerson(question->prompt.person);
+}
+
+std::optional<std::string> GameEngine::finish(int id) {
+    Question* question = findQuestion(id);
+    if (!question) return std::nullopt;
+    auto answer = question->answer;
+    if (!answer) show(GamePromptClosed{id, question->prompt.person, true});
+    questions_.erase(questions_.begin() + (question - questions_.data()));
+    return answer;
+}
+
+std::optional<int> GameEngine::secondsLeft(const Question& question) const {
+    if (!question.until) return std::nullopt;
+    const auto left = std::chrono::ceil<std::chrono::seconds>(*question.until - now_).count();
+    return static_cast<int>(std::max<long long>(0, left));
+}
+
+GameEngine::Question* GameEngine::findQuestion(int id) {
+    const auto it = std::find_if(questions_.begin(), questions_.end(), [&](const Question& q) { return q.prompt.id == id; });
+    return it == questions_.end() ? nullptr : &*it;
+}
+
+const GameEngine::Question* GameEngine::findQuestion(int id) const {
+    return const_cast<GameEngine*>(this)->findQuestion(id);
 }

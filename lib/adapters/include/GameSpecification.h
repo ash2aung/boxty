@@ -1,66 +1,61 @@
 #pragma once
-#include <variant>
-#include <unordered_map>
-#include <vector>
-#include <functional>
-#include <string>
-#include <vector>
+#include <climits>
 #include <optional>
-#include <memory>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <variant>
+#include <vector>
+#include "RuleStructure.hpp"
 #include "ValueType.h"
-#include "RuleVisitor.h"
 
-// Base configuration item
+// Base configuration item: one thing the owner sets when creating a game
 struct ConfigItem {
     std::string kind;
     std::string prompt;
-    
-    virtual ~ConfigItem() = default;
 };
 
 struct IntegerConfig : ConfigItem {
-    int rangeMin = 0;
-    int rangeMax = 0;
-    std::string prompt;
+    int rangeMin = INT_MIN;
+    int rangeMax = INT_MAX;
     std::optional<int> defaultValue;
-    
+
     IntegerConfig() { kind = "integer"; }
+    bool hasRange() const { return rangeMin != INT_MIN || rangeMax != INT_MAX; }
 };
 
 struct BooleanConfig : ConfigItem {
     std::optional<bool> defaultValue;
-    
+
     BooleanConfig() { kind = "boolean"; }
 };
 
 struct StringConfig : ConfigItem {
     std::optional<std::string> defaultValue;
-    
+
     StringConfig() { kind = "string"; }
 };
 
 struct EnumConfig : ConfigItem {
     std::unordered_map<std::string, std::string> choices; // key -> description
+    std::vector<std::string> choiceOrder;                 // keys as they appeared in the file
     std::optional<std::string> defaultValue;
-    
+
     EnumConfig() { kind = "enum"; }
 };
 
+// The owner uploads a JSON list of { "question", "answer" }
 struct QuestionAnswerConfig : ConfigItem {
-    std::string jsonFormat; // Expected JSON structure info
-    
     QuestionAnswerConfig() { kind = "question-answer"; }
 };
 
+// The owner uploads a JSON list of { "question", "choices", "answer" }
 struct MultipleChoiceConfig : ConfigItem {
-    std::string jsonFormat; // Expected JSON structure info
-    
     MultipleChoiceConfig() { kind = "multiple-choice"; }
 };
 
+// The owner uploads any JSON
 struct JsonConfig : ConfigItem {
-    std::string jsonFormat; 
-    
     JsonConfig() { kind = "json"; }
 };
 
@@ -75,16 +70,15 @@ using ConfigVariant = std::variant<
     JsonConfig
 >;
 
+// One game, whichever kind of file it came from
 struct GameSpecification{
-    GameSpecification();
     std::string name;
-    std::pair<int, int> player_range;
-    bool audience;
-    bool public_voting;
-    ValueTypeWrapper variables;
-    ValueTypeWrapper constants;
-    ValueTypeWrapper perPlayer;
-    ValueTypeWrapper perAudience;
+    std::pair<int, int> player_range{0, 0};
+    bool audience = false;
+    ValueTypeWrapper variables{ValueType(ValueMap{})};
+    ValueTypeWrapper constants{ValueType(ValueMap{})};
+    ValueTypeWrapper perPlayer{ValueType(ValueMap{})};
+    ValueTypeWrapper perAudience{ValueType(ValueMap{})};
     // maps config name to its definition
     std::unordered_map<std::string, ConfigVariant> setupConfigs;
     // preserves the order of keys as they appeared in the file

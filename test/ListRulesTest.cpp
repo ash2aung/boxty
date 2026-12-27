@@ -12,7 +12,7 @@ protected:
     void SetUp() override
     {
         interpreter = new TreeInterpreter();
-        gameFile = "testListOps.game";
+        gameFile = TEST_SPECS "/testListOps.game";
     }
 
     void TearDown() override

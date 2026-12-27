@@ -1,10 +1,21 @@
 #pragma once
+#include <optional>
+#include <string>
+#include <utility>
 #include "ExpressionEval.h"
 
+// Who a message or a vote is for
+struct Recipients {
+    enum class Kind {
+        Everyone,   // the main screen, every player and the audience
+        MainScreen, // only the shared screen
+        People      // whoever the expression gives
+    } kind = Kind::Everyone;
+    Expression people;
+};
 
 struct MessageRule {
-    // "all" or an expression evaluating to a list of players
-    std::variant<std::string, Expression> target; 
+    Recipients target;
     Expression content;
 };
 
@@ -26,14 +37,17 @@ struct InputTextRule {
 struct InputRangeRule {
     std::string player;
     Expression prompt;
-    std::pair<int, int> range; 
+    std::pair<int, int> range;
+    std::optional<Expression> lowLabel;
+    std::optional<Expression> highLabel;
     std::string targetVar;
     std::optional<Expression> timeout;
 };
 
+// The target becomes a map from each choice to its number of votes
 struct InputVoteRule {
-    // players can be "all" or expression
-    std::variant<std::string, Expression> players;
+    Recipients players;
+    bool anonymous = false; // when false, the main screen shows who voted for what
     Expression prompt;
     Expression choices;
     std::string targetVar;

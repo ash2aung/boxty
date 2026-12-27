@@ -11,7 +11,7 @@ protected:
     void SetUp() override
     {
         interpreter = new TreeInterpreter();
-        gameFile = "RockPaperScissors.game";
+        gameFile = TEST_SPECS "/RockPaperScissors.game";
     }
 
     void TearDown() override
@@ -54,7 +54,7 @@ TEST_F(ExpressionEvalTest, SingleVariableInterpolation)
     
     // Set up a variable
     ValueTypeWrapper& variables = gs->getVariables();
-    Map& varMap = boost::variant2::get<Map>(variables.value);
+    ValueMap& varMap = boost::variant2::get<ValueMap>(variables.value);
     ValueTypeWrapper roundValue(5);
     varMap["round"] = boost::recursive_wrapper<ValueTypeWrapper>(roundValue);
     
@@ -82,7 +82,7 @@ TEST_F(ExpressionEvalTest, MultipleVariableInterpolation)
     
     // Set up variables
     ValueTypeWrapper& variables = gs->getVariables();
-    Map& varMap = boost::variant2::get<Map>(variables.value);
+    ValueMap& varMap = boost::variant2::get<ValueMap>(variables.value);
     
     ValueTypeWrapper roundValue(3);
     ValueTypeWrapper maxRoundsValue(10);
@@ -114,9 +114,9 @@ TEST_F(ExpressionEvalTest, CompoundExpressionInterpolation)
     
     // Set up a player map with a name
     ValueTypeWrapper& variables = gs->getVariables();
-    Map& varMap = boost::variant2::get<Map>(variables.value);
+    ValueMap& varMap = boost::variant2::get<ValueMap>(variables.value);
     
-    Map playerMap;
+    ValueMap playerMap;
     ValueTypeWrapper nameValue("Alice");
     playerMap["name"] = boost::recursive_wrapper<ValueTypeWrapper>(nameValue);
     ValueTypeWrapper playerWrapper(playerMap);
@@ -146,7 +146,7 @@ TEST_F(ExpressionEvalTest, InterpolationWithDifferentTypes)
     
     // Set up variables of different types
     ValueTypeWrapper& variables = gs->getVariables();
-    Map& varMap = boost::variant2::get<Map>(variables.value);
+    ValueMap& varMap = boost::variant2::get<ValueMap>(variables.value);
     
     ValueTypeWrapper intValue(42);
     ValueTypeWrapper boolValue(true);
@@ -176,22 +176,17 @@ TEST_F(ExpressionEvalTest, InterpolationWithDifferentTypes)
 }
 
 
-// NOTE: Currently no failure occurs if a nonexistant variable is accessed.
-// TEST_F(ExpressionEvalTest, InterpolationThrowsOnMissingVariable)
-// {
-//     GameSpecification spec = interpreter->createSpecification(gameFile);
-//     auto gs = std::make_shared<GameState>(std::make_shared<const GameSpecification>(spec));
-    
-//     ExpressionEvaluator eval(*gs);
-    
-//     // Create string with non-existent variable
-//     StringLiteralExpression strExpr;
-//     strExpr.rawText = "Value: {nonExistent}";
-//     strExpr.interpolations.push_back({7, "nonExistent"});
-    
-//     Expression expr;
-//     expr.type = strExpr;
-    
-//     // Should throw when trying to evaluate non-existent variable
-//     EXPECT_THROW(evaluateExpression(expr, eval), std::runtime_error);
-// }
+TEST_F(ExpressionEvalTest, InterpolationThrowsOnMissingVariable)
+{
+    GameSpecification spec = interpreter->createSpecification(gameFile);
+    auto gs = std::make_shared<GameState>(std::make_shared<const GameSpecification>(spec));
+    ExpressionEvaluator eval(*gs);
+
+    StringLiteralExpression strExpr;
+    strExpr.rawText = "Value: {nonExistent}";
+    strExpr.interpolations.push_back({7, "nonExistent"});
+
+    Expression expr;
+    expr.type = strExpr;
+    EXPECT_THROW(evaluateExpression(expr, eval), std::runtime_error);
+}

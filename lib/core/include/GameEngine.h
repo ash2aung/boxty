@@ -1,79 +1,69 @@
 #pragma once
-#include <string>
-#include <vector>
-#include <unordered_map>
-#include <unordered_set>
-#include <optional>
 #include <memory>
-#include <utility>
-#include "TreeInterpreter.h"
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <vector>
+#include "GameOutput.h"
 #include "GameState.h"
+#include "RuleVisitor.h"
+#include "Task.h"
 
-struct GameOutput {
-    std::vector<std::string> publicLines; // Send to session
-    std::unordered_map<std::string, std::vector<std::string>> privateLines;
-    //TODO lines for only players -> no spectators
-};
-
-class GameEngine {
-    using GatheredConfigs = std::unordered_map<std::string, ValueTypeWrapper>;
-    using GameRules = std::vector<RuleStructure>;
+// Runs one game from its first rule to its last. It knows nothing about connections: people are
+// names, what they should see comes out of takeOutput(), and the caller says what time it is.
+class GameEngine : private RuleHost {
 public:
+    using Settings = std::unordered_map<std::string, ValueTypeWrapper>;
 
-    explicit GameEngine(GameState state, int maxRounds, GatheredConfigs configs);
-    void setUpRules(GameRules);
-    void executeRules(std::vector<RuleStructure> rules);
-    void executeRules(std::vector<RuleStructure> rules, GameOutput& out);
-    void buildFromGameState(GameState& state);
-    //sets up configuration in GameState
-    void setUpConfigs(GatheredConfigs gatheredConfigs);
-    void start(GameOutput& out);
-    bool isGameOver() const;
-    bool hasGameStarted() const {    return gameStarted_;    }
+    explicit GameEngine(std::shared_ptr<const GameSpecification> spec, const Settings& settings = {});
+    GameEngine(const GameEngine&) = delete;
+    GameEngine& operator=(const GameEngine&) = delete;
 
-    void addPlayer(const std::string& name, GameOutput& out);
-    void removePlayer(const std::string& name, GameOutput& out);
-    void applyMove(const std::string& name, const std::string& move, GameOutput& out);
-    void timer(GameOutput& out);
+    void addPlayer(const std::string& name);
+    void addAudience(const std::string& name);
+    void removePerson(const std::string& name);
 
-    int getCurrentRound() const {    return currentRound_;    }
+    void start(TimePoint now);
+    // Carries on with every rule that no longer has to wait. Call this often.
+    void tick(TimePoint now);
+    // Answers a person's oldest open question, or the one with the given id.
+    // Returns what was wrong with the answer, or nothing when it was accepted.
+    std::optional<std::string> answer(const std::string& name, const std::string& text,
+                                      std::optional<int> id = std::nullopt);
 
-    const std::unordered_map<std::string, Player>& getPlayers() const { return players_; }
-
-    std::vector<std::string> getAvailableMoves() const {    return options_;    }
-
-    std::string toString() const;
-
-    GatheredConfigs getInitialConfigs() const;
-    std::shared_ptr<const GameSpecification> getSpecification() const;
-
-    static bool tryGetString(const ValueTypeWrapper& v, std::string& out);
-    static bool tryIndex(const ValueTypeWrapper& v, size_t i, ValueTypeWrapper& out);
-    static bool tryField(const ValueTypeWrapper& v, const std::string& key, ValueTypeWrapper& out);
-private:
-    GameState gameState; 
-        // Must come before maxRounds_ to match the constructor argList to resolve warnings
-    
-    int maxRounds_ = 1;
-    std::string roundsPrompt_;
-    std::vector<std::string> options_;
-    std::unordered_map<std::string, std::string> beats_;
-    bool hasBeats_ = false;
-
-    int currentRound_ = 0;
-    std::unordered_map<std::string, Player> players_;
-    std::vector<std::string> winners_;
-    GameRules gameRules;
+    bool hasStarted() const { return started_; }
+    bool isOver() const { return over_; }
+    // The questions a person still has to answer, with the time that is left
+    std::vector<GamePrompt> openPrompts(const std::string& name) const;
+    GameOutput takeOutput();
+    const GameState& state() const { return state_; }
 
 private:
-    void buildFromSpec(const GameSpecification& spec, int maxRounds);
-    void emitRoundPrompt(GameOutput& out);
-    void tallyRound(GameOutput& out);
-    void clearChoices();
-    void loadOptionsFromConstants(const ValueTypeWrapper& constants);
-    void updateScoresFromWinners();
+    struct Question {
+        GamePrompt prompt;
+        std::optional<TimePoint> until;
+        std::optional<std::string> answer;
+    };
 
-    bool gameStarted_ = false;
+    TimePoint now() const override { return now_; }
+    void show(GameEvent event) override { output_.events.push_back(std::move(event)); }
+    int ask(GamePrompt prompt, std::optional<TimePoint> until) override;
+    bool isWaiting(int id) const override;
+    std::optional<std::string> finish(int id) override;
 
-    GatheredConfigs initialConfigs_;
+    Task play();
+    std::optional<int> secondsLeft(const Question& question) const;
+    Question* findQuestion(int id);
+    const Question* findQuestion(int id) const;
+
+    std::shared_ptr<const GameSpecification> spec_;
+    GameState state_;
+    TimePoint now_{};
+    bool started_ = false;
+    bool over_ = false;
+    int nextId_ = 1;
+    std::vector<Question> questions_; // oldest first
+    GameOutput output_;
+    RuleExecuter executer_;
+    Task task_; // last, because it uses everything above
 };

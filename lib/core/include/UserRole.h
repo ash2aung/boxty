@@ -1,6 +1,0 @@
-#ifndef BOXTY_USERROLE_H
-#define BOXTY_USERROLE_H
-
-
-
-#endif //BOXTY_USERROLE_H

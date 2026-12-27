@@ -1,0 +1,219 @@
+{
+  "configuration": {
+    "name": "Best Answer",
+    "player count": {
+      "min": 3,
+      "max": 8
+    },
+    "audience": true,
+    "setup": {
+      "Rounds": {
+        "kind": "integer",
+        "prompt": "Rounds",
+        "range": {
+          "min": 1,
+          "max": 6
+        },
+        "default": 3
+      },
+      "SecretVotes": {
+        "kind": "boolean",
+        "prompt": "Keep votes secret?",
+        "default": true
+      }
+    }
+  },
+  "constants": {
+    "topics": [
+      "The worst thing to say in a job interview",
+      "A terrible name for a boat",
+      "What the fridge does when nobody is looking",
+      "The first sentence of the worst novel ever written",
+      "A law that should exist but doesn't",
+      "The real reason the dinosaurs died out",
+      "A bad thing to find in your backpack",
+      "The least useful superpower"
+    ]
+  },
+  "variables": {
+    "deck": [],
+    "topic": [],
+    "written": [],
+    "answers": [],
+    "votes": {},
+    "round": 0
+  },
+  "per-player": {
+    "points": 0,
+    "text": ""
+  },
+  "per-audience": {},
+  "rules": [
+    {
+      "rule": "extend",
+      "target": "deck",
+      "list": "topics"
+    },
+    {
+      "rule": "shuffle",
+      "list": "deck"
+    },
+    {
+      "rule": "loop",
+      "until": "round == configuration.Rounds",
+      "rules": [
+        {
+          "rule": "add",
+          "to": "round",
+          "value": 1
+        },
+        {
+          "rule": "assign",
+          "to": "topic",
+          "value": "[]"
+        },
+        {
+          "rule": "deal",
+          "from": "deck",
+          "to": "topic",
+          "count": 1
+        },
+        {
+          "rule": "global-message",
+          "value": "Round {round} of {configuration.Rounds}: {topic}"
+        },
+        {
+          "rule": "parallelfor",
+          "list": "players",
+          "element": "player",
+          "rules": [
+            {
+              "rule": "input-text",
+              "to": "player",
+              "prompt": "{topic}",
+              "result": "player.text",
+              "timeout": 60
+            }
+          ]
+        },
+        {
+          "rule": "assign",
+          "to": "written",
+          "value": "players.collect(player, player.text != '')"
+        },
+        {
+          "rule": "when",
+          "cases": [
+            {
+              "condition": "written.size < 2",
+              "rules": [
+                {
+                  "rule": "global-message",
+                  "value": "Not enough answers to vote on."
+                }
+              ]
+            },
+            {
+              "condition": true,
+              "rules": [
+                {
+                  "rule": "assign",
+                  "to": "answers",
+                  "value": "written.text"
+                },
+                {
+                  "rule": "shuffle",
+                  "list": "answers"
+                },
+                {
+                  "rule": "foreach",
+                  "list": "answers",
+                  "element": "answer",
+                  "rules": [
+                    {
+                      "rule": "global-message",
+                      "value": "“{answer}”"
+                    }
+                  ]
+                },
+                {
+                  "rule": "switch",
+                  "value": "configuration.SecretVotes",
+                  "cases": [
+                    {
+                      "case": true,
+                      "rules": [
+                        {
+                          "rule": "input-vote",
+                          "to": [
+                            "players",
+                            "audience"
+                          ],
+                          "prompt": "Which answer is best?",
+                          "choices": "answers",
+                          "result": "votes",
+                          "timeout": 30,
+                          "anonymous": true
+                        }
+                      ]
+                    },
+                    {
+                      "case": false,
+                      "rules": [
+                        {
+                          "rule": "input-vote",
+                          "to": [
+                            "players",
+                            "audience"
+                          ],
+                          "prompt": "Which answer is best?",
+                          "choices": "answers",
+                          "result": "votes",
+                          "timeout": 30
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "rule": "foreach",
+                  "list": "votes",
+                  "element": "vote",
+                  "rules": [
+                    {
+                      "rule": "foreach",
+                      "list": "written.collect(player, player.text == vote.name)",
+                      "element": "player",
+                      "rules": [
+                        {
+                          "rule": "add",
+                          "to": "player.points",
+                          "value": "vote.value"
+                        },
+                        {
+                          "rule": "global-message",
+                          "value": "{player.name} wrote “{vote.name}”. Votes: {vote.value}"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "rule": "timer",
+          "duration": 5,
+          "mode": "exact",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "rule": "scores",
+      "score": "points",
+      "ascending": false
+    }
+  ]
+}

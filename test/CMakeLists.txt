@@ -1,52 +1,30 @@
-enable_testing()
-
 add_executable(AllTests
-    TestTreeInterpreter.cpp
     ExpressionEvalTest.cpp
-    ListOpsTest.cpp
-    ListAttributesTest.cpp
-    ListRulesTest.cpp
-    TestUser.cpp
-    TimerTest.cpp
+    ExpressionParserTest.cpp
+    GameCatalogTest.cpp
+    GameEngineTest.cpp
+    GameEngineManagerTest.cpp
     GameStateTest.cpp
-    #ControlStructuresTest.cpp
+    JsonSpecificationTest.cpp
+    ListAttributesTest.cpp
+    ListOpsTest.cpp
+    ListRulesTest.cpp
     TestLobby.cpp
-    TestCommandLeave.cpp
-    TestScoresRule.cpp
-    FakedScoresRule.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/ListOps.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngine.cpp
-    ${CMAKE_SOURCE_DIR}/lib/adapters/src/TreeInterpreter.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/User.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/Lobby.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/Timer.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/GameState.cpp
-    ${CMAKE_SOURCE_DIR}/lib/core/src/GameEngineManager.cpp
-    ${CMAKE_SOURCE_DIR}/test/FakedScoresRule.cpp
+    TestTreeInterpreter.cpp
+    WebCommandsTest.cpp
 )
 
-
-target_link_libraries(AllTests PRIVATE 
+target_link_libraries(AllTests PRIVATE
     GTest::gtest_main
     core
     adapters
-    spdlog::spdlog 
-    fmt::fmt
 )
 
-
-target_include_directories(AllTests
-    PRIVATE
-        ${CMAKE_SOURCE_DIR}/lib/core/include
-        ${CMAKE_SOURCE_DIR}/lib/adapters/include
-        ${CMAKE_SOURCE_DIR}/lib/networking/include
-        ${boost_variant_SOURCE_DIR}/include
-        ${boost_variant2_SOURCE_DIR}/include
+# The tests read their own games from test/specs, and check every game that comes with the server
+target_compile_definitions(AllTests PRIVATE
+    TEST_SPECS="${CMAKE_CURRENT_SOURCE_DIR}/specs"
+    SHIPPED_SPECS="${PROJECT_SOURCE_DIR}/resources/specs"
 )
 
-
-target_compile_definitions(AllTests PRIVATE UNIT_TEST)
 include(GoogleTest)
 gtest_discover_tests(AllTests)

@@ -1,100 +1,75 @@
 #pragma once
 
-#include "Server.h"
-#include "GameState.h"
-
-#include <unordered_set>
-#include <unordered_map>
-#include <string>
 #include <deque>
-#include <vector>
-
+#include <memory>
 #include <optional>
-#include <functional>
+#include <string>
+#include <vector>
+#include "GameEngine.h"
+#include "Server.h"
 
-namespace networking { struct Message; }
+// What somebody does in a session. The owner creates and controls the game on the main screen
+// without being a player. They can join their own game as well if they want to play.
+enum class SeatRole { MainScreen, Player, Audience };
 
+struct Seat {
+    std::string name;
+    SeatRole role = SeatRole::Player;
+    bool isOwner = false;
+    std::optional<networking::Connection> connection; // empty while they are reconnecting
+    std::string token;                                // proves who they are when they reconnect
+    TimePoint awaySince{};
+    std::deque<std::string> recent;                   // what a web client shows again after reconnecting
 
+    bool seesMainScreen() const { return isOwner || role == SeatRole::Audience; }
+};
 
-// Each room is identified by a unique code_ (currently also used as the invite code).
-// There are three roles: owner, player, and audience.
-// owner_ is the creator/owner of the room (has privileges such as starting or closing the session).
-// players_ stores the connections of "players"; audiences_ stores the connections of "audiences".
-// This class currently only provides query and modification interfaces for GameSessionManager / Lobby. You can consider this as a API (or internal class interface).
+// What the owner picks when they create a game
+struct SessionOptions {
+    std::string gameFile;
+    std::shared_ptr<const GameSpecification> spec;
+    int maxPlayers = 0;
+    bool isPublic = true;
+    GameEngine::Settings settings;
+};
 
-// Originally, GameSession and GameSessionManager were two classes in the same .cpp file.
-// Based on the design, I split them into separate files. However, I found that most of the concrete logic is still handled by GameSessionManager.
-// ---
-// I'm also still unsure how to implement the game configuration, so the limitation of player count and number of rounds are still placeholders. 
-// According to the intended flow, when a user creates a room they must configure it first, and only then can other users join. 
-// For example, the user might set a maximum of 3 players and 5 rounds; then the session is created, and those limits should be enforced. 
-// Again I'm not yet clear on how to implement this configuration in practice.
-
-
+// One room, found by its invite code. It holds the people and the game they are playing.
 class GameSession {
 public:
     using Connection = networking::Connection;
+    enum class State { Waiting, Playing, Over };
 
-    void setAudienceAllowed(bool allowed) { audienceAllowed_ = allowed; }
-    bool audienceAllowed() const { return audienceAllowed_; }
-    std::vector<Connection> getAudience() const {    return std::vector<Connection>(audiences_.begin(), audiences_.end());    }
+    GameSession(std::string code, SessionOptions options)
+        : code_(std::move(code)), options_(std::move(options)) {}
 
+    const std::string& code() const { return code_; }
+    const SessionOptions& options() const { return options_; }
+    const GameSpecification& spec() const { return *options_.spec; }
+    State state() const;
+    GameEngine* engine() { return engine_.get(); }
 
+    std::vector<Seat>& seats() { return seats_; }
+    const std::vector<Seat>& seats() const { return seats_; }
+    Seat* find(Connection c);
+    Seat* find(const std::string& name);
+    Seat* owner();
+    int count(SeatRole role) const;
 
-    GameSession() = default;
+    // These return what went wrong, or nothing when it worked
+    std::optional<std::string> whyCantJoin(SeatRole role) const;
+    std::optional<std::string> start(TimePoint now);
 
-    // Creates a session with the specified `code` and `owner`;
-    // at the same time, automatically adds the `owner` to the player set (players_) to ensure the owner is inside the room (Owner are also player).
-    GameSession(std::string code,
-        Connection owner, 
-        int maxPlayers, 
-        int maxRounds, 
-        bool roomVisibility);
-
-    const std::string& code() const { return code_; } // Retrieves the session's invite code / ID (Currently are same).
-    Connection owner() const { return owner_; } // Retrieves the session owner's connection.
-
-    bool has(Connection c) const { // Checks whether a given connection(user) is in this session
-        return players_.count(c) || audiences_.count(c);
-    }
-
-    void addPlayer(Connection c) { players_.insert(c); } // Adds a connection(user) to the "player" set
-    void addAudience(Connection c) { audiences_.insert(c); } // Adds a connection(user) to the "audience" set
-    void remove(Connection c) { // Removes a connection(user) from the session
-        players_.erase(c);
-        audiences_.erase(c);
-    }
-    
-    // Checks whether the session is empty
-    bool empty() const {
-        return players_.empty() && audiences_.empty();
-    }
-
-	bool isPlayer(Connection c) const {
-    	return players_.count(c) > 0;
-	}
-
-    std::size_t playersCount()   const { return players_.size(); } // Gets the number of players.
-    std::size_t audiencesCount() const { return audiences_.size(); } // Gets the number of audiences.
-
-    void setRoomVisibility(bool v);
-    bool getRoomVisibility() const;
-
-    int maxPlayers() const { return maxPlayers_; }
-    int maxRounds() const { return maxRounds_; }
-
-    std::vector<Connection> getPlayerConnections() const {
-        return std::vector<Connection>(players_.begin(), players_.end());
-    }
-
+    Seat& add(Seat seat);
+    // Gives the owner a second role, so they can play their own game
+    void setRole(Seat& seat, SeatRole role);
+    // Returns true when the game had to stop, because too few players are left
+    bool remove(const std::string& name);
+    // Ends the current game, so a new one can start with the same people and settings
+    void reset() { engine_.reset(); }
 
 private:
-    std::string code_; // The session's invite code / ID (Currently are same)
-    Connection owner_{}; // The connection of the session owner.
-    std::unordered_set<Connection, networking::ConnectionHash> players_; // set of players
-    std::unordered_set<Connection, networking::ConnectionHash> audiences_; // set of audiences
-    int maxPlayers_ = 0;
-    int maxRounds_ = 0;
-    bool audienceAllowed_ = true;
-    bool roomVisibility_ = true;
+    std::string code_;
+    SessionOptions options_;
+    std::vector<Seat> seats_;
+    std::unique_ptr<GameEngine> engine_; // empty until the owner starts the game
 };

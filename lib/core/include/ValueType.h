@@ -1,29 +1,34 @@
 #pragma once
-#include <algorithm>
-#include <vector>
-#include <string>
-#include <unordered_map>
-#include <map>
-#include <variant>
-#include <ranges>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <typeinfo>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 #include <boost/variant2/variant.hpp>
 #include <boost/variant/recursive_wrapper.hpp>
 
 template<typename... Ts>
-struct Overload : Ts... { 
-    using Ts::operator()...; 
+struct Overload : Ts... {
+    using Ts::operator()...;
 };
 
 template<typename... Ts>
 Overload(Ts...) -> Overload<Ts...>;
 
-//struct Value;
 struct ValueTypeWrapper;
 
 using ValueList = std::vector<boost::recursive_wrapper<ValueTypeWrapper>>;
 using ValueMap = std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>;
+
+// A player or an audience member. Every other value is copied when it is stored somewhere new,
+// but a person is shared: `winners` and `players` hold the same people, so
+// `winner.wins <- winner.wins + 1` changes the player's own score.
+struct PersonRef {
+    std::shared_ptr<ValueMap> fields;
+};
 
 using ValueType = boost::variant2::variant<
     int,
@@ -31,7 +36,8 @@ using ValueType = boost::variant2::variant<
     bool,
     std::string,
     ValueList,
-    ValueMap
+    ValueMap,
+    PersonRef
 >;
 
 struct ValueTypeWrapper{
@@ -72,7 +78,7 @@ struct ValueTypeWrapper{
     ValueTypeWrapper(const char* value) : value(std::string(value)) {}
 
     template <typename T>
-    T 
+    T
     getType() const {
         if (!boost::variant2::holds_alternative<T>(value)) {
             throw std::bad_cast();
@@ -80,11 +86,23 @@ struct ValueTypeWrapper{
         return boost::variant2::get<T>(value);
     }
 
+    // The fields of a map or a person, or nullptr for any other value.
+    Map* fields();
+    const Map* fields() const;
+    // The items of a list, or nullptr for any other value.
+    List* items();
+    const List* items() const;
+    bool isPerson() const;
+
     // Helper methods
     static bool equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b);
     static bool lessThan(const ValueTypeWrapper& a, const ValueTypeWrapper& b);
     static std::string toString(const ValueTypeWrapper& value);
-
+    // How a value reads inside a message: lists are joined with commas, and people and named
+    // things are shown by their name.
+    static std::string toDisplay(const ValueTypeWrapper& value);
+    // What the value is, for error messages: "a list", "a number"...
+    static std::string kindOf(const ValueTypeWrapper& value);
 };
 
 // inline because method is not part of the class and will be defined in multiple files
@@ -111,30 +129,3 @@ ValueTypeWrapper::List WrapList(Ts&&... values) {
     (list.emplace_back(ValueTypeWrapper(std::forward<Ts>(values))), ...);
     return list;
 }
-
-struct OldValueType {
-    using NonMapValue = std::variant<
-        int, 
-        double,
-        bool, 
-        std::string
-    >;
-    using MapType = std::map<std::string, NonMapValue>;
-
-    // What Value can be is subject to change. The list of types may be inaccurate
-    using Value = std::variant<
-        int, 
-        double, 
-        bool,
-        std::string,
-        MapType
-    >;
-
-    using List = std::vector<Value>;
-
-    // Helper functions
-    static bool compareValues(const Value& a, const Value& b);
-    static bool compareByKey(const Value& a, const Value& b, const std::string& key);
-    static std::string toString(const Value& v);
-    static std::string getKey(const Value& v, const std::string& key);
-};

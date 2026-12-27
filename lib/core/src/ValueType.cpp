@@ -1,5 +1,6 @@
 #include "ValueType.h"
-#include <spdlog/spdlog.h>
+#include <algorithm>
+#include <vector>
 
 const ValueTypeWrapper& ValueTypeWrapper::operator[](const int index) const {
     if (!boost::variant2::holds_alternative<List>(value)) {
@@ -34,23 +35,22 @@ const ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) con
 }
 
 ValueTypeWrapper& ValueTypeWrapper::operator[](const std::string& key) {
-    if (!boost::variant2::holds_alternative<Map>(value)) {
+    Map* map = fields();
+    if (!map) {
         throw std::runtime_error("ValueTypeWrapper: value is not a map");
     }
 
-    auto& map = boost::variant2::get<Map>(value);
-
-    return map[key].get();
+    return (*map)[key].get();
 }
 
 const ValueTypeWrapper& ValueTypeWrapper::at(const std::string& key) const {
-    if (!boost::variant2::holds_alternative<Map>(value)) {
+    const Map* map = fields();
+    if (!map) {
         throw std::runtime_error("ValueTypeWrapper: value is not a map");
     }
 
-    auto& map = boost::variant2::get<Map>(value);
-    auto it = map.find(key);
-    if (it == map.end()) {
+    auto it = map->find(key);
+    if (it == map->end()) {
         throw std::runtime_error("ValueTypeWrapper: Key " + key + " does not exist in map");
     }
 
@@ -129,7 +129,7 @@ ValueTypeWrapper::operator List&(){
 }
 
 ValueTypeWrapper::operator Map() const{
-     if (const Map *val = boost::variant2::get_if<Map>(&value))
+     if (const Map *val = fields())
 
     {
         return *val;
@@ -141,7 +141,7 @@ ValueTypeWrapper::operator Map() const{
 }
 
 ValueTypeWrapper::operator const Map&() const{
-   if (const Map *val = boost::variant2::get_if<Map>(&value))
+   if (const Map *val = fields())
     {
         return *val;
     }
@@ -152,7 +152,7 @@ ValueTypeWrapper::operator const Map&() const{
 }
 
 ValueTypeWrapper::operator Map&(){
-   if (auto *val = boost::variant2::get_if<Map>(&value))
+   if (auto *val = fields())
     {
         return *val;
     }
@@ -179,275 +179,158 @@ bool ValueTypeWrapper::operator==(const ValueTypeWrapper& value) const {
 
 // Helper methods
 
-bool ValueTypeWrapper::isEmptyMap() const{
-    if (const auto *val = boost::variant2::get_if<std::unordered_map<std::string, boost::recursive_wrapper<ValueTypeWrapper>>>(&value)){
-        return val->empty();
-    }
-    return false;
+ValueMap* ValueTypeWrapper::fields() {
+    if (auto* person = boost::variant2::get_if<PersonRef>(&value)) return person->fields.get();
+    return boost::variant2::get_if<Map>(&value);
 }
 
+const ValueMap* ValueTypeWrapper::fields() const {
+    if (auto* person = boost::variant2::get_if<PersonRef>(&value)) return person->fields.get();
+    return boost::variant2::get_if<Map>(&value);
+}
+
+ValueList* ValueTypeWrapper::items() { return boost::variant2::get_if<List>(&value); }
+const ValueList* ValueTypeWrapper::items() const { return boost::variant2::get_if<List>(&value); }
+
+bool ValueTypeWrapper::isPerson() const {
+    return boost::variant2::holds_alternative<PersonRef>(value);
+}
+
+bool ValueTypeWrapper::isEmptyMap() const {
+    const Map* map = fields();
+    return map && map->empty();
+}
+
+namespace {
+
+const double* numberOf(const ValueTypeWrapper& v, double& store) {
+    if (auto* i = boost::variant2::get_if<int>(&v.value)) { store = *i; return &store; }
+    if (auto* d = boost::variant2::get_if<double>(&v.value)) { store = *d; return &store; }
+    return nullptr;
+}
+
+// Maps are unordered, so anything that shows or compares one goes through its sorted keys.
+std::vector<std::string> sortedKeys(const ValueMap& map) {
+    std::vector<std::string> keys;
+    keys.reserve(map.size());
+    for (const auto& [key, _] : map) keys.push_back(key);
+    std::sort(keys.begin(), keys.end());
+    return keys;
+}
+
+std::string numberText(double v) {
+    std::ostringstream oss;
+    oss << v;
+    return oss.str();
+}
+
+} // namespace
+
 bool ValueTypeWrapper::equals(const ValueTypeWrapper& a, const ValueTypeWrapper& b) {
-    const auto& valueA = a.value;
-    const auto& valueB = b.value;
-
-    if (valueA.index() != valueB.index()) {
-        spdlog::warn("ValueTypeWrapper::equals: values are not the same type");
-
-        return false;
-    }
+    double numA = 0, numB = 0;
+    if (numberOf(a, numA) && numberOf(b, numB)) return numA == numB;
+    if (a.value.index() != b.value.index()) return false;
 
     return boost::variant2::visit(Overload{
-        [&](int valA) { 
-            return valA == boost::variant2::get<int>(valueB); 
-        },
-        [&](double valA) { 
-            return valA == boost::variant2::get<double>(valueB); 
-        },
-        [&](bool valA) { 
-            return valA == boost::variant2::get<bool>(valueB); 
-        },
-        [&](const std::string& valA) { 
-            return valA == boost::variant2::get<std::string>(valueB); 
-        },
         [&](const List& listA) {
-            const auto& listB = boost::variant2::get<List>(valueB);
-            if (listA.size() != listB.size()) {
-                return false;
-            }
-            for (const auto& [i, wrappedA] : listA | std::views::enumerate) {
-                if (!equals(wrappedA.get(), listB[i].get())) {
-                    return false;
-                }
-            }
-            return true;
+            const auto& listB = *b.items();
+            return std::equal(listA.begin(), listA.end(), listB.begin(), listB.end(),
+                [](const auto& x, const auto& y) { return equals(x.get(), y.get()); });
         },
         [&](const Map& mapA) {
-            const auto& mapB = boost::variant2::get<Map>(valueB);
-            if (mapA.size() != mapB.size()) {
-                return false;
-            }
-            for (const auto& [key, valA] : mapA) {
-                auto it = mapB.find(key);
-                if (it == mapB.end() || !equals(valA.get(), it->second.get())) {
-                    return false;
-                }
-            }
-            return true;
-        }
-    }, valueA);
+            const auto& mapB = *b.fields();
+            if (mapA.size() != mapB.size()) return false;
+            return std::all_of(mapA.begin(), mapA.end(), [&](const auto& entry) {
+                auto it = mapB.find(entry.first);
+                return it != mapB.end() && equals(entry.second.get(), it->second.get());
+            });
+        },
+        // Two people are equal only when they are the same person.
+        [&](const PersonRef& person) {
+            return person.fields == boost::variant2::get<PersonRef>(b.value).fields;
+        },
+        [&]<typename T>(const T& valA) { return valA == boost::variant2::get<T>(b.value); }
+    }, a.value);
 }
 
 bool ValueTypeWrapper::lessThan(const ValueTypeWrapper& a, const ValueTypeWrapper& b) {
-    const auto& valueA = a.value;
-    const auto& valueB = b.value;
-
-    if (valueA.index() != valueB.index()) {
-        spdlog::warn("ValueTypeWrapper::lessThan: values are not the same type");
-
-        return valueA.index() < valueB.index();
-    }
+    double numA = 0, numB = 0;
+    if (numberOf(a, numA) && numberOf(b, numB)) return numA < numB;
+    if (a.value.index() != b.value.index()) return a.value.index() < b.value.index();
 
     return boost::variant2::visit(Overload{
-        [&](int valA) { 
-            return valA < boost::variant2::get<int>(valueB); 
-        },
-        [&](double valA) { 
-            return valA < boost::variant2::get<double>(valueB); 
-        },
-        [&](bool valA) { 
-            return valA < boost::variant2::get<bool>(valueB); 
-        },
-        [&](const std::string& valA) { 
-            return valA < boost::variant2::get<std::string>(valueB); 
-        },
         [&](const List& listA) {
-            const auto& listB = boost::variant2::get<List>(valueB);
-            size_t compareLength = std::min(listA.size(), listB.size());
-
-            for (const auto& [i, wrappedA] : listA | std::views::enumerate) {
-                if (static_cast<size_t>(i) >= compareLength) {
-                    break;
-                }
-                const auto& wrappedB = listB[i];
-                
-                if (lessThan(wrappedA.get(), wrappedB.get())) {
-                    return true;
-                }
-                if (lessThan(wrappedB.get(), wrappedA.get())) {
-                    return false;
-                }
-            }
-            return listA.size() < listB.size();
+            const auto& listB = *b.items();
+            return std::lexicographical_compare(listA.begin(), listA.end(), listB.begin(), listB.end(),
+                [](const auto& x, const auto& y) { return lessThan(x.get(), y.get()); });
         },
         [&](const Map& mapA) {
-            const auto& mapB = boost::variant2::get<Map>(valueB);
-            
-            auto itA = mapA.begin();
-            auto itB = mapB.begin();
-
-            while (itA != mapA.end() && itB != mapB.end()) {
-                if (itA->first != itB->first) {
-                    return itA->first < itB->first;
-                }
-                
-                if (lessThan(itA->second.get(), itB->second.get())) {
-                    return true;
-                }
-                if (lessThan(itB->second.get(), itA->second.get())) {
-                    return false;
-                }
-
-                ++itA;
-                ++itB;
+            const auto& mapB = *b.fields();
+            const auto keysA = sortedKeys(mapA), keysB = sortedKeys(mapB);
+            for (size_t i = 0; i < std::min(keysA.size(), keysB.size()); ++i) {
+                if (keysA[i] != keysB[i]) return keysA[i] < keysB[i];
+                const auto& x = mapA.at(keysA[i]).get();
+                const auto& y = mapB.at(keysB[i]).get();
+                if (lessThan(x, y)) return true;
+                if (lessThan(y, x)) return false;
             }
-
-            return mapA.size() < mapB.size();
-        }
-    }, valueA);
+            return keysA.size() < keysB.size();
+        },
+        [&](const PersonRef&) { return toDisplay(a) < toDisplay(b); },
+        [&]<typename T>(const T& valA) { return valA < boost::variant2::get<T>(b.value); }
+    }, a.value);
 }
 
 std::string ValueTypeWrapper::toString(const ValueTypeWrapper& value) {
     return boost::variant2::visit(Overload{
-        [](int v) -> std::string { 
-            return std::to_string(v); 
-        },
-        [](double v) -> std::string { 
-            return std::to_string(v); 
-        },
-        [](bool v) -> std::string { 
-            return v ? "true" : "false"; 
-        },
-        [](const std::string& v) -> std::string { 
-            return v; 
-        },
+        [](int v) -> std::string { return std::to_string(v); },
+        [](double v) -> std::string { return numberText(v); },
+        [](bool v) -> std::string { return v ? "true" : "false"; },
+        [](const std::string& v) -> std::string { return v; },
         [](const List& list) -> std::string {
-            std::ostringstream oss;
-            oss << "[";
+            std::string out = "[";
             for (size_t i = 0; i < list.size(); ++i) {
-                if (i > 0) oss << ", ";
-                oss << toString(list[i].get());
+                if (i > 0) out += ", ";
+                out += toString(list[i].get());
             }
-            oss << "]";
-            return oss.str();
+            return out + "]";
         },
         [](const Map& map) -> std::string {
-            std::ostringstream oss;
-            oss << "{";
-            bool first = true;
-            for (const auto& [key, val] : map) {
-                if (!first) oss << ", ";
-                first = false;
-                oss << key << ": " << toString(val.get());
+            std::string out = "{";
+            for (const auto& key : sortedKeys(map)) {
+                if (out.size() > 1) out += ", ";
+                out += key + ": " + toString(map.at(key).get());
             }
-            oss << "}";
-            return oss.str();
-        }
+            return out + "}";
+        },
+        [&](const PersonRef&) -> std::string { return toDisplay(value); }
     }, value.value);
 }
 
-// Old Implementation
-bool OldValueType::compareValues(const Value& a, const Value& b) {
-        if (a.index() == b.index()) {
-            if (std::holds_alternative<int>(a)) {
-                return std::get<int>(a) < std::get<int>(b);
-            }
-            if (std::holds_alternative<double>(a)) {
-                return std::get<double>(a) < std::get<double>(b);
-            }
-            if (std::holds_alternative<std::string>(a)) {
-                return std::get<std::string>(a) < std::get<std::string>(b);
-            }
-            if (std::holds_alternative<bool>(a)) {
-                return std::get<bool>(a) < std::get<bool>(b);
-            }
+std::string ValueTypeWrapper::toDisplay(const ValueTypeWrapper& value) {
+    if (const List* list = value.items()) {
+        std::string out;
+        for (size_t i = 0; i < list->size(); ++i) {
+            if (i > 0) out += ", ";
+            out += toDisplay((*list)[i].get());
         }
-
-        return a.index() < b.index();
+        return out;
     }
-
-bool OldValueType::compareByKey(const Value& a, const Value& b, const std::string& key) {
-
-    if (!std::holds_alternative<MapType>(a) || !std::holds_alternative<MapType>(b)) {
-        throw std::runtime_error("Not a supported map type. Cannot sort by key.");
+    if (const Map* map = value.fields()) {
+        if (auto it = map->find("name"); it != map->end()) return toDisplay(it->second.get());
+        if (value.isPerson()) return "someone";
     }
-
-    const auto& mapA = std::get<MapType>(a);
-    const auto& mapB = std::get<MapType>(b);
-
-    auto itA = mapA.find(key);
-    auto itB = mapB.find(key);
-
-    if (itA == mapA.end() || itB == mapB.end()) {
-        throw std::runtime_error("Cannot find key in map(s)");
-    }
-
-    return std::visit([](auto&& valA, auto&& valB) {
-        return OldValueType::compareValues(Value{valA}, Value{valB});
-    }, itA->second, itB->second);
+    return toString(value);
 }
 
-/*NOTE: Could not figure out how to get the below code to compile after updating the rest of the code, so it's commeted out*/
-// // Return v as a string depending on what its original type is.
-// std::string ListOperations::toString(const Value& v) {
-//     return std::visit([](auto&& arg) -> std::string {
-//         using T = std::decay_t<decltype(arg)>;
-
-//         if constexpr (std::same_as<T, std::string>)
-//             return arg;
-
-//         else if constexpr (std::same_as<T, bool>)
-//             return arg ? "true" : "false";
-
-//         else if constexpr (std::same_as<T, std::map<std::string, NonMapValue>>) {
-//             std::string s = "{";
-//             for (auto&& [k, val] : arg) {
-//                 std::string valStr = std::visit([](auto&& inner) -> std::string {
-//                     using InnerT = std::decay_t<decltype(inner)>;
-//                     if constexpr (std::same_as<InnerT, bool>)
-//                         return inner ? "true" : "false";
-//                     else if constexpr (std::same_as<InnerT, std::string>)
-//                         return inner;
-//                     else
-//                         return std::to_string(inner);
-//                 }, val);
-//                 s += k + ":" + valStr + ",";
-//             }
-//             if (!arg.empty()) s.pop_back(); // remove trailing comma
-//             s += "}";
-//             return s;
-//         }
-
-//         else
-//             return std::to_string(arg);
-//     }, v);
-// }
-
-// // Get the value of a key
-// std::string ListOperations::getKey(const Value& v, const std::string& key) {
-
-//     if (auto p = std::get_if<MapType>(&v)) {
-//         auto it = p->find(key);
-//         if (it != p->end()) {
-//             return std::visit([](auto&& val) -> std::string {
-//                 using T = std::decay_t<decltype(val)>;
-//                 if constexpr (std::is_same_v<T, std::string>)
-//                     return val;
-//                 else if constexpr (std::is_same_v<T, bool>)
-//                     return val ? "true" : "false";
-//                 else
-//                     return std::to_string(val);
-//             }, it->second);
-//         }
-//     }
-
-//     // Fallback: return stringified version of the whole variant
-//     return std::visit([](auto&& val) -> std::string {
-//         using T = std::decay_t<decltype(val)>;
-//         if constexpr (std::is_same_v<T, std::string>)
-//             return val;
-//         else if constexpr (std::is_same_v<T, bool>)
-//             return val ? "true" : "false";
-//         else
-//             return std::to_string(Value{val});
-//     }, v);
-// }
+std::string ValueTypeWrapper::kindOf(const ValueTypeWrapper& value) {
+    return boost::variant2::visit(Overload{
+        [](int) { return std::string("a number"); },
+        [](double) { return std::string("a number"); },
+        [](bool) { return std::string("true or false"); },
+        [](const std::string&) { return std::string("text"); },
+        [](const List&) { return std::string("a list"); },
+        [](const Map&) { return std::string("a map"); },
+        [](const PersonRef&) { return std::string("a person"); }
+    }, value.value);
+}

@@ -1,15 +1,16 @@
-# ========================================
-# General
-# ========================================
+# macOS and Windows
 .DS_Store
 Thumbs.db
+
+# Logs and scratch files
 *.log
 *.tmp
 
-
-# ========================================
-# CLion & CMake
-# ========================================
-.idea/
+# Builds
+build/
 cmake-build-*/
+
+# Editors
+.idea/
 *.iml
+.vscode/

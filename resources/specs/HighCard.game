@@ -1,0 +1,116 @@
+// Everyone starts with the same number of cards and plays one of them each round. The highest card
+// takes the round, but a strong card can only be used once.
+configuration {
+  name: "High Card"
+  player range: (2, 6)
+  audience: true
+  setup: {
+    rounds {
+      kind: integer
+      prompt: "Rounds, with one card each"
+      range: (1, 7)
+      default: 5
+    }
+    seconds {
+      kind: integer
+      prompt: "Seconds to pick a card"
+      range: (5, 120)
+      default: 30
+    }
+  }
+}
+
+constants {
+  cards: [
+    { name: "2 of Clubs", value: 2 }, { name: "3 of Clubs", value: 3 }, { name: "4 of Clubs", value: 4 }, { name: "5 of Clubs", value: 5 },
+    { name: "6 of Clubs", value: 6 }, { name: "7 of Clubs", value: 7 }, { name: "8 of Clubs", value: 8 }, { name: "9 of Clubs", value: 9 },
+    { name: "10 of Clubs", value: 10 }, { name: "Jack of Clubs", value: 11 }, { name: "Queen of Clubs", value: 12 }, { name: "King of Clubs", value: 13 },
+    { name: "Ace of Clubs", value: 14 },
+    { name: "2 of Diamonds", value: 2 }, { name: "3 of Diamonds", value: 3 }, { name: "4 of Diamonds", value: 4 }, { name: "5 of Diamonds", value: 5 },
+    { name: "6 of Diamonds", value: 6 }, { name: "7 of Diamonds", value: 7 }, { name: "8 of Diamonds", value: 8 }, { name: "9 of Diamonds", value: 9 },
+    { name: "10 of Diamonds", value: 10 }, { name: "Jack of Diamonds", value: 11 }, { name: "Queen of Diamonds", value: 12 }, { name: "King of Diamonds", value: 13 },
+    { name: "Ace of Diamonds", value: 14 },
+    { name: "2 of Hearts", value: 2 }, { name: "3 of Hearts", value: 3 }, { name: "4 of Hearts", value: 4 }, { name: "5 of Hearts", value: 5 },
+    { name: "6 of Hearts", value: 6 }, { name: "7 of Hearts", value: 7 }, { name: "8 of Hearts", value: 8 }, { name: "9 of Hearts", value: 9 },
+    { name: "10 of Hearts", value: 10 }, { name: "Jack of Hearts", value: 11 }, { name: "Queen of Hearts", value: 12 }, { name: "King of Hearts", value: 13 },
+    { name: "Ace of Hearts", value: 14 },
+    { name: "2 of Spades", value: 2 }, { name: "3 of Spades", value: 3 }, { name: "4 of Spades", value: 4 }, { name: "5 of Spades", value: 5 },
+    { name: "6 of Spades", value: 6 }, { name: "7 of Spades", value: 7 }, { name: "8 of Spades", value: 8 }, { name: "9 of Spades", value: 9 },
+    { name: "10 of Spades", value: 10 }, { name: "Jack of Spades", value: 11 }, { name: "Queen of Spades", value: 12 }, { name: "King of Spades", value: 13 },
+    { name: "Ace of Spades", value: 14 },
+  ]
+}
+
+variables {
+  deck: [],
+  best: 0,
+  winners: []
+}
+
+per-player {
+  wins: 0,
+  hand: [],
+  played: "",
+  value: 0
+}
+
+per-audience {}
+
+rules {
+  extend deck with cards;
+  shuffle deck;
+  deal configuration.rounds to players.hand from deck;
+  parallel for player in players {
+    sort player.hand by value;
+    reverse player.hand;
+    message player "Your cards: {player.hand}";
+  }
+
+  for round in configuration.rounds.upfrom(1) {
+    message all "Round {round} of {configuration.rounds}. Play a card.";
+
+    parallel for player in players {
+      input choice to player {
+        prompt: "Round {round}. Which card do you play?"
+        choices: player.hand
+        target: player.played
+        timeout: configuration.seconds
+      }
+      match player.played = "" {
+        true => {
+          player.value <- 0;
+          message player "You didn't play a card in time.";
+        }
+        false => {
+          player.value <- player.played.value;
+          player.hand <- player.hand.collect(card, card != player.played);
+        }
+      }
+    }
+
+    best <- 1;
+    for player in players {
+      match player.value > best {
+        true => { best <- player.value; }
+      }
+      match player.value > 0 {
+        true => { message all "{player.name} played the {player.played}."; }
+      }
+    }
+
+    winners <- players.collect(player, player.value = best);
+    match winners.size() {
+      0 => { message all "Nobody takes this round."; }
+      1 => { message all "{winners} takes the round!"; }
+      players.size() => { message all "A tie, so nobody takes this round."; }
+      winners.size() => { message all "{winners} share the round!"; }
+    }
+    match winners.size() < players.size() {
+      true => {
+        for winner in winners { winner.wins <- winner.wins + 1; }
+      }
+    }
+  }
+
+  scores ["wins"];
+}

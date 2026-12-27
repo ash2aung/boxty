@@ -91,11 +91,13 @@ TEST_F(ListOperationsTest, ShuffleWithoutSeedIsRandom) {
 }
 
 TEST_F(ListOperationsTest, ShuffleWithSeedIsDeterministic) {
-    List expected = WrapList(5, 1, 3, 4, 2);
+    // The order itself depends on the standard library, but a seed always gives the same one
+    List again = numbers;
 
     ListOperations::shuffle(numbers, 42);
+    ListOperations::shuffle(again, 42);
 
-    EXPECT_EQ(numbers, expected);
+    EXPECT_EQ(numbers, again);
 }
 
 // Sort //

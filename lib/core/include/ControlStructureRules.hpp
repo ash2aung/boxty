@@ -1,139 +1,88 @@
 #pragma once
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+#include "ExpressionEval.h"
 
 struct RuleStructure;
-struct Expression;
-using SharedExp = std::shared_ptr<Expression>;
 
 using Rules = std::vector<std::shared_ptr<RuleStructure>>;
 using MatchPair = std::pair<SharedExp, Rules>;
-using ParallelRule = std::pair<std::shared_ptr<RuleStructure>, bool>;
-using ParallelRules = std::vector<ParallelRule>;
-
 
 namespace ControlStructs {
 
+// { ... } on its own: the rules run one after another
+struct Block {
+    Rules ruleList_;
+};
+
 /*
-    expression_ is the list of variables we iterate over
-        In "for (weapon : weapons) {...}", expression_ is "weapons"
-    identifier_ is a single element in the list we iterate over
-        In "for (weapon : weapons) {...}", identifier_ is "weapon"
-    ruleList_ is the series of rules to be ran in the for-each loop
-        In 
-            "for winner in winners {
-                winner.wins <- winner.wins + 1;
-            }"
-        ruleList_ = { winner.wins <- winner.wins + 1 }
+    for winner in winners { winner.wins <- winner.wins + 1; }
+        expression_ is "winners", the list we iterate over
+        identifier_ is "winner", the name each element gets inside the body
 */
-// struct ForEach {
-//     std::string expression_;
-//     std::string identifier_;
-//     Rules ruleList_;
-
-//     ForEach(std::string expression,
-//             std::string identifier,
-//             Rules ruleList)
-//     : expression_(std::move(expression)),
-//       identifier_(std::move(identifier)),
-//       ruleList_(ruleList) { }
-// };
-
-
 struct ForEach {
     Expression expression_;
     std::string identifier_;
     Rules ruleList_;
-
-    ForEach(Expression expression,
-            std::string identifier,
-            Rules ruleList)
-    : expression_(std::move(expression)),
-      identifier_(std::move(identifier)),
-      ruleList_(ruleList) { }
 };
 
 /*
-    expression_ is the value we're trying to find the first intance of
-        In "match true {...}", expression_ is "true"
-    candidates_ is the possible branches that can be taken
-        It is a pair of an expression to be evaluated (like "x == 5") 
-            The resulting list of rules to be run if that candidate == expression_
-        In     
-            "match true {
-                winners.size() = players.size() || winners.size() = 0 => {
-                    message all "Tie game!";
-                }
-                true => {
-                    message all "Winners: {winners.elements.name}";
-                    for winner in winners {
-                    winner.wins <- winner.wins + 1;
-                    }
-                }
-            }"
-        candidates_[0].first = "winners.size() = players.size() || winners.size() = 0 => {...}"
-        candidates_[0].second = "message all "Tie game!";"
+    match true {
+        winners.size() = 0 => { message all "Tie game!"; }
+        true               => { message all "Winners: {winners.elements.name}"; }
+    }
+        Runs the rules of the first candidate whose value equals expression_.
+        allowed_ is the optional list of values that expression_ may have.
 */
 struct Match {
     SharedExp expression_;
     std::vector<MatchPair> candidates_;
-
-    Match(SharedExp expression, std::vector<MatchPair> candidates)
-    : expression_(expression), 
-      candidates_(candidates) { }
+    std::optional<Expression> allowed_ = std::nullopt;
 };
 
-
 /*
-    loopCondition_ is checked at the beginning of each loop: if true, loop again
-    ruleList_ is the series of rules to be ran in the for-each loop
+    Repeats ruleList_ while loopCondition_ is true. The condition is checked before each pass.
 */
 struct Loop {
     SharedExp loopCondition_;
     Rules ruleList_;
-
-    Loop(SharedExp loopCondition, Rules ruleList)
-    : loopCondition_(loopCondition),
-      ruleList_(ruleList) { }
 };
 
-
 /*
-    expression_ is the list of variables we iterate over
-        in "for (weapon : weapons) {...}", expression_ is "weapons"
-    identifier_ is a single element in the list we iterate over
-        in "for (weapon : weapons) {...}", identifier_ is "weapon"
-    ruleList_ is a pair of (the series of rules to be ran in the loop) and (if the rule is blocking)
-        in 
-            "for winner in winners {
-                winner.wins <- winner.wins + 1;
-            }"
-        ruleList_ = { winner.wins <- winner.wins + 1 }
+    parallel for player in players { ... }
+        Every element runs through ruleList_ at its own pace, so one slow player doesn't hold up
+        the others. The rule ends when all of them have finished.
 */
 struct ParallelForEach {
-    std::string expression_; // TODO: Should this be of type ValueList?
+    Expression expression_;
     std::string identifier_;
-    ParallelRules ruleList_;
-
-    ParallelForEach(std::string expression, 
-                    std::string identifier, 
-                    ParallelRules ruleList)
-    : expression_(std::move(expression)),
-      identifier_(std::move(identifier)),
-      ruleList_(ruleList) { }
+    Rules ruleList_;
 };
 
-
 /*
-    ruleList_ is a pair of (the series of rules to be ran in the loop) and (if the rule is blocking)
-        in 
-            "for winner in winners {
-            winner.wins <- winner.wins + 1;
-            }"
-        ruleList_ = { winner.wins <- winner.wins + 1 }
+    in parallel { ... }
+        Every rule in ruleList_ starts at once. The rule ends when all of them have finished.
 */
 struct InParallel {
-    ParallelRules ruleList_;
+    Rules ruleList_;
+};
 
-    InParallel(ParallelRules ruleList) : ruleList_(ruleList) { }
+/*
+    time for 30 at most { ... }
+        AtMost:  stops the rules, and any input they are waiting for, when the time is up
+        Exactly: the same, and also waits out the rest of the time if the rules finish early
+        Track:   lets the rules carry on, and only reports that the time is up through flag_
+    flag_ is the optional variable that is false until the time is up, and then true.
+*/
+struct Timed {
+    enum class Mode { AtMost, Exactly, Track };
+    Expression duration_; // seconds
+    Mode mode_ = Mode::Track;
+    std::optional<std::string> flag_;
+    Rules ruleList_;
 };
 
 } // namespace ControlStructs

@@ -1,0 +1,199 @@
+{
+  "configuration": {
+    "name": "Trivia",
+    "player count": {
+      "min": 1,
+      "max": 8
+    },
+    "audience": true,
+    "setup": {
+      "Questions": {
+        "kind": "multiple-choice",
+        "prompt": "Your questions (try resources/packs/computing.json)"
+      },
+      "Count": {
+        "kind": "integer",
+        "prompt": "How many questions to ask at most",
+        "range": {
+          "min": 1,
+          "max": 50
+        },
+        "default": 10
+      },
+      "Seconds": {
+        "kind": "integer",
+        "prompt": "Seconds to answer",
+        "range": {
+          "min": 5,
+          "max": 120
+        },
+        "default": 20
+      }
+    }
+  },
+  "constants": {},
+  "variables": {
+    "questions": [],
+    "asked": 0,
+    "correct": []
+  },
+  "per-player": {
+    "points": 0,
+    "answer": ""
+  },
+  "per-audience": {},
+  "rules": [
+    {
+      "rule": "extend",
+      "target": "questions",
+      "list": "configuration.Questions"
+    },
+    {
+      "rule": "shuffle",
+      "list": "questions"
+    },
+    {
+      "rule": "when",
+      "cases": [
+        {
+          "condition": "questions.size > configuration.Count",
+          "rules": [
+            {
+              "rule": "discard",
+              "from": "questions",
+              "count": "questions.size - configuration.Count"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "foreach",
+      "list": "questions",
+      "element": "item",
+      "rules": [
+        {
+          "rule": "add",
+          "to": "asked",
+          "value": 1
+        },
+        {
+          "rule": "global-message",
+          "value": "Question {asked} of {questions.size}: {item.question}"
+        },
+        {
+          "rule": "parallelfor",
+          "list": "players",
+          "element": "player",
+          "rules": [
+            {
+              "rule": "input-choice",
+              "to": "player",
+              "prompt": "{item.question}",
+              "choices": "item.choices",
+              "result": "player.answer",
+              "timeout": "configuration.Seconds"
+            }
+          ]
+        },
+        {
+          "rule": "global-message",
+          "value": "The answer is {item.answer}."
+        },
+        {
+          "rule": "assign",
+          "to": "correct",
+          "value": "players.collect(player, player.answer == item.answer)"
+        },
+        {
+          "rule": "foreach",
+          "list": "correct",
+          "element": "player",
+          "rules": [
+            {
+              "rule": "add",
+              "to": "player.points",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "rule": "when",
+          "cases": [
+            {
+              "condition": "correct.size == 0",
+              "rules": [
+                {
+                  "rule": "global-message",
+                  "value": "Nobody got it."
+                }
+              ]
+            },
+            {
+              "condition": true,
+              "rules": [
+                {
+                  "rule": "global-message",
+                  "value": "Correct: {correct}"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "rule": "parallelfor",
+          "list": "players",
+          "element": "player",
+          "rules": [
+            {
+              "rule": "when",
+              "cases": [
+                {
+                  "condition": "player.answer == item.answer",
+                  "rules": [
+                    {
+                      "rule": "message",
+                      "to": "player",
+                      "value": "Correct! You have {player.points} points."
+                    }
+                  ]
+                },
+                {
+                  "condition": "player.answer == ''",
+                  "rules": [
+                    {
+                      "rule": "message",
+                      "to": "player",
+                      "value": "Time's up. The answer was {item.answer}."
+                    }
+                  ]
+                },
+                {
+                  "condition": true,
+                  "rules": [
+                    {
+                      "rule": "message",
+                      "to": "player",
+                      "value": "Sorry, the answer was {item.answer}."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "rule": "timer",
+          "duration": 4,
+          "mode": "exact",
+          "rules": []
+        }
+      ]
+    },
+    {
+      "rule": "scores",
+      "score": "points",
+      "ascending": false
+    }
+  ]
+}

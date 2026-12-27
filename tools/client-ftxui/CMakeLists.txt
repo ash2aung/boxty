@@ -19,7 +19,6 @@ add_executable(client-ftxui
 
 set_target_properties(client-ftxui PROPERTIES
   LINKER_LANGUAGE CXX
-  CXX_STANDARD 17
   PREFIX ""
 )
 
@@ -28,11 +27,6 @@ target_link_libraries(client-ftxui
   PRIVATE ftxui::screen
   PRIVATE ftxui::dom
   PRIVATE ftxui::component
-)
-
-target_include_directories(chatserver PRIVATE
-  ${CMAKE_SOURCE_DIR}/lib/core/include
-  ${CMAKE_SOURCE_DIR}/lib/adapters/include
 )
 
 install(TARGETS client-ftxui

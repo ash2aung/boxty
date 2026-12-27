@@ -1,7 +1,7 @@
 configuration {
   name: "Rock, Paper, Scissors"
   player range: (2, 4)
-  audience: true
+  audience: false
   setup: {
     rounds {
       kind: integer
@@ -40,7 +40,7 @@ rules {
       input choice to player {
         prompt: "{player.name}, choose your weapon!"
         choices: weapons.name
-        target: player.name
+        target: player.weapon
         timeout: 10
       }
     }
