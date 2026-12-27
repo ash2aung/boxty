@@ -170,12 +170,12 @@ them worked on:
 | Name | Main work |
 | --- | --- |
 | Ash Aung (hwa) | The first session registry and game state, and their connection to sessions. Reading a game's `configuration` and settings from `.game` files, and asking the owner for those settings when a session is created. Parsing of message and input rules. |
-| Brandon Chattha (bnc) | Control structures: loops, `match` and the parallel rules. The first value type, multicast to groups in a session, and public and private sessions. |
-| Drishty Dhiman (dda) | The game state built from a specification, with its tests. Requests for player input: choice, range, text and vote. |
-| Eshean Arumainathan (aea) | The tree-sitter interpreter for `.game` files, expressions and how they are evaluated, the assignment rule, and connecting the state to the engine. |
-| Fiona Cun (fca) | List operations and their rules, the value type, the timer, the first broadcaster, and tests for these. |
-| Mahdi Beigahmadi | The first version of the game engine class, and fixes and tests for list operations. |
-| Tasha Gandevia (tga) | The lobby, users, commands and the manager for creating, joining, leaving and restarting sessions. The scores rule, the chat, and tests for these. |
+| Brandon Chattha (bnc) | Control structures: loops, `match` and the parallel rules. The first server administrator, multicast to groups in a session, and public and private sessions. |
+| Drishty Dhiman (dda) | The first code that ran rounds of a game, and later the game state built from a specification, with its tests. Requests for player input: choice, range, text and vote. |
+| Eshean Arumainathan (aea) | The first specification structure, the tree-sitter interpreter for `.game` files, expressions and how they are evaluated, the assignment rule, and connecting the state to the engine. |
+| Fiona Cun (fca) | List operations and their rules, the first value type and its later rework, the timer, the first broadcaster, and tests for these. |
+| Mahdi Beigahmadi | The first working game engine class, and fixes and tests for list operations. |
+| Tasha Gandevia (tga) | The first game session class, then the lobby, users, commands and the manager for creating, joining, leaving and restarting sessions. The scores rule, the chat, and tests for these. |
 | Yang Long (yla) | Bringing in the networking sample, the first lobby and session manager, the web page and its phone layout, the engine that ran games in the course version, and the final work on running rules. |
 
 Most parts were changed by several people, so this names the main work and not every commit. The Git
