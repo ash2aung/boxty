@@ -1,248 +1,585 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>Social Gaming Platform</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxty</title>
+<style>
+  :root {
+    --cream: #fbf4e0; --paper: #fffdf6; --ink: #1d2a22; --soft: #5b675f;
+    --green: #17452f; --green-dark: #0f3022; --butter: #f6c445; --line: #ddd2b2; --red: #a32b1b;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; min-height: 100dvh; background: var(--cream); color: var(--ink); font-size: 1.0625rem; line-height: 1.45; }
+  h1, h2, h3, p { margin: 0; }
+  p:empty { display: none; }
+  h2 { font-size: 1.35rem; line-height: 1.2; }
+  button, input, select { font: inherit; color: inherit; }
+  button { min-height: 48px; padding: .6rem 1.2rem; border: 2px solid var(--green); border-radius: 12px; background: var(--paper);
+           font-weight: 700; cursor: pointer; touch-action: manipulation; }
+  button.main { background: var(--green); color: var(--paper); }
+  button.quiet { border-color: transparent; background: none; text-decoration: underline; padding-inline: .4rem; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--butter); outline-offset: 2px; }
+  input:not([type=checkbox], [type=range]), select { width: 100%; min-height: 48px; padding: .5rem .8rem; border: 2px solid var(--line);
+                   border-radius: 12px; background: var(--paper); }
+  input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--green); }
+  input[type=range] { width: 100%; height: 40px; accent-color: var(--green); }
+  label { display: grid; gap: .3rem; font-weight: 600; }
+  label.check { grid-template-columns: auto 1fr; align-items: center; gap: .7rem; min-height: 44px; }
+  .hint { color: var(--soft); font-size: .95rem; font-weight: 400; }
+  .error { color: var(--red); font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; }
+  .stack { display: grid; gap: 1rem; align-content: start; }
+  .card { background: var(--paper); border: 2px solid var(--line); border-radius: 18px; padding: 1.2rem; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1.2rem; background: var(--green); color: var(--cream); }
+  header h1 { font-size: 1.5rem; }
+  header button { min-height: 40px; padding-block: .3rem; border-color: var(--cream); background: none; }
+  main { width: min(1200px, 100%); margin-inline: auto; padding: 1.2rem; }
+  #notice { padding: .7rem 1.2rem; background: var(--butter); color: var(--ink); font-weight: 600; text-align: center; }
 
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  #home { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.2rem; }
+  #code { text-transform: uppercase; letter-spacing: .2em; font-weight: 700; }
+  #sessions li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: .4rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
 
-  <style>
-    :root {
-      /* Dracula palette */
-      --bg: #282a36;
-      --fg: #f8f8f2;
-      --border: #6272a4;
-      --field: #1e1f29;
-      --gap: 8px;
-      --max-content: 920px;
+  /* The main screen is meant to be read from across a room */
+  #session.wide { grid-template-columns: minmax(0, 1fr) 300px; }
+  #stage { min-height: 46vh; background: var(--green-dark); color: var(--cream); border: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: .6rem; }
+  #stage p { overflow-wrap: anywhere; opacity: .72; font-size: clamp(1.05rem, 1.7vw, 1.5rem); }
+  #stage p:last-child { opacity: 1; font-weight: 700; font-size: clamp(1.5rem, 3.6vw, 3.1rem); line-height: 1.15; }
+  .invite { background: var(--butter); border-color: var(--butter); }
+  .invite { padding: clamp(1.2rem, 4vw, 3rem); font-size: clamp(1.1rem, 2vw, 1.6rem); }
+  .invite b { overflow-wrap: anywhere; }
+  .invite strong { display: block; font-size: clamp(2.6rem, 9vw, 7rem); letter-spacing: .1em; line-height: 1.1; }
+  .people { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .people li { padding: .25rem .8rem; border-radius: 99px; background: var(--cream); border: 2px solid var(--line); font-weight: 600; overflow-wrap: anywhere; }
+  .people li.away { opacity: .55; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  caption { text-align: left; font-weight: 700; font-size: 1.35rem; padding-bottom: .4rem; }
+  th, td { text-align: left; padding: .5rem .3rem; border-top: 2px solid var(--line); overflow-wrap: anywhere; }
+  tbody tr:first-child { font-weight: 700; }
 
-      /* Accent colours */
-      --accent-green: #50fa7b;
-      --accent-pink: #ff79c6;
-      --accent-cyan: #8be9fd;
-      --accent-purple: #bd93f9;
-      --accent-orange: #ffb86c;
-      --accent-yellow: #f1fa8c;
-    }
-
-    *{ box-sizing: border-box; }
-    html, body { height: 100%; }
-    body{
-      margin:0;
-      background:var(--bg);
-      color:var(--fg);
-      display:flex;
-      justify-content:center;
-    }
-
-    .container{
-      width:100%;
-      max-width:var(--max-content);
-      min-height:100svh;
-      padding-left:max(12px, env(safe-area-inset-left));
-      padding-right:max(12px, env(safe-area-inset-right));
-      padding-bottom:max(12px, env(safe-area-inset-bottom));
-      padding-top:max(12px, env(safe-area-inset-top));
-      display:grid;
-      grid-template-rows:auto auto 1fr auto;
-      gap:var(--gap);
-    }
-    .container > * { min-width:0; }
-
-    h1 {
-      color: var(--accent-purple);
-      text-shadow: 0 0 6px rgba(189,147,249,0.4);
-    }
-
-    .connect-row{
-      display:grid;
-      grid-template-columns:1fr auto auto;
-      gap:var(--gap);
-      align-items:center;
-    }
-
-    input, button, select, textarea{
-      appearance:none; -webkit-appearance:none; -moz-appearance:none;
-      background-color:var(--field);
-      color:var(--fg);
-      border:1px solid var(--border);
-      border-radius:8px;
-      padding:10px 12px;
-      font-size:16px;
-    }
-    input::placeholder{ color:#0aff70; opacity:.7; }
-    button{ cursor:pointer; }
-    button:hover { background-color: #383a59; }
-    button:active { background-color: #44475a; }
-
-    #messages{
-      height:auto;
-      min-height:0;               
-      border:1px solid var(--border);
-      margin:0;
-      padding:12px;
-      overflow-y:auto;
-      background-color: #1c1d26;
-      box-shadow: inset 0 0 8px rgba(0,0,0,0.4);
-      color:var(--fg);
-      white-space:pre-wrap;
-      word-wrap:break-word;
-    }
-
-    .send-row{
-      display:grid;
-      grid-template-columns:1fr auto;
-      gap:var(--gap);
-      align-items:center;
-    }
-
-    .system   { color: var(--accent-yellow); font-style: italic; font-weight: 500; }
-    .lobby    { color: var(--accent-cyan); font-weight: 500; }    /*chat*/
-    .room     { color: var(--accent-green); font-weight: 500; }   /*chat*/
-    .game     { color: var(--accent-orange); font-weight: 500; }  /*game play*/
-    .debug    { color: var(--accent-pink); font-weight: 500; }
-    .error    { color: var(--accent-pink); font-weight: 500; }
-    .info     { color: var(--fg); font-weight: 500;}
-    .command  { color: var(--accent-purple); font-weight: 500; }
-
-  @media (max-width:600px){
-      .connect-row{
-        grid-template-columns: 1fr 1fr; 
-        gap: var(--gap);
-      }
-      #uri {grid-column: 1 / -1;}
-      .send-row{grid-template-columns: 1fr auto;}
-      .send-row button{ width:auto; }
-    }
-  </style>
-
-  <script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
-  <script>
-    $(function() {
-      const $messages = $('#messages');
-      $('#connect').click();
-      function atBottom() {
-        return $messages[0].scrollHeight - $messages.scrollTop() - $messages.outerHeight() < 40;
-      }
-      function scrollToBottom() {
-        $messages.scrollTop($messages[0].scrollHeight);
-      }
-      function appendText(text) {
-        const stick = atBottom();
-        const $line = $('<div>').text(text);
-
-        if (text.startsWith("[SYSTEM]")) $line.addClass('system');
-        else if (text.startsWith("[LOBBY]")) $line.addClass('lobby');
-        else if (text.startsWith("[ROOM ")) $line.addClass('room');
-        else if (text.startsWith("[GAME]")) $line.addClass('game');
-        else if (text.startsWith("[ERROR")) $line.addClass('error');
-        else if (text.startsWith("[DEBUG]")) $line.addClass('debug');
-        else $line.addClass('command');
-
-        $messages.append($line);
-        if (stick) scrollToBottom();
-
-      }
-      const uriPieces = window.location.href.split('/');
-      const wsLocation = (location.protocol === 'https:' ? 'wss://' : 'ws://') + uriPieces[2];
-      $('#uri').val(wsLocation);
-
-      let ws = null;
-      $('#connect').on('click', function () {
-        const uri = document.getElementById('uri').value;
-        if (ws && ws.readyState < 2) ws.close();
-        ws = new WebSocket(uri);
-        ws.onopen = () => {
-          appendText("[SYSTEM] Connected!\n");
-        // changed UI to hide connect button and show disconnect / users when connected
-          $('#uri').prop('disabled', true).hide();
-        $('#connect').hide();
-        $('#disconnect, #toggleUsers').show();
-      };
-        ws.onclose = () => {
-          appendText("[SYSTEM] Disconnected!\n");
-          // changed UI to show connect button and hide disconnect / users when disconnected
-          $('#uri').prop('disabled', false).show();
-          $('#disconnect, #toggleUsers').hide();
-          $('#connect').show();
-        };
-        ws.onmessage = (ev) => appendText(ev.data + "\n");
-        ws.onerror = (ev) => { appendText("[ERROR]\n"); console.log(ev); };
-      });
-      $('#disconnect').on('click', function () {if (ws) ws.close();});
-
-      $('#send').on('click', function () {
-        if (!ws || ws.readyState !== 1) return;
-        const input = document.getElementById('sendMessage');
-        const val = input.value.trim();
-        if (!val) return;
-        ws.send(val);
-        input.value = "";
-        input.focus();
-      });
-
-      $('#sendMessage').on('keyup', function (e) {
-        if (e.key === 'Enter') $('#send').click();
-      });
-
-      $('#toggleUsers').on('click', function() {
-        $('#userPopup').toggle();
-
-        if ($('#userPopup').is(':visible')) {
-          if (ws && ws.readyState === 1)
-            ws.send("/internal_get_users"); // hidden, silent command
-        }
-      });
-
-      $(document).on('click', function(e) {
-        if (!$(e.target).closest('#userPopup, #toggleUsers').length) {
-          $('#userPopup').hide();
-        }
-      });
-
-      const ro = new ResizeObserver(() => { if (atBottom()) scrollToBottom(); });
-      ro.observe(document.body);
-
-      scrollToBottom();
-    });
-  </script>
+  .prompt h2 { overflow-wrap: anywhere; }
+  .choices { display: grid; gap: .6rem; }
+  .choices button { width: 100%; min-height: 56px; text-align: left; overflow-wrap: anywhere; }
+  .numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(52px, 1fr)); gap: .5rem; }
+  .numbers button { padding-inline: 0; }
+  .ends { display: flex; justify-content: space-between; gap: 1rem; }
+  .ends span:last-child { text-align: right; }
+  output { font-size: 1.8rem; font-weight: 700; }
+  .clock { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .clock div { height: 100%; background: var(--green); transform-origin: left; }
+  .clock.low div { background: var(--red); }
+  #private p { overflow-wrap: anywhere; }
+  #private p + p { margin-top: .5rem; }
+  #chatLog { max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-weight: 700; min-height: 32px; }
+  @media (max-width: 800px) {
+    main { padding: .8rem; }
+    #session.wide { grid-template-columns: minmax(0, 1fr); }
+    #stage { min-height: 32vh; }
+  }
+</style>
 </head>
 <body>
-  <div class="container">
-    <h1>Social Gaming Platform</h1>
-    <div class="connect-row">
-      <input id="uri" placeholder="ws://host:port" aria-label="Chat Server URL">
+<header>
+  <h1>Boxty</h1>
+  <button id="leave" hidden>Leave</button>
+</header>
+<div id="notice" role="status">Connecting…</div>
 
-      <div id="connectionButtons" style="display:flex; gap:8px;">
-        <button id="connect">Connect</button>
-        <button id="disconnect" style="display:none;">Disconnect</button>
-        <!-- <button id="toggleUsers" style="display:none;">Users</button> -->
+<main>
+  <div id="home" class="stack" hidden>
+    <form id="joinForm" class="card stack">
+      <h2>Join a game</h2>
+      <label>Invite code <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" required></label>
+      <label>Your name <input class="name" autocomplete="off" maxlength="10" pattern="[A-Za-z0-9]+" title="Letters and numbers only" required></label>
+      <div class="row">
+        <button class="main" name="role" value="player">Play</button>
+        <button name="role" value="audience">Just watch</button>
       </div>
-
-      <div id="userPopup" style="
-  display:none;
-  position:absolute;
-  top:60px;
-  right:20px;
-  width:200px;
-  background:var(--field);
-  border:1px solid var(--border);
-  border-radius:8px;
-  padding:10px;
-  z-index:100;
-  color:var(--fg);
-        ">
-        <h4 style="margin-top:0;">Online Users</h4>
-        <ul id="onlineUsers" style="list-style:none; margin:0; padding:0;"></ul>
+      <p class="error" role="alert"></p>
+      <div id="publicBox" hidden>
+        <h3>Public games</h3>
+        <ul id="sessions"></ul>
       </div>
-    </div>
+    </form>
 
-    <pre id="messages" role="log" aria-live="polite"></pre>
-
-    <div class="send-row">
-      <input id="sendMessage" placeholder="Enter Message…" aria-label="Message">
-      <button id="send">Send</button>
-    </div>
+    <form id="hostForm" class="card stack">
+      <h2>Start a game</h2>
+      <p class="hint">Do this on the screen that everyone can see. Players join with their phones.</p>
+      <label>Your name <input class="name" autocomplete="off" maxlength="10" pattern="[A-Za-z0-9]+" title="Letters and numbers only" required></label>
+      <label>Game <select id="game"></select></label>
+      <div id="settings" class="stack"></div>
+      <label>Most players <input id="maxPlayers" type="number" required></label>
+      <label class="check"><input id="public" type="checkbox"> <span>Show it in the list of public games</span></label>
+      <div><button class="main">Create</button></div>
+      <p class="error" role="alert"></p>
+    </form>
   </div>
+
+  <div id="session" class="stack" hidden>
+    <div class="stack">
+      <h2 id="title"></h2>
+      <section class="card invite" id="invite">
+        <p>Open <b id="address"></b> on your phone and enter</p>
+        <strong id="inviteCode"></strong>
+      </section>
+      <p id="status" role="status"></p>
+      <div id="prompts" class="stack"></div>
+      <section id="private" class="card" aria-label="Messages for you" aria-live="polite" hidden></section>
+      <section id="stage" class="card" aria-label="Main screen" aria-live="polite"></section>
+      <section id="scores" class="card" hidden></section>
+      <div class="row" id="ownerButtons">
+        <button class="main" id="start"></button>
+        <button id="stop">Stop the game</button>
+        <button id="playToo">Play as well</button>
+      </div>
+      <p class="error" role="alert" id="sessionError"></p>
+    </div>
+    <aside class="stack">
+      <section class="card stack">
+        <p id="codeNote" class="hint"></p>
+        <h3 id="playerCount"></h3>
+        <ul id="players" class="people"></ul>
+        <div id="audienceBox"><h3>Watching</h3><ul id="audience" class="people"></ul></div>
+      </section>
+      <details class="card">
+        <summary>Chat</summary>
+        <div id="chatLog" aria-live="polite"></div>
+        <form id="chatForm" class="stack">
+          <label>Message <input id="chatText" autocomplete="off" maxlength="300" required></label>
+          <div><button>Send</button></div>
+        </form>
+      </details>
+    </aside>
+  </div>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const make = (tag, text = '', className = '') => {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+};
+
+let socket = null;
+let session = null;      // what the server last told us about the session we are in
+let games = [];
+let addresses = [];
+let afterName = null;    // what to do once the server accepts our name
+let prompts = new Map(); // open questions by id
+let retry = 0;
+
+// The place in a session, so that a phone that locks or a page that reloads can come back.
+// It belongs to this tab, so one computer can hold the main screen and a player at the same time.
+const place = {
+  get: () => { try { return JSON.parse(sessionStorage.getItem('boxty')); } catch { return null; } },
+  set: (value) => { try { sessionStorage.setItem('boxty', JSON.stringify(value)); } catch {} },
+};
+
+const send = (type, fields = {}) => {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, ...fields }));
+};
+const notice = (text) => { $('notice').textContent = text; $('notice').hidden = !text; };
+
+// --------------------------------------------------------------------------- Connection
+
+function connect() {
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  socket.onopen = () => { retry = 0; notice(''); send('hello'); };
+  socket.onmessage = ({ data }) => {
+    let frame;
+    try { frame = JSON.parse(data); } catch { return; } // the welcome text for text clients
+    handlers[frame.type]?.(frame);
+  };
+  socket.onclose = () => {
+    notice('The connection was lost. Trying again…');
+    retry += 1;
+    setTimeout(connect, Math.min(500 * retry, 5000));
+  };
+}
+
+const handlers = {
+  welcome(frame) {
+    addresses = frame.addresses;
+    fillGames(frame.games);
+    clearSession();
+    if (place.get()) send('resume', place.get());
+    else showHome();
+  },
+  named() {
+    const next = afterName;
+    afterName = null;
+    next?.();
+  },
+  sessions: ({ sessions }) => fillSessions(sessions),
+  error({ about, text }) {
+    if (about === 'answer') {
+      for (const prompt of prompts.values()) prompt.failed(text);
+    } else if (session) {
+      $('sessionError').textContent = text;
+    } else {
+      afterName = null;
+      const form = pendingForm ?? $('joinForm');
+      form.querySelector('.error').textContent = text;
+    }
+  },
+  session: showSession,
+  message({ to, text }) {
+    if (to === 'you') {
+      $('private').hidden = false;
+      $('private').append(make('p', text));
+      while ($('private').children.length > 4) $('private').firstChild.remove();
+    } else {
+      $('stage').append(make('p', text));
+      while ($('stage').children.length > 7) $('stage').firstChild.remove();
+    }
+    updateStatus();
+  },
+  prompt: addPrompt,
+  promptClosed({ id, timedOut }) {
+    const prompt = prompts.get(id);
+    if (!prompt) return;
+    prompt.close();
+    updateStatus(timedOut ? "Time's up." : 'Your answer is in.');
+  },
+  scores: showScores,
+  over({ error }) {
+    if (error) $('sessionError').textContent = `The game stopped because of a mistake in its rules: ${error}`;
+  },
+  left({ reason }) {
+    place.set(null);
+    clearSession();
+    showHome();
+    notice(reason);
+  },
+  chat({ from, text }) {
+    const line = make('p');
+    line.append(make('b', `${from}: `), text);
+    $('chatLog').append(line);
+    $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  },
+};
+
+// --------------------------------------------------------------------------- Home
+
+let pendingForm = null;
+
+function showHome() {
+  $('home').hidden = false;
+  $('session').hidden = true;
+  $('leave').hidden = true;
+  const code = decodeURIComponent(location.hash.slice(1));
+  if (code) $('code').value = code.toUpperCase();
+  send('list');
+}
+
+function submitWithName(form, action) {
+  form.querySelector('.error').textContent = '';
+  notice('');
+  pendingForm = form;
+  afterName = action;
+  send('name', { name: form.querySelector('.name').value.trim() });
+}
+
+$('joinForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const role = event.submitter?.value === 'audience' ? 'audience' : 'player';
+  submitWithName(event.target, () => send('join', { code: $('code').value.trim().toUpperCase(), role }));
+});
+
+function fillSessions(sessions) {
+  $('publicBox').hidden = sessions.length === 0;
+  $('sessions').replaceChildren(...sessions.map((s) => {
+    const row = make('li');
+    const pick = make('button', s.canPlay ? 'Pick' : 'Watch');
+    pick.type = 'button';
+    pick.disabled = !s.canPlay && !s.allowsAudience;
+    pick.onclick = () => { $('code').value = s.code; $('joinForm').querySelector('.name').focus(); };
+    row.append(make('span', `${s.game} (${s.players}/${s.max} players)`), pick);
+    return row;
+  }));
+}
+
+function fillGames(list) {
+  const chosen = $('game').value;
+  games = list;
+  $('game').replaceChildren(...games.map((g) => new Option(g.name, g.file)));
+  if (games.some((g) => g.file === chosen)) $('game').value = chosen;
+  else fillSettings();
+}
+
+$('game').addEventListener('change', fillSettings);
+
+function fillSettings() {
+  const game = games.find((g) => g.file === $('game').value);
+  if (!game) return;
+  Object.assign($('maxPlayers'), { min: Math.max(game.min, 1), max: game.max, value: game.max });
+  $('settings').replaceChildren(...game.settings.map((setting) => {
+    const label = make('label', setting.prompt);
+    let input;
+    if (setting.kind === 'boolean') {
+      input = make('input');
+      input.type = 'checkbox';
+      input.checked = setting.default === true;
+      label.className = 'check';
+      label.replaceChildren(input, make('span', setting.prompt));
+    } else if (setting.kind === 'enum') {
+      input = make('select');
+      input.append(...setting.choices.map((c) => new Option(c.text, c.name)));
+      if (setting.default !== undefined) input.value = setting.default;
+    } else {
+      input = make('input');
+      input.required = true;
+      if (setting.kind === 'integer') {
+        input.type = 'number';
+        input.step = 1;
+        if (setting.min !== undefined) input.min = setting.min;
+        if (setting.max !== undefined) input.max = setting.max;
+      } else if (setting.kind !== 'string') {
+        input.type = 'file';
+        input.accept = '.json,application/json';
+      }
+      if (setting.default !== undefined) input.value = setting.default;
+    }
+    input.dataset.name = setting.name;
+    if (!input.parentNode) label.append(input);
+    return label;
+  }));
+}
+
+$('hostForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const settings = {};
+  for (const input of $('settings').querySelectorAll('[data-name]')) {
+    if (input.type === 'file') {
+      const file = input.files[0];
+      if (file.size > 900000) {
+        form.querySelector('.error').textContent = 'That file is too big. The limit is 900 KB.';
+        return;
+      }
+      settings[input.dataset.name] = await file.text();
+    } else {
+      settings[input.dataset.name] = input.type === 'checkbox' ? String(input.checked) : input.value;
+    }
+  }
+  submitWithName(form, () => send('create', {
+    game: $('game').value, maxPlayers: Number($('maxPlayers').value), public: $('public').checked, settings,
+  }));
+});
+
+// --------------------------------------------------------------------------- Session
+
+function clearSession() {
+  session = null;
+  for (const prompt of [...prompts.values()]) prompt.close();
+  clearGame();
+  $('chatLog').replaceChildren();
+}
+
+function clearGame() {
+  $('stage').replaceChildren();
+  $('private').replaceChildren();
+  $('private').hidden = true;
+  $('scores').hidden = true;
+  $('sessionError').textContent = '';
+}
+
+function showSession(next) {
+  const started = next.state === 'playing' && session && session.state !== 'playing';
+  const wentBack = next.state === 'waiting' && session && session.state !== 'waiting';
+  if (started || wentBack) clearGame();
+  session = next;
+  place.set({ code: next.code, token: next.you.token });
+
+  const { role, owner } = next.you;
+  const seesScreen = owner || role === 'audience';
+  $('home').hidden = true;
+  $('session').hidden = false;
+  $('leave').hidden = false;
+  $('leave').textContent = owner ? 'Close the session' : 'Leave';
+  $('session').classList.toggle('wide', seesScreen);
+  $('title').textContent = next.game;
+  $('stage').hidden = !seesScreen || next.state === 'waiting';
+
+  const host = ['localhost', '127.0.0.1'].includes(location.hostname) && addresses.length
+    ? addresses[0].replace('http://', '') : location.host;
+  $('invite').hidden = !seesScreen || next.state !== 'waiting';
+  $('address').textContent = host;
+  $('inviteCode').textContent = next.code;
+  $('codeNote').textContent = seesScreen && next.state !== 'waiting' ? `Invite code: ${next.code}` : '';
+
+  const people = (list) => list.map((p) => {
+    const item = make('li', p.away ? `${p.name} (away)` : p.name);
+    item.classList.toggle('away', p.away);
+    return item;
+  });
+  $('playerCount').textContent = `Players (${next.players.length} of ${next.max})`;
+  $('players').replaceChildren(...people(next.players));
+  $('audienceBox').hidden = next.audience.length === 0;
+  $('audience').replaceChildren(...people(next.audience));
+
+  $('ownerButtons').hidden = !owner;
+  $('start').hidden = next.state === 'playing';
+  $('start').textContent = next.state === 'over' ? 'Play again' : 'Start';
+  $('start').disabled = next.players.length < next.min;
+  $('stop').hidden = next.state !== 'playing';
+  $('playToo').hidden = role === 'player' || next.state === 'playing' || next.players.length >= next.max;
+  updateStatus();
+}
+
+function updateStatus(news = '') {
+  if (!session) return;
+  const { state, min, players, you } = session;
+  let text = news;
+  if (state === 'waiting') {
+    const missing = min - players.length;
+    if (missing > 0) text = `Waiting for ${missing} more player${missing > 1 ? 's' : ''}.`;
+    else text = you.owner ? 'Ready when you are.' : "You're in. The game starts soon.";
+  } else if (state === 'over') {
+    text = 'The game is over.';
+  } else if (prompts.size === 0 && you.role === 'player' && !you.owner) {
+    text = `${news} Look at the main screen.`.trim();
+  }
+  $('status').textContent = prompts.size > 0 ? '' : text;
+}
+
+$('leave').onclick = () => {
+  if (session?.you.owner && session.players.length > 0 && !confirm('Close the session for everyone?')) return;
+  send('leave');
+};
+$('start').onclick = () => {
+  $('sessionError').textContent = '';
+  if (session.state === 'over') send('restart');
+  send('start');
+};
+$('stop').onclick = () => { if (confirm('Stop the game and go back to the start?')) send('restart'); };
+$('playToo').onclick = () => send('join', { code: session.code, role: 'player' });
+$('chatForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  send('chat', { text: $('chatText').value });
+  $('chatText').value = '';
+});
+
+function showScores({ keys, rows }) {
+  const table = make('table');
+  table.append(make('caption', 'Scores'));
+  const head = table.createTHead().insertRow();
+  for (const title of ['', ...keys]) {
+    const cell = make('th', title);
+    cell.scope = 'col';
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const line = body.insertRow();
+    for (const value of [row.name, ...row.values]) line.append(make('td', value));
+  }
+  $('scores').replaceChildren(table);
+  $('scores').hidden = false;
+}
+
+// --------------------------------------------------------------------------- Questions
+
+function addPrompt(p) {
+  prompts.get(p.id)?.close();
+  const form = make('form', '', 'card stack prompt');
+  const title = make('h2', p.prompt);
+  title.id = `prompt${p.id}`;
+  form.setAttribute('aria-labelledby', title.id);
+  form.append(title);
+
+  const answer = (value) => {
+    error.textContent = '';
+    for (const control of form.elements) control.disabled = true;
+    send('answer', { id: p.id, value: String(value) });
+  };
+  const button = (text, value) => {
+    const b = make('button', text);
+    b.type = 'button';
+    b.onclick = () => answer(value);
+    return b;
+  };
+
+  if (p.kind === 'choice' || p.kind === 'vote') {
+    const box = make('div', '', 'choices');
+    box.append(...p.choices.map((choice) => button(choice, choice)));
+    form.append(box);
+  } else if (p.kind === 'range') {
+    const few = p.max - p.min < 10;
+    let slider;
+    if (few) {
+      const box = make('div', '', 'numbers');
+      for (let n = p.min; n <= p.max; n += 1) box.append(button(String(n), n));
+      form.append(box);
+    } else {
+      slider = make('input');
+      slider.setAttribute('aria-labelledby', title.id);
+      Object.assign(slider, { type: 'range', min: p.min, max: p.max });
+      slider.value = Math.floor((p.min + p.max) / 2);
+      const shown = make('output', slider.value);
+      slider.oninput = () => { shown.textContent = slider.value; };
+      form.append(shown, slider);
+      form.onsubmit = () => answer(slider.value);
+    }
+    if (p.low || p.high) {
+      const ends = make('div', '', 'ends hint');
+      ends.append(make('span', p.low && `${p.min}: ${p.low}`), make('span', p.high && `${p.max}: ${p.high}`));
+      form.append(ends);
+    }
+    if (slider) form.append(make('button', 'Send', 'main'));
+  } else {
+    const input = make('input');
+    input.setAttribute('aria-labelledby', title.id);
+    Object.assign(input, { required: true, maxLength: 200, autocomplete: 'off' });
+    form.append(input, make('button', 'Send', 'main'));
+    form.onsubmit = () => answer(input.value);
+  }
+  form.addEventListener('submit', (event) => event.preventDefault());
+
+  let timer;
+  if (p.seconds !== undefined) {
+    const clock = make('div', '', 'clock');
+    const bar = make('div');
+    clock.append(bar);
+    const left = make('p', '', 'hint');
+    form.append(clock, left);
+    const end = Date.now() + p.seconds * 1000;
+    const tick = () => {
+      const seconds = Math.max(0, (end - Date.now()) / 1000);
+      bar.style.transform = `scaleX(${p.seconds ? seconds / p.seconds : 0})`;
+      clock.classList.toggle('low', seconds < 5);
+      const whole = Math.ceil(seconds);
+      left.textContent = whole === 1 ? '1 second left' : `${whole} seconds left`;
+    };
+    tick();
+    timer = setInterval(tick, 200);
+  }
+  const error = make('p', '', 'error');
+  error.setAttribute('role', 'alert');
+  form.append(error);
+
+  prompts.set(p.id, {
+    close() { clearInterval(timer); form.remove(); prompts.delete(p.id); },
+    failed(text) {
+      error.textContent = text;
+      for (const control of form.elements) control.disabled = false;
+    },
+  });
+  $('prompts').append(form);
+  updateStatus();
+}
+
+connect();
+</script>
 </body>
 </html>
