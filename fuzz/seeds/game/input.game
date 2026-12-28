@@ -1,0 +1,32 @@
+configuration {
+  name: "Seed"
+  player range: (1, 4)
+  audience: true
+  setup: {
+    rounds { kind: integer prompt: "Rounds" range: (1, 9) default: 2 }
+    fast { kind: boolean prompt: "Fast?" default: true }
+    title { kind: string prompt: "Title" default: "Hi" }
+    mode { kind: enum prompt: "Mode" choices: { easy: "Slow", hard: "Quick" } default: "easy" }
+    quiz { kind: question-answer prompt: "Quiz" }
+    pack { kind: multiple-choice prompt: "Pack" }
+    any { kind: json prompt: "Any" }
+  }
+}
+constants { cards: [1, 2, 3, 4, 5, 6], pets: [{ name: "Dog", legs: 4 }, { name: "Bird", legs: 2 }] }
+variables { list: [], n: 0, late: false, votes: {}, deck: [3, 1, 2], who: [] }
+per-player { score: 0, hand: [], word: "" }
+per-audience { cheers: 0 }
+rules {
+  parallel for p in players {
+    input choice to p { prompt: "Pick" choices: pets.elements.name target: p.word timeout: 10 }
+    input text to p { prompt: "Say" target: p.word timeout: configuration.rounds }
+    input range to p { prompt: "How many" range: (1, 9) low: "few" high: "many" target: p.score }
+    message p "You said {p.word} and {p.score}";
+  }
+  input vote to players anonymously { prompt: "Best?" choices: players.name target: votes timeout: 5 }
+  input vote to audience { prompt: "Best?" choices: ["a", "b"] target: votes timeout: 5 }
+  who <- players.collect(p, p.score >= 1);
+  for vote in votes { message all "{vote.name}: {vote.value}"; }
+  message who "you";
+  scores ["score"];
+}

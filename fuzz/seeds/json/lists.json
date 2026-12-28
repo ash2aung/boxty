@@ -1,0 +1,14 @@
+{"configuration": {"name": "Seed", "player count": {"min": 1, "max": 4}, "audience": true, "setup": {"Rounds": 2, "Fast": true, "Title": "Hi",
+  "Lives": {"kind": "integer", "prompt": "Lives", "range": {"min": 1, "max": 9}, "default": 3},
+  "Mode": {"kind": "enum", "prompt": "Mode", "choices": {"easy": "Slow", "hard": "Quick"}},
+  "Quiz": {"kind": "question-answer", "prompt": "Quiz"}, "Any": {"kind": "json", "prompt": "Any"}}},
+"constants": {"cards": [1, 2.5, 3, 4], "pets": [{"name": "Dog", "legs": 4}, {"name": "Bird", "legs": 2}]},
+"variables": {"list": [], "n": 0, "late": false, "votes": {}, "deck": ["a", "b", "c"], "text": ""},
+"per-player": {"score": 0, "hand": []}, "per-audience": {},
+"rules": [
+{"rule": "extend", "target": "list", "list": "cards"}, {"rule": "extend", "target": "list", "list": [1, "{n}"]},
+{"rule": "reverse", "list": "list"}, {"rule": "shuffle", "list": "deck"}, {"rule": "sort", "list": "list"},
+{"rule": "deal", "from": "deck", "to": "players.hand", "count": 1}, {"rule": "discard", "from": "list", "count": "list.size - 1"},
+{"rule": "add", "to": "n", "value": "2 * 3 % 4"}, {"rule": "assign", "to": "text", "value": "'{n} is {list}'"},
+{"rule": "message", "to": "all", "value": "{text} {pets.legs}"}, {"rule": "scores", "score": ["score", "hand"], "ascending": true}
+]}

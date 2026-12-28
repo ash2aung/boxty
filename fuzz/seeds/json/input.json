@@ -1,0 +1,17 @@
+{"configuration": {"name": "Seed", "player count": {"min": 1, "max": 4}, "audience": true, "setup": {"Rounds": 2, "Fast": true, "Title": "Hi",
+  "Lives": {"kind": "integer", "prompt": "Lives", "range": {"min": 1, "max": 9}, "default": 3},
+  "Mode": {"kind": "enum", "prompt": "Mode", "choices": {"easy": "Slow", "hard": "Quick"}},
+  "Quiz": {"kind": "question-answer", "prompt": "Quiz"}, "Any": {"kind": "json", "prompt": "Any"}}},
+"constants": {"cards": [1, 2.5, 3, 4], "pets": [{"name": "Dog", "legs": 4}, {"name": "Bird", "legs": 2}]},
+"variables": {"list": [], "n": 0, "late": false, "votes": {}, "deck": ["a", "b", "c"], "text": ""},
+"per-player": {"score": 0, "hand": []}, "per-audience": {},
+"rules": [
+{"rule": "parallelfor", "list": "players", "element": "p", "rules": [
+  {"rule": "input-choice", "to": "p", "prompt": "Pick", "choices": "pets", "result": "p.pet", "timeout": 10},
+  {"rule": "input-text", "to": "p", "prompt": "Say", "result": "p.word"},
+  {"rule": "input-range", "to": "p", "prompt": "How many", "range": {"min": 1, "max": 9}, "low": "few", "high": "many", "result": "p.score", "timeout": "configuration.Lives"},
+  {"rule": "message", "to": ["p", "audience"], "value": "{p.word} {p.pet.legs}"}]},
+{"rule": "input-vote", "to": "all", "anonymous": true, "prompt": "Best?", "choices": "players.name", "result": "votes", "timeout": 5},
+{"rule": "foreach", "list": "votes", "element": "v", "rules": [{"rule": "global-message", "value": "{v.name}: {v.value}"}]},
+{"rule": "message", "to": "players.collect(p, p.score > 1)", "value": "you"}
+]}

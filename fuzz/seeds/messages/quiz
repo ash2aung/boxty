@@ -1,0 +1,21 @@
+1+
+1{"type":"hello"}
+1{"type":"name","name":"Olive"}
+1{"type":"create","game":"Quiz","maxPlayers":2,"public":false,"settings":{"Pack":[1,{"a":2}],"Title":"T","Mode":"hard","Fast":"no"}}
+1{"type":"join","code":"$C","role":"player"}
+2+
+2Ann
+2/join $C
+1{"type":"start"}
+1{"type":"answer","id":$I,"value":"5"}
+2/9
+3+
+3Bob
+3/create
+31
+32
+3{"a":[1]}
+3Title
+3easy
+3yes
+3private

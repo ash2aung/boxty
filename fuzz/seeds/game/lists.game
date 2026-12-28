@@ -1,0 +1,31 @@
+configuration {
+  name: "Seed"
+  player range: (1, 4)
+  audience: true
+  setup: {
+    rounds { kind: integer prompt: "Rounds" range: (1, 9) default: 2 }
+    fast { kind: boolean prompt: "Fast?" default: true }
+    title { kind: string prompt: "Title" default: "Hi" }
+    mode { kind: enum prompt: "Mode" choices: { easy: "Slow", hard: "Quick" } default: "easy" }
+    quiz { kind: question-answer prompt: "Quiz" }
+    pack { kind: multiple-choice prompt: "Pack" }
+    any { kind: json prompt: "Any" }
+  }
+}
+constants { cards: [1, 2, 3, 4, 5, 6], pets: [{ name: "Dog", legs: 4 }, { name: "Bird", legs: 2 }] }
+variables { list: [], n: 0, late: false, votes: {}, deck: [3, 1, 2], who: [] }
+per-player { score: 0, hand: [], word: "" }
+per-audience { cheers: 0 }
+rules {
+  extend deck with cards;
+  shuffle deck;
+  sort deck;
+  reverse deck;
+  deal 1 to players.hand from deck;
+  deal 2 to list from cards;
+  discard list.size() - 1 from list;
+  extend who with pets;
+  sort who by legs;
+  message all "{list} {who.name} {players.hand}";
+  scores ["score", hand];
+}

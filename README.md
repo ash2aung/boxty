@@ -40,6 +40,8 @@ Run the tests with:
 ctest --test-dir build -j 8
 ```
 
+The parsers and the server are also fuzzed, see [fuzz/README.md](fuzz/README.md).
+
 The terminal client connects with `build/bin/client-ncurses localhost 4002`. Turn off clients you
 don't need with `-DENABLE_FTXUI_CLIENT=OFF` and `-DENABLE_NCURSES_CLIENT=OFF`. The Flutter client is
 only built when Flutter is installed.
@@ -158,6 +160,8 @@ objects with a `type`; the full list is in `lib/core/src/WebCommands.cpp` and
 
 ## Limits
 
+- A value in a game can hold about 2 million items and characters, and lists inside each other can be
+  250 levels deep. A game that goes past that ends with an error, and the other games go on.
 - Sessions are kept in memory, so they end when the server stops.
 - Phones must be able to reach the computer that runs the server. There are no accounts and no
   encryption, so run it on a network you trust.

@@ -35,6 +35,15 @@ option(ENABLE_FLUTTER_CLIENT "Build the Flutter client" ON)
 option(ENABLE_FTXUI_CLIENT   "Build the FTXUI client" ON)
 option(ENABLE_NCURSES_CLIENT "Build the NCurses client" ON)
 
+# Fuzzers for everything that reads a game file or a message, see fuzz/README.md. The whole build gets
+# the sanitizers, and counters that show a fuzzer which code an input reached.
+option(ENABLE_FUZZERS "Build the fuzzers" OFF)
+if (ENABLE_FUZZERS)
+  add_compile_options(-O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fsanitize-coverage=inline-8bit-counters>)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
 include(FetchContent)
 
 # GoogleTest setup
@@ -88,3 +97,6 @@ include(CTest)
 add_subdirectory(lib)
 add_subdirectory(tools)
 add_subdirectory(test)
+if (ENABLE_FUZZERS)
+  add_subdirectory(fuzz)
+endif()
