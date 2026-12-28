@@ -7,6 +7,7 @@
 #include <map>
 #include <sstream>
 #include <stdexcept>
+#include <nlohmann/json.hpp>
 #include "ExpressionEval.h"
 #include "SpecificationTools.h"
 #include "whereami.h"
@@ -22,6 +23,32 @@ template <typename T>
 RuleStructure rule(T data) { return RuleStructure{RuleStructure::Variant(std::move(data))}; }
 
 std::string_view type(ts::Node node) { return node.getType(); }
+
+constexpr int DEEPEST = 500; // a rule inside a rule is about 3 levels
+
+// The functions below call themselves for every level of the tree, so a tree must not be too deep for
+// the stack. This one keeps its own list of what is left to visit.
+bool isTooDeep(ts::Node root) {
+    std::vector<std::pair<ts::Node, int>> left{{root, 1}};
+    while (!left.empty()) {
+        const auto [node, depth] = left.back();
+        left.pop_back();
+        if (depth > DEEPEST) return true;
+        for (ts::Node child = node.getNumChildren() ? node.getChild(0) : ts::Node{TSNode{}}; !child.isNull(); child = child.getNextSibling()) {
+            left.emplace_back(child, depth + 1);
+        }
+    }
+    return false;
+}
+
+bool isUtf8(const std::string& text) {
+    try {
+        (void)nlohmann::json(text).dump();
+        return true;
+    } catch (const nlohmann::json::type_error&) {
+        return false;
+    }
+}
 
 } // namespace
 
@@ -58,9 +85,16 @@ std::string TreeInterpreter::retrieveFileContent(const std::string& path) const 
 }
 
 ts::Tree TreeInterpreter::parseGameSpec(const std::string& path) {
-    source_code = retrieveFileContent(path);
+    return parseText(retrieveFileContent(path));
+}
+
+ts::Tree TreeInterpreter::parseText(std::string text) {
+    // Names and messages go to web clients as JSON, which has to be UTF-8
+    if (!isUtf8(text)) throw std::runtime_error("The file isn't UTF-8 text");
+    source_code = std::move(text);
     ts::Parser parser{ts::Language{tree_sitter_socialgaming()}};
     ts::Tree tree = parser.parseString(source_code);
+    if (isTooDeep(tree.getRootNode())) throw std::runtime_error("The file has too many rules or expressions inside each other");
     checkSyntax(tree.getRootNode());
     return tree;
 }
@@ -153,8 +187,11 @@ StringLiteralExpression TreeInterpreter::parseString(ts::Node node) {
     const auto start = node.getByteRange().start + 1;
     for (ts::Node part : getChildrenNodes(node)) {
         if (type(part) != "string_interpolation") continue;
-        const std::string braces = text(part);
-        result.interpolations.emplace_back(part.getByteRange().start - start, braces.substr(1, braces.size() - 2));
+        // When there are only spaces before the braces, the parser counts them as part of the interpolation
+        const std::string found = text(part);
+        const size_t spaces = found.find('{');
+        result.interpolations.emplace_back(part.getByteRange().start + spaces - start,
+                                           found.substr(spaces + 1, found.size() - spaces - 2));
         result.parsed.push_back(share(field(part, "expression")));
     }
     return result;
@@ -389,7 +426,11 @@ void TreeInterpreter::parseConfiguration(GameSpecification& spec, ts::Node root_
 }
 
 GameSpecification TreeInterpreter::createSpecification(const std::string& filename) {
-    const ts::Tree tree = parseGameSpec(getGameSpecPath(filename));
+    return readSpecification(retrieveFileContent(getGameSpecPath(filename)));
+}
+
+GameSpecification TreeInterpreter::readSpecification(std::string text) {
+    const ts::Tree tree = parseText(std::move(text));
     const ts::Node root = tree.getRootNode();
     GameSpecification spec;
     parseConfiguration(spec, root);

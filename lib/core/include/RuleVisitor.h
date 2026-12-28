@@ -20,6 +20,8 @@ public:
     virtual ~RuleHost() = default;
     virtual TimePoint now() const = 0;
     virtual void show(GameEvent event) = 0;
+    // True when the rules have run long enough, and should let the other games have a turn
+    virtual bool needsBreak() = 0;
     // Asks a question and returns its id
     virtual int ask(GamePrompt prompt, std::optional<TimePoint> until) = 0;
     // True while the question has no answer and the person is still in the game
@@ -74,6 +76,7 @@ private:
     std::string text(const Expression& e) const;
     RuleHost& screen() const;
     bool timeIsUp() const;
+    bool needsBreak() const;
     RuleExecuter withName(const std::string& name, const ValueTypeWrapper& value) const;
 
     // The places a dotted name refers to. "players.hand" is one place for each player.

@@ -103,6 +103,8 @@ private:
     void removeFrom(GameSession& session, std::string name);
     void closeSession(const std::string& code, const std::string& reason);
     void forget(Connection c);
+    // Keeps the seat for someone whose connection is gone, so that they can come back to it
+    void leaveSeatFree(GameSession& session, Seat& seat);
     void askYesNo(Connection c, const std::string& question, std::function<void()> onYes);
     std::string userName(Connection c) const;
     std::string newCode() const;

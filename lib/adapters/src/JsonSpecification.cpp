@@ -39,7 +39,9 @@ template <typename AnyJson>
 ValueTypeWrapper toValue(const AnyJson& json) {
     if (json.is_boolean()) return ValueTypeWrapper(json.template get<bool>());
     if (json.is_number_integer()) {
-        const auto number = json.template get<long long>();
+        // The largest unsigned numbers would turn into negative ones
+        const bool fits = !json.is_number_unsigned() || json.template get<unsigned long long>() <= INT_MAX;
+        const auto number = fits ? json.template get<long long>() : LLONG_MAX;
         if (number < INT_MIN || number > INT_MAX) fail("the number " + json.dump() + " is too large");
         return ValueTypeWrapper(static_cast<int>(number));
     }
@@ -321,9 +323,25 @@ void needQuestions(const ValueTypeWrapper& pack, bool withChoices) {
 
 } // namespace
 
+bool isNestedTooDeeply(std::string_view json) {
+    constexpr int DEEPEST = 200;
+    int depth = 0;
+    bool isText = false;
+    for (size_t i = 0; i < json.size(); ++i) {
+        const char c = json[i];
+        if (isText && c == '\\') ++i;
+        else if (c == '"') isText = !isText;
+        else if (isText) continue;
+        else if (c == '[' || c == '{') { if (++depth > DEEPEST) return true; }
+        else if (c == ']' || c == '}') --depth;
+    }
+    return false;
+}
+
 ValueTypeWrapper valueFromJson(const nlohmann::json& json) { return toValue(json); }
 
 ValueTypeWrapper readUpload(const ConfigVariant& setting, const std::string& text) {
+    if (isNestedTooDeeply(text)) fail("That has too many lists or objects inside each other");
     const Json json = Json::parse(text, nullptr, false);
     if (json.is_discarded()) fail("That isn't valid JSON");
     ValueTypeWrapper value = toValue(json);
@@ -333,6 +351,7 @@ ValueTypeWrapper readUpload(const ConfigVariant& setting, const std::string& tex
 }
 
 GameSpecification readJsonSpecification(const std::string& text) {
+    if (isNestedTooDeeply(text)) fail("The file has too many lists or objects inside each other");
     const Json root = Json::parse(text); // its own error says which line is wrong
     if (!root.is_object()) fail("A game should be a JSON object");
 

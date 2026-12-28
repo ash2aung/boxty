@@ -228,7 +228,8 @@ ValueTypeWrapper ExpressionEvaluator::operator()(const CallingExpression& struct
         const int last = toInt(callee, "upfrom");
         if (static_cast<long long>(last) - first >= LONGEST_COUNT) fail("upfrom would count too far");
         ValueList numbers;
-        for (int n = first; n <= last; ++n) numbers.emplace_back(ValueTypeWrapper(n));
+        // Wider than the numbers it counts, so it can pass the largest one and stop
+        for (long long n = first; n <= last; ++n) numbers.emplace_back(ValueTypeWrapper(static_cast<int>(n)));
         return ValueTypeWrapper(ValueType(std::move(numbers)));
     }
     fail("Unknown function '" + method + "'");

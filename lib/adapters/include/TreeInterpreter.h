@@ -16,6 +16,8 @@ extern "C" {
 class TreeInterpreter{
 public:
     GameSpecification createSpecification(const std::string& filename);
+    // The same for a game that is already in memory
+    GameSpecification readSpecification(std::string text);
 
     // Where a game file is. A plain file name is looked up in the specs folder next to the program.
     std::string getGameSpecPath(const std::string& filename) const;
@@ -23,6 +25,7 @@ public:
 
     // Parses a file and remembers its text, which the functions below read from
     ts::Tree parseGameSpec(const std::string& path);
+    ts::Tree parseText(std::string text);
 
     std::vector<RuleStructure> parseRules(ts::Node root_node);
     RuleStructure handleRuleTypes(ts::Node parent_node, std::vector<ts::Node> children_nodes);

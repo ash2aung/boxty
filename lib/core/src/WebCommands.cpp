@@ -1,8 +1,10 @@
 #include "WebCommands.h"
+#include <climits>
 #include <map>
 #include <nlohmann/json.hpp>
 #include "GameEngineManager.h"
 #include "GameSpecification.h"
+#include "JsonSpecification.h"
 #include "Lobby.h"
 #include "Protocol.h"
 
@@ -14,6 +16,12 @@ namespace {
 std::string text(const json& message, const char* key) {
     const auto it = message.find(key);
     return it != message.end() && it->is_string() ? it->get<std::string>() : "";
+}
+
+std::optional<int> number(const json& message, const char* key) {
+    const auto it = message.find(key);
+    if (it == message.end() || !it->is_number_integer() || *it < INT_MIN || *it > INT_MAX) return std::nullopt;
+    return it->get<int>();
 }
 
 } // namespace
@@ -70,10 +78,9 @@ WebCommands::WebCommands(Lobby& lobby, GameEngineManager& gem, std::vector<std::
                 settings[name] = value.is_string() ? value.get<std::string>() : value.dump();
             }
         }
-        const auto players = message.find("maxPlayers");
         const auto isPublic = message.find("public");
         return gem_.create(c, text(message, "game"),
-                           players != message.end() && players->is_number_integer() ? players->get<int>() : -1,
+                           number(message, "maxPlayers").value_or(-1),
                            isPublic != message.end() && *isPublic == true, settings);
     });
     attempt("join", [this](Connection c, const json& message) -> GameEngineManager::Problem {
@@ -98,14 +105,14 @@ WebCommands::WebCommands(Lobby& lobby, GameEngineManager& gem, std::vector<std::
     attempt("leave", [this](Connection c, const json&) { return gem_.leave(c); });
     attempt("chat", [this](Connection c, const json& message) { return gem_.chat(c, text(message, "text")); });
     attempt("answer", [this](Connection c, const json& message) -> GameEngineManager::Problem {
-        const auto id = message.find("id");
-        if (id == message.end() || !id->is_number_integer()) return "That answer doesn't say which question it is for.";
-        return gem_.answer(c, text(message, "value"), id->get<int>());
+        const auto id = number(message, "id");
+        if (!id) return "That answer doesn't say which question it is for.";
+        return gem_.answer(c, text(message, "value"), id);
     });
 }
 
 void WebCommands::handle(Connection c, const std::string& raw) {
-    const json message = json::parse(raw, nullptr, false);
+    const json message = isNestedTooDeeply(raw) ? json() : json::parse(raw, nullptr, false);
     const auto handler = message.is_object() ? handlers_.find(text(message, "type")) : handlers_.end();
     if (handler == handlers_.end()) {
         send(c, {{"type", "error"}, {"about", ""}, {"text", "The server didn't understand that message."}});

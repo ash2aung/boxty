@@ -16,6 +16,7 @@ public:
     using Settings = std::unordered_map<std::string, ValueTypeWrapper>;
 
     explicit GameEngine(std::shared_ptr<const GameSpecification> spec, const Settings& settings = {});
+    ~GameEngine() override;
     GameEngine(const GameEngine&) = delete;
     GameEngine& operator=(const GameEngine&) = delete;
 
@@ -47,6 +48,7 @@ private:
 
     TimePoint now() const override { return now_; }
     void show(GameEvent event) override { output_.events.push_back(std::move(event)); }
+    bool needsBreak() override;
     int ask(GamePrompt prompt, std::optional<TimePoint> until) override;
     bool isWaiting(int id) const override;
     std::optional<std::string> finish(int id) override;
@@ -62,6 +64,8 @@ private:
     bool started_ = false;
     bool over_ = false;
     int nextId_ = 1;
+    int rulesThisTick_ = 0;
+    GameClock::time_point tickStarted_; // by the real clock, unlike now_
     std::vector<Question> questions_; // oldest first
     GameOutput output_;
     RuleExecuter executer_;

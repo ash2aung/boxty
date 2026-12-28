@@ -43,6 +43,10 @@ public:
     void removePlayer(const std::string& playerName);
     void addAudience(const User& user);
     void removeAudience(const std::string& audienceName);
+    // Two people whose fields point at each other would keep each other in memory. Call this when
+    // the game has ended and nothing uses its people any more.
+    void forgetPeople();
+    bool isListOfPeople(const ValueTypeWrapper& value) const { return &value == &players_ || &value == &audience_; }
     bool hasPlayer(const std::string& name) const;
     bool hasPerson(const std::string& name) const;
 
@@ -68,6 +72,7 @@ private:
     ValueTypeWrapper players_;
     ValueTypeWrapper audience_;
     ValueTypeWrapper localState;
+    std::vector<std::weak_ptr<ValueMap>> everyone_; // also those who left
     // Default values defined by the game spec, read only
     ValueTypeWrapper perPlayerDefaults_;
     ValueTypeWrapper perAudienceDefaults_;

@@ -1,12 +1,11 @@
 #include "RuleVisitor.h"
 #include "ExpressionParser.h"
 #include <algorithm>
+#include <climits>
 #include <map>
 #include <stdexcept>
 
 namespace {
-
-constexpr int LOOPS_BEFORE_PAUSE = 1000; // so a loop that never waits can't freeze the server
 
 [[noreturn]] void fail(const std::string& message) { throw std::runtime_error(message); }
 
@@ -36,6 +35,8 @@ RuleHost& RuleExecuter::screen() const {
     if (!host) fail("This rule needs a running game");
     return *host;
 }
+
+bool RuleExecuter::needsBreak() const { return host && host->needsBreak(); }
 
 bool RuleExecuter::timeIsUp() const {
     return deadline && host && host->now() >= *deadline;
@@ -81,7 +82,12 @@ std::vector<ValueTypeWrapper*> RuleExecuter::places(const Target& target) const 
 }
 
 void RuleExecuter::assign(const Target& target, const ValueTypeWrapper& value) const {
-    for (ValueTypeWrapper* place : places(target)) *place = value;
+    ValueTypeWrapper::checkSize(value);
+    for (ValueTypeWrapper* place : places(target)) {
+        // The game around the rules adds and removes people, so these have to stay lists
+        if (context.isListOfPeople(*place) && !value.items()) fail("'" + target[0] + "' has to be a list");
+        *place = value;
+    }
 }
 
 ValueList& RuleExecuter::listAt(const std::string& name, const char* rule) const {
@@ -129,7 +135,9 @@ void RuleExecuter::operator()(const Extend& rule) {
     // Evaluated first, so a list can be extended with part of itself
     ExpressionEvaluator eval = evaluator();
     const ValueList added = evaluateList(rule.expression, eval);
-    ListOperations::extend(listAt(rule.list_name, "extend"), added);
+    ValueList& list = listAt(rule.list_name, "extend");
+    ListOperations::extend(list, added);
+    ValueTypeWrapper::checkSize(list);
 }
 
 void RuleExecuter::operator()(const Reverse& rule) {
@@ -183,10 +191,11 @@ void RuleExecuter::operator()(const Deal& rule) {
         ListOperations::extend(*hands[i]->items(), dealt[order[i]]);
     }
 
+    const size_t taken = std::min<size_t>(static_cast<size_t>(count) * hands.size(), INT_MAX);
     const bool isConstant = !source.empty() && context.getConstants().fields()->contains(source[0]);
     if (!source.empty() && !isConstant) {
         for (ValueTypeWrapper* place : places(source)) {
-            if (place->items()) ListOperations::discard(count * static_cast<int>(hands.size()), *place->items());
+            if (place->items()) ListOperations::discard(static_cast<int>(taken), *place->items());
         }
     }
 }
@@ -232,6 +241,7 @@ void RuleExecuter::operator()(const Scores& rule) {
 // ---------------------------------------------------------------------------------------------
 
 Task RuleExecuter::run(const RuleStructure& rule) {
+    if (needsBreak()) co_yield Pause{};
     Task task = std::visit([&](const auto& data) -> Task {
         if constexpr (requires { start(data); }) return start(data);
         else { (*this)(data); return Task{}; }
@@ -254,13 +264,12 @@ Task RuleExecuter::start(const ControlStructs::Block& rule) {
 Task RuleExecuter::start(const ControlStructs::ForEach& rule) {
     ExpressionEvaluator eval = evaluator();
     const ValueList list = evaluateList(rule.expression_, eval);
-    int passes = 0;
     for (const auto& item : list) {
         if (timeIsUp()) co_return;
         RuleExecuter inner = withName(rule.identifier_, item.get());
         Task body = inner.runAll(rule.ruleList_);
-        while (!body.resume()) { passes = 0; co_yield Pause{}; }
-        if (++passes % LOOPS_BEFORE_PAUSE == 0) co_yield Pause{};
+        while (!body.resume()) co_yield Pause{};
+        if (needsBreak()) co_yield Pause{};
     }
 }
 
@@ -283,13 +292,12 @@ Task RuleExecuter::start(const ControlStructs::Match& rule) {
 }
 
 Task RuleExecuter::start(const ControlStructs::Loop& rule) {
-    int passes = 0;
     while (!timeIsUp()) {
         ExpressionEvaluator eval = evaluator();
         if (!evaluateBool(*rule.loopCondition_, eval)) co_return;
         Task body = runAll(rule.ruleList_);
-        while (!body.resume()) { passes = 0; co_yield Pause{}; }
-        if (++passes % LOOPS_BEFORE_PAUSE == 0) co_yield Pause{};
+        while (!body.resume()) co_yield Pause{};
+        if (needsBreak()) co_yield Pause{};
     }
 }
 

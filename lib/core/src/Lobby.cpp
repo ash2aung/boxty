@@ -140,6 +140,9 @@ void Lobby::onDisconnect(Connection c) {
 }
 
 void Lobby::onMessage(Connection c, const std::string& text)  {
+    // The network reads messages in groups, so the last ones of a connection can arrive after it closed.
+    // Nobody would tell us again that it is gone, so it must not get a name or a seat now.
+    if (!isUnregistered(c) && !registeredConnections_.contains(c)) return;
     if (webCommands_ && (web_.contains(c) || WebCommands::isHello(text))) {
         web_.insert(c);
         webCommands_->handle(c, text);

@@ -99,6 +99,7 @@ void GameState::addPlayer(const User& user) {
     if (hasPlayer(name)) return;
     const ValueTypeWrapper person = newPerson(perPlayerDefaults_, name);
     getOrCreateMap(perPlayer_)[name] = person;
+    everyone_.push_back(boost::variant2::get<PersonRef>(person.value).fields);
     players_.items()->emplace_back(person);
 }
 
@@ -113,12 +114,21 @@ void GameState::addAudience(const User& user) {
     if (perAudience_.fields()->contains(name)) return;
     const ValueTypeWrapper person = newPerson(perAudienceDefaults_, name);
     getOrCreateMap(perAudience_)[name] = person;
+    everyone_.push_back(boost::variant2::get<PersonRef>(person.value).fields);
     audience_.items()->emplace_back(person);
 }
 
 void GameState::removeAudience(const std::string& audienceName) {
     getOrCreateMap(perAudience_).erase(audienceName);
     removeNamed(*audience_.items(), audienceName);
+}
+
+void GameState::forgetPeople() {
+    for (const auto& person : everyone_) {
+        // Taken out first, because clearing the fields can be what deletes them
+        if (const auto fields = person.lock()) const ValueMap last = std::exchange(*fields, {});
+    }
+    everyone_.clear();
 }
 
 bool GameState::hasPlayer(const std::string& name) const {

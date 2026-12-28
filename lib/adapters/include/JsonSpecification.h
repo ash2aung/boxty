@@ -1,7 +1,12 @@
 #pragma once
 #include <string>
+#include <string_view>
 #include <nlohmann/json_fwd.hpp>
 #include "GameSpecification.h"
+
+// True when JSON has more lists and objects inside each other than any game needs. Reading or writing
+// a value takes stack for every level, so text from outside is checked before anything else.
+bool isNestedTooDeeply(std::string_view json);
 
 // Reads a game written as JSON and builds its GameSpecification.
 // Throws std::runtime_error that says which part of the file is wrong.

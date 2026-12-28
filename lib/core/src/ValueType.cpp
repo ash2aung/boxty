@@ -334,3 +334,42 @@ std::string ValueTypeWrapper::kindOf(const ValueTypeWrapper& value) {
         [](const PersonRef&) { return std::string("a person"); }
     }, value.value);
 }
+
+namespace {
+
+constexpr size_t LARGEST_VALUE = 2'000'000; // items and characters together
+constexpr int DEEPEST_VALUE = 250;          // more than an upload can have
+
+void addSize(const ValueTypeWrapper& value, size_t& size, int depth);
+
+void addSize(const ValueList& list, size_t& size, int depth) {
+    for (const auto& item : list) addSize(item.get(), size, depth + 1);
+}
+
+void addSize(const ValueTypeWrapper& value, size_t& size, int depth) {
+    if (depth > DEEPEST_VALUE) throw std::runtime_error("A value has too many lists or maps inside each other");
+    ++size;
+    if (const auto* text = boost::variant2::get_if<std::string>(&value.value)) size += text->size();
+    if (const auto* list = value.items()) addSize(*list, size, depth);
+    // A person is shared and not copied, so their fields don't count
+    if (const auto* map = value.fields(); map && !value.isPerson()) {
+        for (const auto& [key, item] : *map) {
+            size += key.size();
+            addSize(item.get(), size, depth + 1);
+        }
+    }
+    if (size > LARGEST_VALUE) throw std::runtime_error("A value got too large");
+}
+
+} // namespace
+
+void ValueTypeWrapper::checkSize(const ValueTypeWrapper& value) {
+    size_t size = 0;
+    addSize(value, size, 0);
+}
+
+void ValueTypeWrapper::checkSize(const List& list) {
+    size_t size = 0;
+    addSize(list, size, 0);
+    if (size > LARGEST_VALUE) throw std::runtime_error("A value got too large");
+}

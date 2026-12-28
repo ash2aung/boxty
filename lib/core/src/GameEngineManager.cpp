@@ -254,6 +254,13 @@ GameEngineManager::resume(Connection c, const std::string& code, const std::stri
     const auto seat = std::find_if(session->seats().begin(), session->seats().end(),
                                    [&](const Seat& s) { return s.token == token; });
     if (seat == session->seats().end()) return "You are no longer in that session.";
+    if (auto* before = sessionOf(c)) {
+        // This connection already has a seat, here or in another session, and can only have one
+        if (Seat* old = before->find(c); old != &*seat) {
+            forget(c);
+            leaveSeatFree(*before, *old);
+        }
+    }
     if (seat->connection && *seat->connection != c) {
         // The same person opened the page again before the old connection was noticed to be dead
         send(*seat->connection, nlohmann::json{{"type", "left"}, {"reason", "This game is now open somewhere else."}}.dump());
@@ -268,6 +275,12 @@ GameEngineManager::resume(Connection c, const std::string& code, const std::stri
         for (const auto& prompt : session->engine()->openPrompts(seat->name)) tell(*seat, prompt);
     }
     return std::nullopt;
+}
+
+void GameEngineManager::leaveSeatFree(GameSession& session, Seat& seat) {
+    seat.connection.reset();
+    seat.awaySince = now_;
+    sendState(session);
 }
 
 GameEngineManager::Problem GameEngineManager::start(Connection c) {
@@ -368,10 +381,8 @@ void GameEngineManager::onDisconnect(Connection c) {
         if (seat->token.empty()) {
             removeFrom(*session, seat->name);
         } else {
-            // Phones drop their connection whenever the screen locks, so keep the seat for a while
-            seat->connection.reset();
-            seat->awaySince = now_;
-            sendState(*session);
+            // Phones drop their connection whenever the screen locks
+            leaveSeatFree(*session, *seat);
         }
     }
     forget(c);

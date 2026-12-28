@@ -7,6 +7,9 @@
 namespace {
 
 constexpr size_t LONGEST_ANSWER = 500;
+constexpr int RULES_BEFORE_BREAK = 200;
+constexpr size_t MOST_EVENTS_IN_A_TICK = 1000;
+constexpr auto LONGEST_TICK = std::chrono::milliseconds(20);
 
 std::string trim(const std::string& s) {
     const auto first = s.find_first_not_of(" \t\r\n");
@@ -44,6 +47,11 @@ GameEngine::GameEngine(std::shared_ptr<const GameSpecification> spec, const Sett
     state_.setConfiguration(settings);
 }
 
+GameEngine::~GameEngine() {
+    task_ = {};
+    state_.forgetPeople();
+}
+
 void GameEngine::addPlayer(const std::string& name) { state_.addPlayer(User(name)); }
 void GameEngine::addAudience(const std::string& name) { state_.addAudience(User(name)); }
 
@@ -70,6 +78,8 @@ Task GameEngine::play() {
 void GameEngine::tick(TimePoint now) {
     now_ = now;
     if (!started_ || over_) return;
+    rulesThisTick_ = 0;
+    tickStarted_ = GameClock::now();
     try {
         if (!task_.resume()) return;
         show(GameOver{});
@@ -127,6 +137,13 @@ std::vector<GamePrompt> GameEngine::openPrompts(const std::string& name) const {
 }
 
 GameOutput GameEngine::takeOutput() { return std::exchange(output_, {}); }
+
+bool GameEngine::needsBreak() {
+    // Looking at the clock is only worth it now and then, and a short game never has to pause
+    if (++rulesThisTick_ % RULES_BEFORE_BREAK != 0) return false;
+    if (output_.events.size() >= MOST_EVENTS_IN_A_TICK) return true; // every client has to read these
+    return GameClock::now() - tickStarted_ >= LONGEST_TICK;
+}
 
 int GameEngine::ask(GamePrompt prompt, std::optional<TimePoint> until) {
     prompt.id = nextId_++;

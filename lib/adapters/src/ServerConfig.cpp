@@ -17,9 +17,13 @@ ServerConfig readServerConfig(const std::filesystem::path& file) {
             if (key != "port" && key != "page" && key != "games") throw std::runtime_error("there is no setting named \"" + key + "\"");
         }
         const json games = root.value("games", json::object());
-        const int port = root.value("port", static_cast<int>(config.port));
-        if (port < 1 || port > 65535) throw std::runtime_error("\"port\" should be from 1 to 65535");
-        config.port = static_cast<unsigned short>(port);
+        if (const auto port = root.find("port"); port != root.end()) {
+            // Compared as it was written, because a number that is too large changes when it becomes an int
+            if (!port->is_number_integer() || *port < 1 || *port > 65535) {
+                throw std::runtime_error("\"port\" should be a whole number from 1 to 65535");
+            }
+            config.port = port->get<unsigned short>();
+        }
 
         const auto base = std::filesystem::absolute(file).parent_path();
         config.page = base / root.value("page", config.page.string());

@@ -1,6 +1,7 @@
 add_executable(AllTests
     ExpressionEvalTest.cpp
     ExpressionParserTest.cpp
+    FuzzRegressionTest.cpp
     GameCatalogTest.cpp
     GameEngineTest.cpp
     GameEngineManagerTest.cpp

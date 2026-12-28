@@ -103,6 +103,10 @@ struct ValueTypeWrapper{
     static std::string toDisplay(const ValueTypeWrapper& value);
     // What the value is, for error messages: "a list", "a number"...
     static std::string kindOf(const ValueTypeWrapper& value);
+    // Throws std::runtime_error when a value is larger, or has more lists inside each other, than any
+    // game needs. A loop can double a list on every pass, which soon takes all the memory there is.
+    static void checkSize(const ValueTypeWrapper& value);
+    static void checkSize(const List& list);
 };
 
 // inline because method is not part of the class and will be defined in multiple files

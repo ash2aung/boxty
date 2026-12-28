@@ -26,9 +26,15 @@ private:
     std::string_view text_;
     size_t at_ = 0;
     int depth_ = 0;
+    int links_ = 0;
 
     [[noreturn]] void fail(const std::string& why) const {
         throw std::runtime_error("Can't read \"" + std::string(text_) + "\": " + why);
+    }
+
+    // "1 + 1 + 1" is a tree with one level for each sign, and evaluating it takes stack for each level
+    void addLink() {
+        if (++links_ > 500) fail("it is too long");
     }
 
     void skipSpace() {
@@ -47,7 +53,8 @@ private:
     }
 
     template <typename Node>
-    static Expression binary(Expression left, Expression right, std::string op) {
+    Expression binary(Expression left, Expression right, std::string op) {
+        addLink();
         Node node;
         node.lefthand = share(std::move(left));
         node.righthand = share(std::move(right));
@@ -130,6 +137,7 @@ private:
     Expression postfix() {
         Expression base = primary();
         while (take(".")) {
+            addLink();
             std::string member = name();
             if (take("(")) {
                 CallingExpression call;
